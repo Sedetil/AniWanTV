@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useAuth } from "@/contexts/AuthContext";
+import { LOGIN_REDIRECT_KEY, useAuth } from "@/contexts/AuthContext";
 import { EmailNotVerifiedError, describeAuthError } from "@/lib/authErrors";
 
 /** Sama dengan app (SharedPreferences 'remember_email'). */
@@ -33,7 +33,17 @@ const Login = () => {
     useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const redirectTo: string = location.state?.from || "/";
+  // Setelah login Google mode redirect, tujuan diambil dari sessionStorage.
+  const [redirectTo] = useState<string>(() => {
+    let saved: string | null = null;
+    try {
+      saved = sessionStorage.getItem(LOGIN_REDIRECT_KEY);
+      sessionStorage.removeItem(LOGIN_REDIRECT_KEY);
+    } catch {
+      // abaikan
+    }
+    return location.state?.from || saved || "/";
+  });
 
   const [mode, setMode] = useState<Mode>("login");
   const [email, setEmail] = useState(readRemembered);
@@ -103,8 +113,9 @@ const Login = () => {
 
   const onGoogle = () =>
     run(async () => {
-      await signInWithGoogle();
-      navigate(redirectTo, { replace: true });
+      const how = await signInWithGoogle(redirectTo);
+      // Mode redirect: halaman sedang pindah ke Google, jangan navigasi di sini.
+      if (how === "popup") navigate(redirectTo, { replace: true });
     });
 
   const onResend = () =>

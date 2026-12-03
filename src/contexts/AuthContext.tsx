@@ -14,8 +14,10 @@ import {
   createUserWithEmailAndPassword,
   onAuthStateChanged,
   reload,
+  getRedirectResult,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut as firebaseSignOut,
   updateProfile,
   type User,
@@ -32,7 +34,17 @@ import {
   syncCurrentUser,
   updateUserProfile,
 } from "@/api/animeApi";
-import { EmailNotVerifiedError } from "@/lib/authErrors";
+import { EmailNotVerifiedError, describeAuthError } from "@/lib/authErrors";
+import { toast } from "sonner";
+
+/** Halaman tujuan setelah login Google mode redirect (state router hilang saat pindah halaman). */
+export const LOGIN_REDIRECT_KEY = "aniwan.loginRedirect";
+
+/** Popup tidak bisa dibuka (diblokir / browser dalam aplikasi) → pakai redirect. */
+const POPUP_UNAVAILABLE = new Set([
+  "auth/popup-blocked",
+  "auth/operation-not-supported-in-this-environment",
+]);
 
 /** Akun sebelum fitur verifikasi email dirilis boleh login tanpa verifikasi. */
 const VERIFICATION_CUTOFF = new Date(2026, 2, 11);
@@ -51,7 +63,8 @@ interface AuthContextValue {
   /** true sampai Firebase selesai memulihkan sesi. */
   loading: boolean;
   isConfigured: boolean;
-  signInWithGoogle: () => Promise<void>;
+  /** "popup" bila selesai di tempat; "redirect" bila halaman sedang dialihkan ke Google. */
+  signInWithGoogle: (returnTo?: string) => Promise<"popup" | "redirect">;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   registerWithEmail: (email: string, password: string) => Promise<void>;
   resendVerification: (email: string) => Promise<void>;
@@ -102,6 +115,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setAuthTokenProvider(async () => (auth?.currentUser ? auth.currentUser.getIdToken() : null));
     if (!auth) return;
 
+    // Hasil login Google mode redirect: user diisi lewat onAuthStateChanged,
+    // di sini hanya menampilkan galatnya (mis. domain belum diizinkan).
+    getRedirectResult(auth).catch((error) => toast.error(describeAuthError(error)));
+
     return onAuthStateChanged(auth, async (nextUser) => {
       setUser(nextUser);
       setLoading(false);
@@ -133,8 +150,24 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
   }, [user]);
 
-  const signInWithGoogle = useCallback(async () => {
-    await signInWithPopup(requireAuth(), new GoogleAuthProvider());
+  const signInWithGoogle = useCallback(async (returnTo?: string) => {
+    const a = requireAuth();
+    const provider = new GoogleAuthProvider();
+    try {
+      // Popup harus dibuka langsung dari klik (tanpa await sebelumnya) agar tidak diblokir.
+      await signInWithPopup(a, provider);
+      return "popup" as const;
+    } catch (error) {
+      const code = (error as { code?: string })?.code ?? "";
+      if (!POPUP_UNAVAILABLE.has(code)) throw error;
+      try {
+        sessionStorage.setItem(LOGIN_REDIRECT_KEY, returnTo || "/");
+      } catch {
+        // mode privat: kembali ke beranda
+      }
+      await signInWithRedirect(a, provider);
+      return "redirect" as const;
+    }
   }, []);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
