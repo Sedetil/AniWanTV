@@ -1,0 +1,202 @@
+// ─── Status login (Firebase Auth) ─────────────────────────────────────────────
+// Disamakan dengan aplikasi Android:
+// - login_screen.dart  : Google langsung diterima; email wajib terverifikasi bila
+//                        akun dibuat setelah 11 Maret 2026.
+// - register_screen.dart: username = bagian email sebelum "@"; simpan lewat
+//                        /auth/sync + PATCH /auth/profile; kirim email verifikasi.
+// - forgot_password_screen.dart: reset password lewat backend.
+// - FirestoreService.getUser: username, foto, premium dari Firestore users/{uid}.
+// - HeartbeatService: /auth/heartbeat tiap 60 detik, /auth/offline saat keluar.
+
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  GoogleAuthProvider,
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  reload,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut as firebaseSignOut,
+  updateProfile,
+  type User,
+} from "firebase/auth";
+import { doc, getDoc } from "firebase/firestore";
+import { useQueryClient } from "@tanstack/react-query";
+import { auth, db, isFirebaseConfigured } from "@/lib/firebase";
+import {
+  sendHeartbeat,
+  sendOffline,
+  sendPasswordResetEmail,
+  sendVerificationEmail,
+  setAuthTokenProvider,
+  syncCurrentUser,
+  updateUserProfile,
+} from "@/api/animeApi";
+import { EmailNotVerifiedError } from "@/lib/authErrors";
+
+/** Akun sebelum fitur verifikasi email dirilis boleh login tanpa verifikasi. */
+const VERIFICATION_CUTOFF = new Date(2026, 2, 11);
+const HEARTBEAT_INTERVAL_MS = 60_000;
+
+/** Profil dari Firestore users/{uid} (sama dengan yang dibaca app). */
+export interface UserProfile {
+  username: string;
+  photoUrl: string | null;
+  isPremium: boolean;
+}
+
+interface AuthContextValue {
+  user: User | null;
+  profile: UserProfile | null;
+  /** true sampai Firebase selesai memulihkan sesi. */
+  loading: boolean;
+  isConfigured: boolean;
+  signInWithGoogle: () => Promise<void>;
+  signInWithEmail: (email: string, password: string) => Promise<void>;
+  registerWithEmail: (email: string, password: string) => Promise<void>;
+  resendVerification: (email: string) => Promise<void>;
+  resetPassword: (email: string) => Promise<void>;
+  signOut: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+const requireAuth = () => {
+  if (!auth) throw new Error("Login belum dikonfigurasi di web ini.");
+  return auth;
+};
+
+/** register_screen.dart: username = bagian email sebelum "@". */
+const usernameFromEmail = (email: string) => email.trim().split("@")[0];
+
+/** login_screen.dart `_handleSuccess`: data Firestore menimpa data Firebase Auth. */
+async function loadProfile(user: User): Promise<UserProfile> {
+  const fallback: UserProfile = {
+    username: user.displayName || (user.email ? usernameFromEmail(user.email) : "User"),
+    photoUrl: user.photoURL,
+    isPremium: false,
+  };
+  if (!db) return fallback;
+  try {
+    const snap = await getDoc(doc(db, "users", user.uid));
+    if (!snap.exists()) return fallback;
+    const d = snap.data();
+    return {
+      username: (d.username as string) || fallback.username,
+      photoUrl: (d.photo_url as string) || fallback.photoUrl,
+      isPremium: d.is_premium === true,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const queryClient = useQueryClient();
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [loading, setLoading] = useState(isFirebaseConfigured);
+
+  useEffect(() => {
+    // Token selalu diambil dari user aktif; Firebase memperbarui otomatis bila kedaluwarsa.
+    setAuthTokenProvider(async () => (auth?.currentUser ? auth.currentUser.getIdToken() : null));
+    if (!auth) return;
+
+    return onAuthStateChanged(auth, async (nextUser) => {
+      setUser(nextUser);
+      setLoading(false);
+      // Data yang bergantung pada login (tiket, premium, sumber video, progres) dimuat ulang.
+      queryClient.invalidateQueries({ queryKey: ["tickets"] });
+      queryClient.invalidateQueries({ queryKey: ["episodeSources"] });
+      queryClient.invalidateQueries({ queryKey: ["comicProgress"] });
+      if (!nextUser) {
+        setProfile(null);
+        return;
+      }
+      // Sinkron profil bersifat best-effort (FirestoreService.saveUser).
+      await syncCurrentUser().catch(() => undefined);
+      setProfile(await loadProfile(nextUser));
+    });
+  }, [queryClient]);
+
+  // Heartbeat status online selama login (HeartbeatService app).
+  useEffect(() => {
+    if (!user) return;
+    const beat = () => sendHeartbeat().catch(() => undefined);
+    beat();
+    const timer = setInterval(beat, HEARTBEAT_INTERVAL_MS);
+    const onPageHide = () => sendOffline().catch(() => undefined);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("pagehide", onPageHide);
+    };
+  }, [user]);
+
+  const signInWithGoogle = useCallback(async () => {
+    await signInWithPopup(requireAuth(), new GoogleAuthProvider());
+  }, []);
+
+  const signInWithEmail = useCallback(async (email: string, password: string) => {
+    const a = requireAuth();
+    const credential = await signInWithEmailAndPassword(a, email.trim(), password);
+    await reload(credential.user);
+    const fresh = a.currentUser!;
+    const createdAt = fresh.metadata.creationTime ? new Date(fresh.metadata.creationTime) : null;
+    if (!fresh.emailVerified && (!createdAt || createdAt > VERIFICATION_CUTOFF)) {
+      await firebaseSignOut(a);
+      throw new EmailNotVerifiedError(fresh.email || email);
+    }
+  }, []);
+
+  const registerWithEmail = useCallback(async (email: string, password: string) => {
+    const a = requireAuth();
+    const username = usernameFromEmail(email);
+    const credential = await createUserWithEmailAndPassword(a, email.trim(), password);
+    await updateProfile(credential.user, { displayName: username });
+    await sendVerificationEmail(credential.user.email || email, username);
+    // FirestoreService.saveUser(user, username): sync + PATCH /auth/profile.
+    await syncCurrentUser().catch(() => undefined);
+    await updateUserProfile({ username }).catch(() => undefined);
+    // Harus verifikasi email dulu sebelum bisa masuk.
+    await firebaseSignOut(a);
+  }, []);
+
+  const resendVerification = useCallback(async (email: string) => {
+    await sendVerificationEmail(email, usernameFromEmail(email));
+  }, []);
+
+  const resetPassword = useCallback(async (email: string) => {
+    await sendPasswordResetEmail(email.trim());
+  }, []);
+
+  const signOut = useCallback(async () => {
+    if (!auth) return;
+    await sendOffline().catch(() => undefined);
+    await firebaseSignOut(auth);
+  }, []);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      profile,
+      loading,
+      isConfigured: isFirebaseConfigured,
+      signInWithGoogle,
+      signInWithEmail,
+      registerWithEmail,
+      resendVerification,
+      resetPassword,
+      signOut,
+    }),
+    [user, profile, loading, signInWithGoogle, signInWithEmail, registerWithEmail, resendVerification, resetPassword, signOut]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+};
+
+export const useAuth = (): AuthContextValue => {
+  const ctx = useContext(AuthContext);
+  if (!ctx) throw new Error("useAuth harus dipakai di dalam <AuthProvider>");
+  return ctx;
+};

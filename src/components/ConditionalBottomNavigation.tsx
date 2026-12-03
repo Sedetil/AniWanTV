@@ -38,8 +38,6 @@ const ConditionalBottomNavigation = () => {
   );
 
   // Debug: Log current path and bottom navigation status
-  console.log('Current path:', location.pathname);
-  console.log('Should show bottom nav:', shouldShowBottomNav);
 
   return shouldShowBottomNav ? <BottomNavigation /> : null;
 };

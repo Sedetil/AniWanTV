@@ -25,13 +25,24 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { getBookmark, updateProgress, extractChapterNumber, isBookmarked, addBookmark } from "@/utils/bookmarkUtils";
 import { motion, AnimatePresence } from "framer-motion";
+import { useAuth } from "@/contexts/AuthContext";
+import { chapterApiUrl, chapterImageSrc, chapterPath as chapterRoute, chapterSlugFromUrl, comicPath, comicSlugFromUrl, providerOf } from "@/lib/comicRoutes";
+import {
+  extractChapterNumber as chapterNumberOf,
+  getComicProgress,
+  normalizeChapterNum,
+  normalizeComicSlug,
+  saveComicProgress,
+} from "@/services/comicProgress";
 
 const ReadChapter = () => {
   const location = useLocation();
   const navigate = useNavigate();
-  // Construct full URL from the slug for chapter images
-  const chapterPath = location.pathname.replace("/read/", "");
-  const chapterUrl = `https://komikindo4.com/${chapterPath}/`;
+  // Path relatif: backend melengkapi domain sumber komik (lihat comic-validator.ts).
+  const chapterSlug = decodeURIComponent(location.pathname.replace("/read/", ""));
+  const chapterUrl = chapterApiUrl(chapterSlug);
+  const providerId = providerOf(chapterSlug);
+  const { user } = useAuth();
   const [showControls, setShowControls] = useState(true);
   const [imageLoadStatus, setImageLoadStatus] = useState<Record<number, boolean>>({});
   const [imageErrorStatus, setImageErrorStatus] = useState<Record<number, boolean>>({});
@@ -53,11 +64,6 @@ const ReadChapter = () => {
   const [lastInteractionTime, setLastInteractionTime] = useState(Date.now());
   const idleTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
-  const getSlug = (url: string) => {
-    const parts = url.split("/");
-    return parts[parts.length - 2];
-  };
-
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["chapterImages", chapterUrl],
     queryFn: () => fetchChapterImages(chapterUrl),
@@ -68,7 +74,7 @@ const ReadChapter = () => {
   const { data: comicData, isLoading: isLoadingComic } = useQuery({
     queryKey: [
       "comicDetails",
-      data?.navigation?.chapter_list ? getSlug(data.navigation.chapter_list) : "",
+      data?.navigation?.chapter_list ? comicSlugFromUrl(data.navigation.chapter_list) : "",
     ],
     queryFn: () => fetchComicDetails(data?.navigation?.chapter_list || ""),
     enabled: !!data?.navigation?.chapter_list,
@@ -185,7 +191,7 @@ const ReadChapter = () => {
   // Update progress when chapter loads
   useEffect(() => {
     if (data?.title && comicData?.title) {
-      const comicSlug = getSlug(data.navigation?.chapter_list || "");
+      const comicSlug = comicSlugFromUrl(data.navigation?.chapter_list || "");
       if (comicSlug) {
         // Normalize slug for consistent bookmark ID
         const normalizedSlug = comicSlug.trim().toLowerCase();
@@ -210,21 +216,114 @@ const ReadChapter = () => {
     }
   }, [data?.title, comicData?.title]);
 
+  // ── Progres baca (sama dengan aplikasi: comic_reading_progress) ──
+  const progressComicId = data?.navigation?.chapter_list ? normalizeComicSlug(data.navigation.chapter_list) : "";
+  const progressChapterId = data?.title ? normalizeChapterNum(chapterNumberOf(data.title, chapterUrl)) : "";
+  const totalPages = data?.images?.length ?? 0;
+  const currentPageRef = useRef(1);
+  const savedPageRef = useRef(0);
+  const resumeTargetRef = useRef<number | null>(null);
+  const resumeDoneRef = useRef(false);
+  const progressMetaRef = useRef({ comicTitle: "", comicImageUrl: "", chapterTitle: "" });
+  progressMetaRef.current = {
+    comicTitle: comicData?.title || "",
+    comicImageUrl: comicData?.image_url || "",
+    chapterTitle: data?.title || "",
+  };
+
+  const persistReadProgress = useRef<() => void>(() => {});
+  persistReadProgress.current = () => {
+    if (!progressComicId || !progressChapterId || !totalPages || !resumeDoneRef.current) return;
+    const page = currentPageRef.current;
+    if (page === savedPageRef.current) return;
+    savedPageRef.current = page;
+    void saveComicProgress({
+      providerId,
+      comicId: progressComicId,
+      chapterId: progressChapterId,
+      chapterUrl,
+      lastReadPage: page,
+      totalPages,
+      ...progressMetaRef.current,
+    });
+  };
+
+  // Ambil progres tersimpan → tentukan halaman lanjutan.
+  useEffect(() => {
+    resumeDoneRef.current = false;
+    resumeTargetRef.current = null;
+    savedPageRef.current = 0;
+    currentPageRef.current = 1;
+    if (!progressComicId || !progressChapterId || !totalPages) return;
+    let cancelled = false;
+    getComicProgress(providerId, progressComicId, progressChapterId).then((saved) => {
+      if (cancelled) return;
+      if (saved && !saved.isCompleted && saved.lastReadPage > 1 && saved.lastReadPage <= totalPages) {
+        resumeTargetRef.current = saved.lastReadPage;
+        savedPageRef.current = saved.lastReadPage;
+      } else {
+        resumeDoneRef.current = true;
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [providerId, progressComicId, progressChapterId, totalPages, user?.uid]);
+
+  // Gulir ke halaman lanjutan setelah gambarnya termuat.
+  useEffect(() => {
+    const target = resumeTargetRef.current;
+    if (resumeDoneRef.current || target === null || !imageLoadStatus[target - 1]) return;
+    const el = document.querySelector(`[data-page="${target}"]`);
+    el?.scrollIntoView({ behavior: "auto", block: "start", inline: "start" });
+    currentPageRef.current = target;
+    resumeDoneRef.current = true;
+  }, [imageLoadStatus]);
+
+  // Lacak halaman yang sedang terlihat; simpan dengan jeda 1,5 detik.
+  useEffect(() => {
+    if (!totalPages) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (!resumeDoneRef.current) return;
+        const visible = entries.filter((e) => e.isIntersecting);
+        if (!visible.length) return;
+        const page = Math.max(...visible.map((e) => Number((e.target as HTMLElement).dataset.page) || 1));
+        currentPageRef.current = page;
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => persistReadProgress.current(), 1500);
+      },
+      // Garis tengah layar: halaman komik bisa jauh lebih tinggi dari viewport,
+      // jadi threshold berbasis rasio tidak pernah tercapai.
+      { rootMargin: "-50% 0px -50% 0px", threshold: 0 }
+    );
+    document.querySelectorAll("[data-page]").forEach((el) => observer.observe(el));
+    const flush = () => persistReadProgress.current();
+    window.addEventListener("pagehide", flush);
+    return () => {
+      observer.disconnect();
+      if (timer) clearTimeout(timer);
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [totalPages, chapterUrl, readingMode]);
+
   useHotkeys("left", () => {
     if (data?.navigation?.prev_chapter) {
-      navigate(`/read/${getSlug(data.navigation.prev_chapter)}`);
+      navigate(chapterRoute(data.navigation.prev_chapter));
     }
   }, [data?.navigation?.prev_chapter]);
 
   useHotkeys("right", () => {
     if (data?.navigation?.next_chapter) {
-      navigate(`/read/${getSlug(data.navigation.next_chapter)}`);
+      navigate(chapterRoute(data.navigation.next_chapter));
     }
   }, [data?.navigation?.next_chapter]);
 
   useHotkeys("esc", () => {
     if (data?.navigation?.chapter_list) {
-      navigate(`/comic/${getSlug(data.navigation.chapter_list)}`);
+      navigate(comicPath(data.navigation.chapter_list));
     }
   }, [data?.navigation?.chapter_list]);
 
@@ -255,39 +354,56 @@ const ReadChapter = () => {
     setImageErrorStatus((prev) => ({ ...prev, [index]: false }));
   };
 
+  // Percobaan ulang: `src` dikendalikan React lewat nomor percobaan (imgAttempt),
+  // bukan dengan menempelkan "?retry=" ke src di DOM (itu merusak URL ber-query
+  // dan src kosong sempat jatuh ke URL halaman).
+  const retryRef = useRef<Record<number, number>>({});
+  const [imgAttempt, setImgAttempt] = useState<Record<number, number>>({});
+  const retryTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+
+  const bumpAttempt = (index: number) =>
+    setImgAttempt((prev) => ({ ...prev, [index]: (prev[index] || 0) + 1 }));
+
+  const imageSrc = (url: string, index: number) => {
+    const base = chapterImageSrc(url, providerId);
+    const attempt = imgAttempt[index] || 0;
+    return attempt ? `${base}${base.includes("?") ? "&" : "?"}_r=${attempt}` : base;
+  };
+
+  // Reset status gambar saat pindah chapter (komponen tidak di-remount).
+  useEffect(() => {
+    retryTimersRef.current.forEach(clearTimeout);
+    retryTimersRef.current = [];
+    retryRef.current = {};
+    setImgAttempt({});
+    setRetryCount({});
+    setImageLoadStatus({});
+    setImageErrorStatus({});
+    setPreloadedImages(new Set());
+    return () => retryTimersRef.current.forEach(clearTimeout);
+  }, [chapterUrl]);
+
   const handleImageError = (index: number) => {
-    setImageErrorStatus((prev) => ({ ...prev, [index]: true }));
-    
-    // Auto-retry mechanism (max 3 retries)
-    const currentRetryCount = retryCount[index] || 0;
-    if (currentRetryCount < 3) {
-      setTimeout(() => {
-        setRetryCount((prev) => ({ ...prev, [index]: currentRetryCount + 1 }));
-        // Force image reload by changing src
-        const imgElement = document.getElementById(`chapter-img-${index}`) as HTMLImageElement;
-        if (imgElement) {
-          const originalSrc = imgElement.src;
-          imgElement.src = '';
-          setTimeout(() => {
-            imgElement.src = originalSrc + `?retry=${currentRetryCount + 1}`;
-          }, 100);
-        }
-      }, 1000 * (currentRetryCount + 1)); // Exponential backoff
+    // Auto-retry (maks 3x, jeda 1s/2s/3s); setelah itu tampilkan tombol Retry.
+    const done = retryRef.current[index] || 0;
+    if (done >= 3) {
+      setImageErrorStatus((prev) => ({ ...prev, [index]: true }));
+      return;
     }
+    retryTimersRef.current.push(
+      setTimeout(() => {
+        retryRef.current[index] = done + 1;
+        setRetryCount((prev) => ({ ...prev, [index]: done + 1 }));
+        bumpAttempt(index);
+      }, 1000 * (done + 1))
+    );
   };
 
   const manualRetryImage = (index: number) => {
+    retryRef.current[index] = 0;
     setImageErrorStatus((prev) => ({ ...prev, [index]: false }));
     setRetryCount((prev) => ({ ...prev, [index]: 0 }));
-    
-    const imgElement = document.getElementById(`chapter-img-${index}`) as HTMLImageElement;
-    if (imgElement) {
-      const originalSrc = imgElement.src.split('?')[0]; // Remove any retry params
-      imgElement.src = '';
-      setTimeout(() => {
-        imgElement.src = originalSrc;
-      }, 100);
-    }
+    bumpAttempt(index);
   };
 
   // Preload adjacent images for smoother reading experience
@@ -319,7 +435,7 @@ const ReadChapter = () => {
         !preloadedImages.has(data.images[index].url)
       ) {
         const img = new Image();
-        img.src = data.images[index].url;
+        img.src = chapterImageSrc(data.images[index].url, providerId);
         setPreloadedImages((prev) => new Set(prev).add(data.images[index].url));
       }
     });
@@ -371,7 +487,6 @@ const ReadChapter = () => {
   }
 
   if (error) {
-    console.error("Error fetching chapter images:", error);
     return (
       <div className="min-h-screen flex flex-col bg-background">
         <main className="flex-1 pt-16 md:pt-20 lg:pt-24">
@@ -500,7 +615,7 @@ const ReadChapter = () => {
                   {filteredChapters?.map((chapter) => (
                     <Link
                       key={chapter.url}
-                      to={`/read/${getSlug(chapter.url)}`}
+                      to={chapterRoute(chapter.url)}
                       onClick={() => {
                         window.scrollTo({ top: 0, behavior: "smooth" });
                         setShowChapterList(false);
@@ -508,7 +623,7 @@ const ReadChapter = () => {
                     >
                       <Card
                         className={`hover:bg-accent/50 transition-colors border-muted/50 ${
-                          getSlug(chapter.url) === chapterPath
+                          chapterSlugFromUrl(chapter.url) === chapterSlug
                             ? "bg-primary/10 border-primary/50"
                             : ""
                         }`}
@@ -603,7 +718,7 @@ const ReadChapter = () => {
                 </Button>
                 {data.navigation?.prev_chapter && (
                   <Link
-                    to={`/read/${getSlug(data.navigation.prev_chapter)}`}
+                    to={chapterRoute(data.navigation.prev_chapter)}
                     onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
                   >
                     <Button variant="outline" size="sm" className="h-7 sm:h-8 text-xs">
@@ -625,7 +740,7 @@ const ReadChapter = () => {
                 )}
                 {data.navigation?.next_chapter && (
                   <Link
-                    to={`/read/${getSlug(data.navigation.next_chapter)}`}
+                    to={chapterRoute(data.navigation.next_chapter)}
                     onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
                   >
                     <Button variant="default" size="sm" className="h-7 sm:h-8 text-xs">
@@ -686,7 +801,7 @@ const ReadChapter = () => {
                       .map((chapter) => (
                         <Link
                           key={chapter.url}
-                          to={`/read/${getSlug(chapter.url)}`}
+                          to={chapterRoute(chapter.url)}
                           onClick={() => {
                             window.scrollTo({ top: 0, behavior: "smooth" });
                             setShowChapterSearch(false);
@@ -716,16 +831,12 @@ const ReadChapter = () => {
             </div>
           )}
           
-          {data.description && data.description !== "No description available" && !isFullScreen && (
-            <div className="mb-4 sm:mb-6 text-sm sm:text-base text-muted-foreground bg-muted/30 p-3 sm:p-4 rounded-lg">
-              <p>{data.description}</p>
-            </div>
-          )}
           <div className={`${readingMode === "horizontal" ? "flex overflow-x-auto snap-x snap-mandatory gap-2 sm:gap-4 pb-4 sm:pb-6" : "space-y-2 sm:space-y-4"}`}>
             {data.images && data.images.length > 0 ? (
               data.images.map((image, index) => (
                 <div
                   key={index}
+                  data-page={index + 1}
                   className={`flex justify-center ${readingMode === "horizontal" ? "snap-center min-w-full flex-shrink-0" : ""}`}
                 >
                   <div className="relative w-full max-w-[800px] group">
@@ -773,19 +884,16 @@ const ReadChapter = () => {
                     {/* Actual image */}
                     <img
                       id={`chapter-img-${index}`}
-                      src={image.url}
+                      src={imageSrc(image.url, index)}
                       alt={image.alt || `Page ${index + 1}`}
                       className={`w-full h-auto object-contain rounded-md sm:rounded-lg transition-opacity duration-300 ${
                         imageLoadStatus[index] ? "opacity-100" : "opacity-0 absolute inset-0"
                       }`}
                       loading={connectionSpeed === 'slow' ? 'lazy' : 'eager'}
                       onLoad={() => {
-                        console.log(`Image ${index} loaded successfully:`, image.url);
                         handleImageLoad(index);
                       }}
                       onError={(e) => {
-                        console.error(`Failed to load image ${index}:`, image.url);
-                        console.error('Error event:', e);
                         handleImageError(index);
                       }}
                       style={{
@@ -824,7 +932,7 @@ const ReadChapter = () => {
                 <div>
                   {data.navigation?.prev_chapter ? (
                     <Link
-                      to={`/read/${getSlug(data.navigation.prev_chapter)}`}
+                      to={chapterRoute(data.navigation.prev_chapter)}
                       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
                     >
                       <Button variant="outline" size="sm" className="h-8 sm:h-9 text-xs sm:text-sm">
@@ -888,7 +996,7 @@ const ReadChapter = () => {
                 <div>
                   {data.navigation?.next_chapter ? (
                     <Link
-                      to={`/read/${getSlug(data.navigation.next_chapter)}`}
+                      to={chapterRoute(data.navigation.next_chapter)}
                       onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
                     >
                       <Button variant="default" size="sm" className="h-8 sm:h-9 text-xs sm:text-sm">

@@ -12,13 +12,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import japanFlag from "@/assets/images/japan-flag.png";
 import koreaFlag from "@/assets/images/korea-flag.png";
 import chinaFlag from "@/assets/images/china-flag.png";
+import { comicPath } from "@/lib/comicRoutes";
+import ComicServerToggle from "@/components/ComicServerToggle";
+import { useComicProvider } from "@/hooks/useComicProvider";
 
 const LatestComics = () => {
+  const [comicProvider] = useComicProvider();
   const [page, setPage] = useState(1);
 
   const { data, isLoading, isFetching } = useQuery({
-    queryKey: ["latestComics", page],
-    queryFn: () => fetchLatestComics(page),
+    queryKey: ["latestComics", page, comicProvider],
+    queryFn: () => fetchLatestComics(page, comicProvider),
   });
 
   // Fungsi untuk mendapatkan gambar bendera berdasarkan tipe komik
@@ -99,7 +103,10 @@ const LatestComics = () => {
       <Header />
       <main className="flex-1 pt-16 sm:pt-20 md:pt-24">
         <div className="container mx-auto px-3 sm:px-4 py-4 sm:py-6 md:py-8">
-          <h1 className="text-2xl sm:text-2xl md:text-3xl font-bold mb-4 sm:mb-6 md:mb-8">Latest Comics</h1>
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-4 sm:mb-6 md:mb-8">
+            <h1 className="text-2xl sm:text-2xl md:text-3xl font-bold">Latest Comics</h1>
+            <ComicServerToggle />
+          </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3 md:gap-4">
             {isLoading
@@ -117,7 +124,7 @@ const LatestComics = () => {
               : data?.comic_list.map((comic) => (
                   <Link
                     key={comic.url}
-                    to={`/comic/${comic.url.match(/\/komik\/([^/]+)\/?$/)?.[1] || comic.url}`}
+                    to={comicPath(comic.url)}
                     className="block"
                   >
                     <Card className="overflow-hidden hover:shadow-lg transition-shadow h-full">

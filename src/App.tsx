@@ -2,30 +2,47 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
-import { useEffect } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import ScrollToTop from "./components/ScrollToTop";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
+import { Suspense, lazy, useEffect } from "react";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { Loader2 } from "lucide-react";
 import { ThemeProvider } from "next-themes";
 import Index from "./pages/Index";
-import LatestAnime from "./pages/LatestAnime";
-import TopAnime from "./pages/TopAnime";
-import AnimeDetails from "./pages/AnimeDetails";
-import WatchEpisode from "./pages/WatchEpisode";
-import SearchResults from "./pages/SearchResults";
-import Schedule from "./pages/Schedule";
-import NotFound from "./pages/NotFound";
-import LatestComics from "./pages/LatestComics";
-import PopularComics from "./pages/PopularComics";
-import ComicDetails from "./pages/ComicDetails";
-import ReadChapter from "./pages/ReadChapter";
-import Bookmarks from "./pages/Bookmarks";
-import Donghua from "./pages/Donghua";
-import DonghuaDetails from "./pages/DonghuaDetails";
-import WatchDonghuaEpisode from "./pages/WatchDonghuaEpisode";
-import BottomNavigation from "./components/BottomNavigation";
 import ConditionalBottomNavigation from "./components/ConditionalBottomNavigation";
+
+// Halaman selain beranda dimuat saat dibuka (code-splitting): hls.js, pembaca
+// komik, dll. tidak ikut diunduh di kunjungan pertama.
+const LatestAnime = lazy(() => import("./pages/LatestAnime"));
+const TopAnime = lazy(() => import("./pages/TopAnime"));
+const AnimeDetails = lazy(() => import("./pages/AnimeDetails"));
+const WatchEpisode = lazy(() => import("./pages/WatchEpisode"));
+const SearchResults = lazy(() => import("./pages/SearchResults"));
+const Schedule = lazy(() => import("./pages/Schedule"));
+const NotFound = lazy(() => import("./pages/NotFound"));
+const LatestComics = lazy(() => import("./pages/LatestComics"));
+const PopularComics = lazy(() => import("./pages/PopularComics"));
+const ComicDetails = lazy(() => import("./pages/ComicDetails"));
+const ReadChapter = lazy(() => import("./pages/ReadChapter"));
+const Bookmarks = lazy(() => import("./pages/Bookmarks"));
+const Donghua = lazy(() => import("./pages/Donghua"));
+const DonghuaDetails = lazy(() => import("./pages/DonghuaDetails"));
+const WatchDonghuaEpisode = lazy(() => import("./pages/WatchDonghuaEpisode"));
+const Login = lazy(() => import("./pages/Login"));
+
+const PageFallback = () => (
+  <div className="min-h-screen flex items-center justify-center">
+    <Loader2 className="h-8 w-8 animate-spin text-primary" />
+  </div>
+);
+import { AuthProvider } from "@/contexts/AuthContext";
 import { cleanupDuplicateBookmarks } from "@/utils/bookmarkUtils";
+
+/** Link lama /episode/<slug>-episode-<n> → halaman anime <slug>. */
+const LegacyEpisodeRedirect = () => {
+  const { "*": rest = "" } = useParams();
+  const slug = rest.replace(/\/+$/, "").replace(/-episode-\d+$/i, "");
+  return <Navigate to={slug ? `/anime/${slug}` : "/"} replace />;
+};
 
 
 const queryClient = new QueryClient({
@@ -38,63 +55,39 @@ const queryClient = new QueryClient({
   },
 });
 
-// Page transition variants
+// Transisi halaman: fade saja (opacity), TANPA transform.
+// Setiap halaman merender <Header> yang `position: fixed`; transform (translate/
+// scale) pada induknya membuat header ikut bergeser & membesar selama transisi.
 const pageVariants = {
-  initial: {
-    opacity: 0,
-    y: 20,
-    scale: 0.98
-  },
-  in: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: {
-      duration: 0.4,
-      ease: [0.25, 0.46, 0.45, 0.94],
-      when: "beforeChildren",
-      staggerChildren: 0.1
-    }
-  },
-  out: {
-    opacity: 0,
-    y: -20,
-    scale: 1.02,
-    transition: {
-      duration: 0.3,
-      ease: [0.25, 0.46, 0.45, 0.94],
-      when: "afterChildren"
-    }
-  }
-};
+  initial: { opacity: 0 },
+  in: { opacity: 1, transition: { duration: 0.2, ease: "easeOut" } },
+  out: { opacity: 0, transition: { duration: 0.12, ease: "easeIn" } },
+} as const;
 
-const PageWrapper = ({ children }: { children: React.ReactNode }) => {
-  return (
-    <motion.div
-      initial="initial"
-      animate="in"
-      exit="out"
-      variants={pageVariants}
-      className="min-h-full"
-      key="page-wrapper"
-    >
-      {children}
-    </motion.div>
-  );
-};
+/** Bungkus halaman: animasi fade + Suspense untuk halaman lazy (spinner tetap di dalam area yang ber-fade). */
+const PageWrapper = ({ children }: { children: React.ReactNode }) => (
+  <motion.div initial="initial" animate="in" exit="out" variants={pageVariants} className="min-h-full">
+    <Suspense fallback={<PageFallback />}>{children}</Suspense>
+  </motion.div>
+);
+
+/** Gulir ke atas setelah halaman lama selesai menghilang (bukan saat masih animasi keluar). */
+const scrollToTop = () => window.scrollTo({ top: 0, left: 0, behavior: "instant" });
 
 const AppWithTransitions = () => {
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-        <TooltipProvider>
-          <Toaster />
-          <Sonner position="top-right" />
-          <BrowserRouter>
-            <AppRoutes />
-          </BrowserRouter>
-        </TooltipProvider>
-      </ThemeProvider>
+      <AuthProvider>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+          <TooltipProvider>
+            <Toaster />
+            <Sonner position="top-right" />
+            <BrowserRouter>
+              <AppRoutes />
+            </BrowserRouter>
+          </TooltipProvider>
+        </ThemeProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 };
@@ -109,9 +102,9 @@ const AppRoutes = () => {
   
   return (
     <>
-      <ScrollToTop />
       <div className="min-h-screen pb-safe-area md:pb-0">
-        <AnimatePresence mode="wait" initial={false}>
+        <MotionConfig reducedMotion="user">
+        <AnimatePresence mode="wait" initial={false} onExitComplete={scrollToTop}>
           <Routes location={location} key={location.pathname}>
             <Route path="/" element={<PageWrapper><Index /></PageWrapper>} />
             <Route path="/latest" element={<PageWrapper><LatestAnime /></PageWrapper>} />
@@ -122,10 +115,10 @@ const AppRoutes = () => {
             <Route path="/donghua" element={<PageWrapper><Donghua /></PageWrapper>} />
             <Route path="/donghua/*" element={<PageWrapper><DonghuaDetails /></PageWrapper>} />
             <Route path="/donghua-episode/*" element={<PageWrapper><WatchDonghuaEpisode /></PageWrapper>} />
-            <Route path="/anime/*" element={<PageWrapper><AnimeDetails /></PageWrapper>} />
-            <Route path="/series/*" element={<PageWrapper><AnimeDetails /></PageWrapper>} />
-            <Route path="/film/*" element={<PageWrapper><AnimeDetails /></PageWrapper>} />
-            <Route path="/episode/*" element={<PageWrapper><WatchEpisode /></PageWrapper>} />
+            <Route path="/anime/:animeId" element={<PageWrapper><AnimeDetails /></PageWrapper>} />
+            <Route path="/watch/:animeId" element={<PageWrapper><WatchEpisode /></PageWrapper>} />
+            <Route path="/episode/*" element={<LegacyEpisodeRedirect />} />
+            <Route path="/login" element={<PageWrapper><Login /></PageWrapper>} />
             <Route path="/comics" element={<PageWrapper><LatestComics /></PageWrapper>} />
             <Route path="/latest-comics" element={<PageWrapper><LatestComics /></PageWrapper>} />
             <Route path="/comics/popular" element={<PageWrapper><PopularComics /></PageWrapper>} />
@@ -135,6 +128,7 @@ const AppRoutes = () => {
             <Route path="*" element={<PageWrapper><NotFound /></PageWrapper>} />
           </Routes>
         </AnimatePresence>
+        </MotionConfig>
       </div>
       <ConditionalBottomNavigation />
     </>
