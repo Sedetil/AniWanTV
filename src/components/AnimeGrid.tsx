@@ -9,6 +9,7 @@ import AnimeCardSkeleton from "./AnimeCardSkeleton";
 import { TopAnime, LatestAnime } from "@/api/animeApi";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
+import { comicPath } from "@/lib/comicRoutes";
 
 interface AnimeGridProps {
   title: React.ReactNode;
@@ -124,7 +125,6 @@ const AnimeGrid = ({
               const uniqueKey = `${item.url}-${index}`;
               
               // Debug: Log item data untuk memverifikasi rating
-              console.log(`AnimeGrid item ${index}:`, item);
               
               if (isComic) {
                 return (
@@ -177,7 +177,6 @@ const ComicCard = ({ comic, aspectRatio = "portrait", viewType = "grid" }: {
   const [imageError, setImageError] = useState(false);
   
   // Debug: Log comic data untuk memverifikasi rating
-  console.log("ComicCard data:", comic);
 
   const aspectRatioClass = {
     portrait: "aspect-[2/3]",
@@ -252,13 +251,7 @@ const ComicCard = ({ comic, aspectRatio = "portrait", viewType = "grid" }: {
 
       {/* Full card is clickable */}
       <Link
-        to={`/comic/${comic.url.replace(
-          "https://komikindo4.com/komik/",
-          ""
-        ).replace(
-          "https://komikindo.ch/komik/",
-          ""
-        )}`}
+        to={comicPath(comic.url)}
         className="absolute inset-0"
         aria-label={comic.title}
       />

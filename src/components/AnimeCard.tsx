@@ -148,13 +148,7 @@ const AnimeCard = ({
 
       {/* Full card is clickable, pass the title in navigation state */}
       <Link
-        to={
-          isDonghua
-            ? `/donghua${anime.url.replace("https://animexin.dev", "")}`
-            : anime.url.includes("winbu.tv")
-              ? anime.url.split(".tv")[1]
-              : anime.url
-        }
+        to={isDonghua ? `/donghua${anime.url.replace("https://animexin.dev", "")}` : anime.url}
         state={{ animeTitle: anime.title }} // Pass the title in the navigation state
         className="absolute inset-0"
         aria-label={anime.title}

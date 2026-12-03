@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
+import Hls from "hls.js";
 import {
   Play,
   Pause,
@@ -19,28 +20,203 @@ import {
   ChevronUp,
   ChevronDown,
   RefreshCw,
-  AlertTriangle
+  AlertTriangle,
+  Captions,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Gauge,
+  SlidersHorizontal,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 
+export interface VideoSubtitle {
+  url: string;
+  lang: string;
+  label?: string;
+}
+
 interface VideoPlayerProps {
   src: string;
   title?: string;
   poster?: string;
   className?: string;
+  /** Track subtitle WebVTT yang ditawarkan di menu setting. */
+  subtitles?: VideoSubtitle[];
+  /** Label kualitas yang tersedia (mis. "auto", "1080p"); dipilih lewat menu setting. */
+  qualities?: string[];
+  quality?: string;
+  onQualityChange?: (quality: string) => void;
+  /** Lanjutkan dari detik ini (riwayat tonton). Di-seek sekali per mount. */
+  startTime?: number;
+  /** Dipanggil tiap timeupdate dengan posisi & durasi (detik). */
+  onProgress?: (currentTime: number, duration: number) => void;
   onError?: () => void;
   onEnded?: () => void;
   maxRetries?: number;
 }
+
+const SUBTITLE_PREF_KEY = "aniwan.subtitleLang";
+const SUBTITLE_OFF = "off";
+
+/** Teks cue WebVTT tanpa tag (<i>, <b>, <c.x>, dll.). */
+const cueToText = (cue: TextTrackCue) =>
+  ((cue as VTTCue).text || "").replace(/<[^>]+>/g, "").trim();
+
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+/** Jarak menu setting dari bawah player (px) = tepat di atas bar kontrol. */
+const SETTINGS_BOTTOM = 72;
+const SETTINGS_BOTTOM_FULLSCREEN = 96;
+
+type SettingsPage = "main" | "quality" | "subtitle" | "speed";
+
+/** Baris menu utama: ikon, nama, nilai saat ini, panah (seperti YouTube). */
+const MenuRow = ({
+  icon: Icon,
+  label,
+  value,
+  onClick,
+}: {
+  icon: typeof Gauge;
+  label: string;
+  value: string;
+  onClick: () => void;
+}) => (
+  <button
+    onClick={onClick}
+    className="flex w-full items-center gap-3 px-4 py-2.5 text-sm text-white hover:bg-white/10 transition-colors"
+  >
+    <Icon className="h-4 w-4 shrink-0" />
+    <span className="flex-1 text-left">{label}</span>
+    <span className="text-white/60">{value}</span>
+    <ChevronRight className="h-4 w-4 text-white/60" />
+  </button>
+);
+
+/** Satu pilihan di sub-menu, dengan tanda centang untuk yang aktif. */
+const OptionRow = ({ active, label, onClick }: { active: boolean; label: string; onClick: () => void }) => (
+  <button
+    onClick={onClick}
+    className="flex w-full items-center gap-3 px-4 py-2 text-sm text-white hover:bg-white/10 transition-colors"
+  >
+    <Check className={cn("h-4 w-4 shrink-0", active ? "opacity-100" : "opacity-0")} />
+    <span className="flex-1 text-left">{label}</span>
+  </button>
+);
+
+const qualityLabel = (q?: string) => (!q || q === "auto" ? "Otomatis" : q);
+const speedLabel = (s: number) => (s === 1 ? "Normal" : `${s}x`);
+
+/**
+ * Menu setting player ala YouTube: daftar utama → sub-menu (Kualitas, Subtitle,
+ * Kecepatan) di tempat yang sama, dengan tombol kembali.
+ */
+const SettingsPanel = ({
+  playbackSpeed,
+  onSpeedChange,
+  qualities,
+  quality,
+  onQualityChange,
+  subtitles,
+  activeSubtitleLang,
+  onSubtitleChange,
+}: {
+  playbackSpeed: number;
+  onSpeedChange: (speed: number) => void;
+  qualities: string[];
+  quality?: string;
+  onQualityChange: (quality: string) => void;
+  subtitles: VideoSubtitle[];
+  activeSubtitleLang: string;
+  onSubtitleChange: (lang: string) => void;
+}) => {
+  const [page, setPage] = useState<SettingsPage>("main");
+  const subtitleLabel =
+    activeSubtitleLang === SUBTITLE_OFF
+      ? "Mati"
+      : subtitles.find((s) => s.lang === activeSubtitleLang)?.label || activeSubtitleLang;
+
+  if (page !== "main") {
+    const title = { quality: "Kualitas", subtitle: "Subtitle", speed: "Kecepatan" }[page];
+    return (
+      <div className="py-1">
+        <button
+          onClick={() => setPage("main")}
+          className="flex w-full items-center gap-2 border-b border-white/10 px-3 py-2.5 text-sm font-medium text-white hover:bg-white/10"
+        >
+          <ChevronLeft className="h-4 w-4" /> {title}
+        </button>
+        <div className="py-1">
+          {page === "quality" &&
+            qualities.map((q) => (
+              <OptionRow key={q} active={q === quality} label={qualityLabel(q)} onClick={() => onQualityChange(q)} />
+            ))}
+          {page === "subtitle" && (
+            <>
+              <OptionRow
+                active={activeSubtitleLang === SUBTITLE_OFF}
+                label="Mati"
+                onClick={() => onSubtitleChange(SUBTITLE_OFF)}
+              />
+              {subtitles.map((s) => (
+                <OptionRow
+                  key={s.url}
+                  active={s.lang === activeSubtitleLang}
+                  label={s.label || s.lang}
+                  onClick={() => onSubtitleChange(s.lang)}
+                />
+              ))}
+            </>
+          )}
+          {page === "speed" &&
+            SPEEDS.map((speed) => (
+              <OptionRow
+                key={speed}
+                active={playbackSpeed === speed}
+                label={speedLabel(speed)}
+                onClick={() => onSpeedChange(speed)}
+              />
+            ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="py-1">
+      {qualities.length > 1 && (
+        <MenuRow icon={SlidersHorizontal} label="Kualitas" value={qualityLabel(quality)} onClick={() => setPage("quality")} />
+      )}
+      {subtitles.length > 0 && (
+        <MenuRow icon={Captions} label="Subtitle" value={subtitleLabel} onClick={() => setPage("subtitle")} />
+      )}
+      <MenuRow icon={Gauge} label="Kecepatan" value={speedLabel(playbackSpeed)} onClick={() => setPage("speed")} />
+    </div>
+  );
+};
+
+const isHlsUrl = (url: string) => /\.m3u8(\?|$)/i.test(url) || url.includes("/proxy/m3u8");
+
+/** Safari (dan sebagian browser Android) memutar HLS tanpa hls.js. */
+const canPlayHlsNatively = () =>
+  typeof document !== "undefined" &&
+  document.createElement("video").canPlayType("application/vnd.apple.mpegurl") !== "";
 
 const VideoPlayer = ({
   src,
   title,
   poster,
   className,
+  subtitles = [],
+  qualities = [],
+  quality,
+  onQualityChange,
+  startTime,
+  onProgress,
   onError,
   onEnded,
   maxRetries = 3
@@ -49,6 +225,12 @@ const VideoPlayer = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  /** Posisi tonton yang dipulihkan setelah `src` berganti (ganti kualitas). */
+  const pendingResumeRef = useRef<{ time: number; play: boolean } | null>(null);
+  const trackElsRef = useRef<(HTMLTrackElement | null)[]>([]);
+  const onProgressRef = useRef(onProgress);
+  onProgressRef.current = onProgress;
+  const resumedRef = useRef(false);
   
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -59,7 +241,6 @@ const VideoPlayer = ({
   const [showControls, setShowControls] = useState(true);
   const [buffered, setBuffered] = useState(0);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
-  const [quality, setQuality] = useState("auto");
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isBuffering, setIsBuffering] = useState(false);
@@ -74,6 +255,115 @@ const VideoPlayer = ({
   const [isRetrying, setIsRetrying] = useState(false);
   
   const isMobile = useIsMobile();
+
+  // ─── Subtitle: dirender sendiri seperti di aplikasi (posisi & gaya terkontrol) ──
+  const [subtitleLang, setSubtitleLang] = useState<string>(() => {
+    try {
+      return localStorage.getItem(SUBTITLE_PREF_KEY) || "";
+    } catch {
+      return "";
+    }
+  });
+  const [cueText, setCueText] = useState("");
+  // Pilihan user bila tersedia; bila belum pernah memilih → track pertama (Indonesia didahulukan oleh induk).
+  const activeSubtitle =
+    subtitleLang === SUBTITLE_OFF
+      ? null
+      : subtitles.find((s) => s.lang === subtitleLang) ?? subtitles[0] ?? null;
+  const subtitleKey = subtitles.map((s) => s.url).join("|");
+
+  useEffect(() => {
+    const video = videoRef.current;
+    setCueText("");
+    if (!video) return;
+
+    const activeIndex = activeSubtitle ? subtitles.findIndex((s) => s.url === activeSubtitle.url) : -1;
+    const activeTrack = activeIndex >= 0 ? trackElsRef.current[activeIndex]?.track ?? null : null;
+    // Semua track lain (termasuk yang dibuat hls.js) dimatikan agar browser tidak ikut merender.
+    for (const t of Array.from(video.textTracks)) {
+      t.mode = t === activeTrack ? "hidden" : "disabled";
+    }
+    if (!activeTrack) return;
+
+    const onCueChange = () => {
+      const cues = activeTrack.activeCues ? Array.from(activeTrack.activeCues) : [];
+      setCueText(cues.map(cueToText).filter(Boolean).join("\n"));
+    };
+    activeTrack.addEventListener("cuechange", onCueChange);
+    onCueChange();
+    return () => activeTrack.removeEventListener("cuechange", onCueChange);
+    // subtitleKey mewakili isi `subtitles` (array baru tiap render induk).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeSubtitle?.url, subtitleKey]);
+
+  // Pulihkan posisi & status putar setelah sumber berganti (ganti kualitas).
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const onLoadedMetadata = () => {
+      const pending = pendingResumeRef.current;
+      if (!pending) return;
+      pendingResumeRef.current = null;
+      video.currentTime = pending.time;
+      if (pending.play) video.play().catch(() => undefined);
+    };
+    video.addEventListener("loadedmetadata", onLoadedMetadata);
+    return () => video.removeEventListener("loadedmetadata", onLoadedMetadata);
+  }, []);
+
+  // Lanjutkan dari riwayat tonton (seperti app: seek ke lastPosition bila > 0).
+  // Tidak dilanjutkan bila posisi tinggal <10 detik dari akhir (agar tidak langsung pindah episode).
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || resumedRef.current || !startTime || startTime <= 0) return;
+    const apply = () => {
+      if (resumedRef.current) return;
+      resumedRef.current = true;
+      const d = video.duration;
+      if (!Number.isFinite(d) || startTime < d - 10) video.currentTime = startTime;
+    };
+    if (video.readyState >= 1) {
+      apply();
+      return;
+    }
+    video.addEventListener("loadedmetadata", apply);
+    return () => video.removeEventListener("loadedmetadata", apply);
+  }, [startTime]);
+
+  // HLS (.m3u8) diputar lewat hls.js kecuali browser mendukungnya secara native.
+  const useHlsJs = isHlsUrl(src) && !canPlayHlsNatively() && Hls.isSupported();
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !useHlsJs) return;
+
+    setIsLoading(true);
+    setError(null);
+    const hls = new Hls({ enableWorker: true });
+    // Subtitle bawaan manifest tidak ditampilkan; subtitle dirender sendiri.
+    hls.subtitleDisplay = false;
+    let recovered = 0;
+    hls.on(Hls.Events.ERROR, (_event, data) => {
+      if (!data.fatal) return;
+      // Coba pulih dua kali sebelum menyerah.
+      if (recovered < 2 && data.type === Hls.ErrorTypes.NETWORK_ERROR) {
+        recovered++;
+        hls.startLoad();
+        return;
+      }
+      if (recovered < 2 && data.type === Hls.ErrorTypes.MEDIA_ERROR) {
+        recovered++;
+        hls.recoverMediaError();
+        return;
+      }
+      setError("Gagal memuat video. Coba server lain.");
+      setIsLoading(false);
+      onError?.();
+    });
+    hls.loadSource(src);
+    hls.attachMedia(video);
+    return () => hls.destroy();
+  }, [src, useHlsJs, onError]);
 
   // Monitor network status
   useEffect(() => {
@@ -172,27 +462,21 @@ const VideoPlayer = ({
       if (screen.orientation && (screen.orientation as any).lock) {
         await (screen.orientation as any).lock('landscape');
         setIsOrientationLocked(true);
-        console.log('Screen orientation locked to landscape');
       } else if ((screen as any).lockOrientation) {
         // Fallback for older browsers
         (screen as any).lockOrientation('landscape');
         setIsOrientationLocked(true);
-        console.log('Screen orientation locked to landscape (fallback)');
       } else if ((screen as any).mozLockOrientation) {
         // Firefox fallback
         (screen as any).mozLockOrientation('landscape');
         setIsOrientationLocked(true);
-        console.log('Screen orientation locked to landscape (Firefox)');
       } else if ((screen as any).msLockOrientation) {
         // IE/Edge fallback
         (screen as any).msLockOrientation('landscape');
         setIsOrientationLocked(true);
-        console.log('Screen orientation locked to landscape (IE/Edge)');
-      } else {
-        console.warn('Screen orientation lock not supported on this device');
       }
-    } catch (error) {
-      console.error('Failed to lock screen orientation:', error);
+    } catch {
+      // Diabaikan: fitur browser opsional (orientasi/fullscreen/PiP) tidak tersedia.
     }
   }, [isMobile]);
 
@@ -204,22 +488,18 @@ const VideoPlayer = ({
       if (screen.orientation && (screen.orientation as any).unlock) {
         (screen.orientation as any).unlock();
         setIsOrientationLocked(false);
-        console.log('Screen orientation unlocked');
       } else if ((screen as any).unlockOrientation) {
         (screen as any).unlockOrientation();
         setIsOrientationLocked(false);
-        console.log('Screen orientation unlocked (fallback)');
       } else if ((screen as any).mozUnlockOrientation) {
         (screen as any).mozUnlockOrientation();
         setIsOrientationLocked(false);
-        console.log('Screen orientation unlocked (Firefox)');
       } else if ((screen as any).msUnlockOrientation) {
         (screen as any).msUnlockOrientation();
         setIsOrientationLocked(false);
-        console.log('Screen orientation unlocked (IE/Edge)');
       }
-    } catch (error) {
-      console.error('Failed to unlock screen orientation:', error);
+    } catch {
+      // Diabaikan: fitur browser opsional (orientasi/fullscreen/PiP) tidak tersedia.
     }
   }, [isMobile, isOrientationLocked]);
 
@@ -247,8 +527,8 @@ const VideoPlayer = ({
             lockOrientation();
           }, 300);
         }
-      } catch (error) {
-        console.error('Failed to enter fullscreen:', error);
+      } catch {
+        // Diabaikan: fitur browser opsional (orientasi/fullscreen/PiP) tidak tersedia.
       }
     } else {
       try {
@@ -267,8 +547,8 @@ const VideoPlayer = ({
         } else if ((document as any).msExitFullscreen) {
           await (document as any).msExitFullscreen();
         }
-      } catch (error) {
-        console.error('Failed to exit fullscreen:', error);
+      } catch {
+        // Diabaikan: fitur browser opsional (orientasi/fullscreen/PiP) tidak tersedia.
       }
     }
   }, [isFullscreen, isMobile, isOrientationLocked, lockOrientation, unlockOrientation]);
@@ -292,8 +572,8 @@ const VideoPlayer = ({
           setIsMiniPlayer(false);
         }
       }
-    } catch (error) {
-      console.error("Picture-in-Picture error:", error);
+    } catch {
+      // Diabaikan: fitur browser opsional (orientasi/fullscreen/PiP) tidak tersedia.
     }
   }, [isMiniPlayer]);
 
@@ -306,11 +586,23 @@ const VideoPlayer = ({
     setSettingsMenuOpen(false);
   }, []);
 
-  // Handle quality change
+  // Ganti kualitas: induk mengganti `src`; posisi tonton dipulihkan oleh effect di bawah.
   const handleQualityChange = useCallback((newQuality: string) => {
-    setQuality(newQuality);
-    // In a real implementation, you would switch to a different video source
-    console.log(`Quality changed to: ${newQuality}`);
+    const video = videoRef.current;
+    if (video) {
+      pendingResumeRef.current = { time: video.currentTime, play: !video.paused };
+    }
+    onQualityChange?.(newQuality);
+    setSettingsMenuOpen(false);
+  }, [onQualityChange]);
+
+  const handleSubtitleChange = useCallback((lang: string) => {
+    setSubtitleLang(lang);
+    try {
+      localStorage.setItem(SUBTITLE_PREF_KEY, lang);
+    } catch {
+      // localStorage tidak tersedia (mode privat): pilihan cukup berlaku di sesi ini.
+    }
     setSettingsMenuOpen(false);
   }, []);
 
@@ -323,12 +615,19 @@ const VideoPlayer = ({
       clearTimeout(controlsTimeoutRef.current);
     }
     
-    if (isPlaying) {
+    // Seperti YouTube: kontrol tidak disembunyikan selama menu setting terbuka.
+    if (isPlaying && !settingsMenuOpen) {
       controlsTimeoutRef.current = setTimeout(() => {
         setShowControls(false);
       }, 3000);
     }
-  }, [isPlaying]);
+  }, [isPlaying, settingsMenuOpen]);
+
+  // Menu dibuka → kontrol tetap tampil; ditutup → timer auto-hide berjalan lagi.
+  useEffect(() => {
+    resetControlsTimer();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settingsMenuOpen]);
 
   // Handle mouse movement
   const handleMouseMove = useCallback(() => {
@@ -369,7 +668,9 @@ const VideoPlayer = ({
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (settingsMenuOpen) {
+      // Klik di dalam menu / tombol gerigi / lapisan penutupnya diurus elemen itu sendiri.
+      const insideSettings = (event.target as Element | null)?.closest?.("[data-settings-menu]");
+      if (settingsMenuOpen && !insideSettings) {
         setSettingsMenuOpen(false);
       }
       if (volumeSliderOpen) {
@@ -405,6 +706,7 @@ const VideoPlayer = ({
     
     const handleTimeUpdate = () => {
       setCurrentTime(video.currentTime);
+      onProgressRef.current?.(video.currentTime, video.duration);
       
       // Update buffered progress
       if (video.buffered.length > 0) {
@@ -418,107 +720,33 @@ const VideoPlayer = ({
       if (onEnded) onEnded();
     };
     
-    const handleError = () => {
-      console.error("Video error occurred, retry count:", retryCount);
-      
-      // For PixelDrain, fail immediately without retry since it consistently returns 403
-      const isPixelDrainError = src.includes("pixeldrain.com");
-      if (isPixelDrainError) {
-        console.log("PixelDrain error detected - failing immediately without retry");
-        setError("PixelDrain access denied. This source consistently fails. Please try Krakenfiles or MEGA instead.");
-        setIsLoading(false);
-        if (onError) onError();
-        return;
-      }
-      
-      // Implement retry logic for other errors
+    const handleNetworkError = (e: Event) => {
+      // Sumber HLS ditangani hls.js (lihat effect di atas).
+      if (useHlsJs) return;
+      const target = e.target as HTMLVideoElement;
+      if (!target.error) return;
+
       if (retryCount < maxRetries) {
-        console.log(`Retrying video load (${retryCount + 1}/${maxRetries})...`);
-        setRetryCount(prev => prev + 1);
+        setRetryCount((prev) => prev + 1);
         setIsRetrying(true);
-        
-        // Add a delay before retry
         setTimeout(() => {
           if (videoRef.current) {
+            const separator = src.includes("?") ? "&" : "?";
+            videoRef.current.src = `${src}${separator}_t=${Date.now()}`;
             videoRef.current.load();
             setIsRetrying(false);
           }
         }, 2000);
         return;
       }
-      
-      setError("Failed to load video. Please try another source.");
-      setIsLoading(false);
-      if (onError) onError();
-    };
-    
-    const handleNetworkError = (e: Event) => {
-      const target = e.target as HTMLVideoElement;
-      if (target.error) {
-        console.error("Video error:", target.error);
-        
-        // Check for specific PixelDrain 403 error
-        const isPixelDrainError = src.includes("pixeldrain.com");
-        const is403Error = target.error.code === target.error.MEDIA_ERR_SRC_NOT_SUPPORTED;
-        
-        // For PixelDrain, fail immediately without retry since it consistently returns 403
-        if (isPixelDrainError && is403Error) {
-          console.log("PixelDrain 403 error detected - failing immediately without retry");
-          setError("PixelDrain access denied. This source consistently fails. Please try Krakenfiles or MEGA instead.");
-          setIsLoading(false);
-          if (onError) onError();
-          return;
-        }
-        
-        // Implement retry logic for other errors
-        if (retryCount < maxRetries) {
-          console.log(`Retrying video load (${retryCount + 1}/${maxRetries})...`);
-          setRetryCount(prev => prev + 1);
-          setIsRetrying(true);
-          
-          // Add a delay before retry with different approach
-          setTimeout(() => {
-            if (videoRef.current) {
-              // Try to reload with a timestamp to bypass caching
-              let newSrc = src;
-              if (isPixelDrainError) {
-                // For PixelDrain, update the timestamp parameter
-                const baseUrl = src.split('?t=')[0];
-                newSrc = `${baseUrl}?t=${Date.now()}`;
-              } else {
-                // For other sources, add timestamp
-                const separator = src.includes('?') ? '&' : '?';
-                newSrc = `${src}${separator}_t=${Date.now()}`;
-              }
-              videoRef.current.src = newSrc;
-              videoRef.current.load();
-              setIsRetrying(false);
-            }
-          }, 2000);
-          return;
-        }
-        
-        switch (target.error.code) {
-          case target.error.MEDIA_ERR_ABORTED:
-            setError("Video loading was aborted.");
-            break;
-          case target.error.MEDIA_ERR_NETWORK:
-            setError("Network error. Please check your connection and try again.");
-            break;
-          case target.error.MEDIA_ERR_DECODE:
-            setError("Video format is not supported.");
-            break;
-          case target.error.MEDIA_ERR_SRC_NOT_SUPPORTED:
-            if (isPixelDrainError) {
-              setError("PixelDrain access denied. This source consistently fails. Please try Krakenfiles or MEGA instead.");
-            } else {
-              setError("Video source is not supported. Please try another source.");
-            }
-            break;
-          default:
-            setError("Failed to load video. Please try another source.");
-        }
-      }
+
+      const messages: Record<number, string> = {
+        [target.error.MEDIA_ERR_ABORTED]: "Pemutaran dibatalkan.",
+        [target.error.MEDIA_ERR_NETWORK]: "Koneksi bermasalah. Periksa internet lalu coba lagi.",
+        [target.error.MEDIA_ERR_DECODE]: "Format video tidak didukung.",
+        [target.error.MEDIA_ERR_SRC_NOT_SUPPORTED]: "Sumber video tidak didukung. Coba server lain.",
+      };
+      setError(messages[target.error.code] || "Gagal memuat video. Coba server lain.");
       setIsLoading(false);
       if (onError) onError();
     };
@@ -566,7 +794,7 @@ const VideoPlayer = ({
       video.removeEventListener("enterpictureinpicture", handleEnterPiP);
       video.removeEventListener("leavepictureinpicture", handleLeavePiP);
     };
-  }, [onError, onEnded]);
+  }, [onError, onEnded, src, useHlsJs, retryCount, maxRetries]);
 
   // Handle fullscreen change
   useEffect(() => {
@@ -586,26 +814,11 @@ const VideoPlayer = ({
     document.addEventListener("mozfullscreenchange", handleFullscreenChange);
     document.addEventListener("MSFullscreenChange", handleFullscreenChange);
     
-    // Listen for orientation changes
-    const handleOrientationChange = () => {
-      if (screen.orientation) {
-        console.log('Screen orientation changed to:', (screen.orientation as any).angle, (screen.orientation as any).type);
-      }
-    };
-    
-    if (screen.orientation) {
-      (screen.orientation as any).addEventListener('change', handleOrientationChange);
-    }
-    
     return () => {
       document.removeEventListener("fullscreenchange", handleFullscreenChange);
       document.removeEventListener("webkitfullscreenchange", handleFullscreenChange);
       document.removeEventListener("mozfullscreenchange", handleFullscreenChange);
       document.removeEventListener("MSFullscreenChange", handleFullscreenChange);
-      
-      if (screen.orientation) {
-        screen.orientation.removeEventListener('change', handleOrientationChange);
-      }
       
       // Clean up orientation lock when component unmounts
       if (isOrientationLocked) {
@@ -673,7 +886,7 @@ const VideoPlayer = ({
     >
       <video
         ref={videoRef}
-        src={src}
+        src={useHlsJs ? undefined : src}
         poster={poster}
         className={cn(
           "w-full h-full object-contain transition-all duration-300 ease-in-out",
@@ -687,8 +900,84 @@ const VideoPlayer = ({
         style={{
           aspectRatio: isFullscreen ? "16/9" : "auto"
         }}
-      />
-      
+      >
+        {subtitles.map((sub, i) => (
+          <track
+            key={sub.url}
+            ref={(el) => {
+              trackElsRef.current[i] = el;
+            }}
+            kind="subtitles"
+            src={sub.url}
+            srcLang={sub.lang.slice(0, 2).toLowerCase()}
+            label={sub.label || sub.lang}
+          />
+        ))}
+      </video>
+
+      {/* Subtitle (gaya seperti aplikasi): teks putih + outline hitam, di atas bar kontrol saat tampil. */}
+      {cueText && (
+        <div
+          className="pointer-events-none absolute inset-x-0 z-10 flex justify-center px-6 transition-[bottom] duration-300 ease-in-out"
+          style={{ bottom: showControls ? (isFullscreen ? 120 : 96) : isFullscreen ? 48 : 20 }}
+        >
+          <p
+            className={cn(
+              "max-w-[92%] whitespace-pre-line text-center font-medium leading-snug text-white",
+              isFullscreen ? "text-2xl md:text-3xl" : "text-base sm:text-lg"
+            )}
+            style={{
+              textShadow:
+                "1.5px 1.5px 2px #000, -1.5px -1.5px 2px #000, 1.5px -1.5px 2px #000, -1.5px 1.5px 2px #000",
+            }}
+          >
+            {cueText}
+          </p>
+        </div>
+      )}
+
+      {/* Menu setting ala YouTube: menempel di kanan bawah player, tepat di atas bar kontrol.
+          Lapisan transparan menutup menu saat area video diklik (tanpa mem-pause video). */}
+      {settingsMenuOpen && (
+        <div
+          data-settings-menu
+          className="absolute inset-0 z-30"
+          onClick={(e) => {
+            e.stopPropagation();
+            setSettingsMenuOpen(false);
+          }}
+        />
+      )}
+      <AnimatePresence>
+        {settingsMenuOpen && (
+          <motion.div
+            data-settings-menu
+            role="menu"
+            className="absolute right-3 z-40 w-64 max-w-[calc(100%-1.5rem)] origin-bottom-right overflow-y-auto rounded-xl border border-white/10 bg-black/90 shadow-2xl backdrop-blur-md"
+            style={{
+              bottom: isFullscreen ? SETTINGS_BOTTOM_FULLSCREEN : SETTINGS_BOTTOM,
+              maxHeight: `calc(100% - ${(isFullscreen ? SETTINGS_BOTTOM_FULLSCREEN : SETTINGS_BOTTOM) + 16}px)`,
+            }}
+            initial={{ opacity: 0, scale: 0.96, y: 6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.96, y: 6 }}
+            transition={{ duration: 0.15, ease: "easeOut" }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <SettingsPanel
+              playbackSpeed={playbackSpeed}
+              onSpeedChange={handleSpeedChange}
+              qualities={qualities}
+              quality={quality}
+              onQualityChange={handleQualityChange}
+              subtitles={subtitles}
+              activeSubtitleLang={activeSubtitle?.lang ?? SUBTITLE_OFF}
+              onSubtitleChange={handleSubtitleChange}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Loading indicator */}
       <AnimatePresence>
         {isLoading && (
@@ -773,11 +1062,7 @@ const VideoPlayer = ({
           >
             <div className="text-center p-6 max-w-md">
               <div className="w-16 h-16 rounded-full bg-red-500/20 flex items-center justify-center mx-auto mb-4">
-                {src.includes("pixeldrain.com") ? (
-                  <AlertTriangle className="h-8 w-8 text-orange-500" />
-                ) : (
-                  <X className="h-8 w-8 text-red-500" />
-                )}
+                <X className="h-8 w-8 text-red-500" />
               </div>
               <p className="text-white mb-4">{error}</p>
               <div className="flex flex-col sm:flex-row gap-2 justify-center">
@@ -891,6 +1176,9 @@ const VideoPlayer = ({
                       variant="ghost"
                       size="icon"
                       className="text-white hover:text-purple-400 hover:bg-white/20 h-8 w-8"
+                      data-settings-menu
+                      aria-label="Pengaturan"
+                      aria-expanded={settingsMenuOpen}
                       onClick={(e) => {
                         e.stopPropagation();
                         setSettingsMenuOpen(!settingsMenuOpen);
@@ -899,85 +1187,6 @@ const VideoPlayer = ({
                       <Settings className="h-4 w-4" />
                     </Button>
                     
-                    <AnimatePresence>
-                      {settingsMenuOpen && (
-                        <motion.div
-                          className="fixed inset-0 z-40"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                          onClick={() => setSettingsMenuOpen(false)}
-                        >
-                          <motion.div
-                            className="absolute bottom-20 right-4 w-56 bg-black/95 backdrop-blur-sm border border-white/10 rounded-md shadow-lg overflow-hidden"
-                            initial={{ opacity: 0, scale: 0.9, y: 10 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.9, y: 10 }}
-                            transition={{ duration: 0.2 }}
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <div className="p-2 space-y-1">
-                              <div className="px-3 py-2 text-sm font-medium text-white border-b border-white/10">
-                                Settings
-                              </div>
-                              
-                              {/* Playback Speed */}
-                              <div className="px-3 py-2">
-                                <div className="text-xs text-gray-300 mb-2">Playback Speed</div>
-                                <div className="grid grid-cols-4 gap-1">
-                                  {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((speed) => (
-                                    <button
-                                      key={speed}
-                                      onClick={() => handleSpeedChange(speed)}
-                                      className={cn(
-                                        "text-xs py-1 px-2 rounded transition-colors",
-                                        playbackSpeed === speed
-                                          ? "bg-purple-600 text-white"
-                                          : "bg-white/10 hover:bg-white/20 text-white"
-                                      )}
-                                    >
-                                      {speed}x
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-                              
-                              {/* Quality */}
-                              <div className="px-3 py-2">
-                                <div className="text-xs text-gray-300 mb-2">Quality</div>
-                                <div className="grid grid-cols-2 gap-1">
-                                  {["auto", "1080p", "720p", "480p", "360p"].map((q) => (
-                                    <button
-                                      key={q}
-                                      onClick={() => handleQualityChange(q)}
-                                      className={cn(
-                                        "text-xs py-1 px-2 rounded transition-colors",
-                                        quality === q
-                                          ? "bg-purple-600 text-white"
-                                          : "bg-white/10 hover:bg-white/20 text-white"
-                                      )}
-                                    >
-                                      {q}
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-                              
-                              {/* Download */}
-                              <a
-                                href={src}
-                                download
-                                title={title}
-                                className="flex items-center justify-center w-full px-3 py-2 text-xs bg-white/10 hover:bg-white/20 text-white rounded transition-colors"
-                              >
-                                <Download className="h-3 w-3 mr-2" />
-                                Download
-                              </a>
-                            </div>
-                          </motion.div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
                   </div>
                   
                   {/* Fullscreen button */}
@@ -1133,6 +1342,9 @@ const VideoPlayer = ({
                       variant="ghost"
                       size="icon"
                       className="text-white hover:text-purple-400 hover:bg-white/20 h-8 w-8 rounded-full"
+                      data-settings-menu
+                      aria-label="Pengaturan"
+                      aria-expanded={settingsMenuOpen}
                       onClick={(e) => {
                         e.stopPropagation();
                         setSettingsMenuOpen(!settingsMenuOpen);
@@ -1141,85 +1353,6 @@ const VideoPlayer = ({
                       <Settings className="h-4 w-4" />
                     </Button>
                     
-                    <AnimatePresence>
-                      {settingsMenuOpen && (
-                        <motion.div
-                          className="fixed inset-0 z-40"
-                          initial={{ opacity: 0 }}
-                          animate={{ opacity: 1 }}
-                          exit={{ opacity: 0 }}
-                          onClick={() => setSettingsMenuOpen(false)}
-                        >
-                          <motion.div
-                            className="absolute bottom-20 right-4 w-56 bg-black/95 backdrop-blur-sm border border-white/10 rounded-md shadow-lg overflow-hidden"
-                            initial={{ opacity: 0, scale: 0.9, y: 10 }}
-                            animate={{ opacity: 1, scale: 1, y: 0 }}
-                            exit={{ opacity: 0, scale: 0.9, y: 10 }}
-                            transition={{ duration: 0.2 }}
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <div className="p-2 space-y-1">
-                              <div className="px-3 py-2 text-sm font-medium text-white border-b border-white/10">
-                                Settings
-                              </div>
-                              
-                              {/* Playback Speed */}
-                              <div className="px-3 py-2">
-                                <div className="text-xs text-gray-300 mb-2">Playback Speed</div>
-                                <div className="grid grid-cols-4 gap-1">
-                                  {[0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((speed) => (
-                                    <button
-                                      key={speed}
-                                      onClick={() => handleSpeedChange(speed)}
-                                      className={cn(
-                                        "text-xs py-1 px-2 rounded transition-colors",
-                                        playbackSpeed === speed
-                                          ? "bg-purple-600 text-white"
-                                          : "bg-white/10 hover:bg-white/20 text-white"
-                                      )}
-                                    >
-                                      {speed}x
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-                              
-                              {/* Quality */}
-                              <div className="px-3 py-2">
-                                <div className="text-xs text-gray-300 mb-2">Quality</div>
-                                <div className="grid grid-cols-2 gap-1">
-                                  {["auto", "1080p", "720p", "480p", "360p"].map((q) => (
-                                    <button
-                                      key={q}
-                                      onClick={() => handleQualityChange(q)}
-                                      className={cn(
-                                        "text-xs py-1 px-2 rounded transition-colors",
-                                        quality === q
-                                          ? "bg-purple-600 text-white"
-                                          : "bg-white/10 hover:bg-white/20 text-white"
-                                      )}
-                                    >
-                                      {q}
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-                              
-                              {/* Download */}
-                              <a
-                                href={src}
-                                download
-                                title={title}
-                                className="flex items-center justify-center w-full px-3 py-2 text-xs bg-white/10 hover:bg-white/20 text-white rounded transition-colors"
-                              >
-                                <Download className="h-3 w-3 mr-2" />
-                                Download
-                              </a>
-                            </div>
-                          </motion.div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
                   </div>
                   
                   {/* Download button */}

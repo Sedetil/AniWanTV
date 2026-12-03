@@ -14,9 +14,6 @@ const LatestAnime = () => {
     queryKey: ["latestAnime", currentPage],
     queryFn: () => fetchLatestAnime(currentPage),
     placeholderData: (previousData) => previousData,
-    onSettled: () => {
-      setIsChangingPage(false);
-    },
   });
 
   useEffect(() => {

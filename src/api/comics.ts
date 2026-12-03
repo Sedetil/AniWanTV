@@ -1,0 +1,132 @@
+// ─── Komik: backend AniWan /api/v2/comics/* ───────────────────────────────────
+// Envelope backend: { success: boolean, data, error? }
+
+import { ApiError, apiRequest, handleApiError } from "./client";
+
+export interface ComicBasic {
+  title: string;
+  url: string;
+  image_url: string;
+  rating?: string;
+  rank?: string;
+  episode?: string;
+  views?: string;
+  duration?: string;
+}
+
+export interface LatestComic extends ComicBasic {
+  type: string;
+  is_colored: boolean;
+  is_hot: boolean;
+  latest_chapter: string;
+  chapter_url: string;
+  update_time: string;
+  rating?: string;
+}
+
+export interface PopularComic extends ComicBasic {
+  author: string;
+  rating: string;
+  rank: string;
+}
+
+export interface ComicChapter {
+  title: string;
+  url: string;
+  update_time: string;
+}
+
+export interface ComicDetails {
+  title: string;
+  image_url: string;
+  rating: string;
+  alternative_titles: string[];
+  status: string;
+  author: string;
+  illustrator: string;
+  demographic: string;
+  type: string;
+  genres: string[];
+  synopsis: string;
+  chapters: ComicChapter[];
+  related_comics: ComicBasic[];
+  last_updated: string;
+}
+
+export interface ChapterImage {
+  url: string;
+  alt: string;
+}
+
+export interface ChapterImages {
+  title: string;
+  description: string;
+  images: ChapterImage[];
+  navigation: {
+    chapter_list?: string;
+    next_chapter?: string;
+    prev_chapter?: string;
+  };
+}
+
+export interface PaginatedComicResponse {
+  comic_list: LatestComic[];
+  current_page: number;
+  total_pages: number;
+}
+
+const COMICS = "/api/v2/comics";
+
+interface Envelope<T> {
+  success: boolean;
+  data: T;
+  error?: string;
+}
+
+async function getComics<T>(path: string): Promise<T> {
+  const json = await apiRequest<Envelope<T>>(`${COMICS}${path}`);
+  if (!json.success) throw new ApiError(json.error || "Gagal memuat komik", 200, json);
+  return json.data;
+}
+
+/** `provider`: "komikindo" (Server 1, default) atau "shinigami" (Server 2). */
+const providerQuery = (provider?: string) => (provider && provider !== "komikindo" ? `&provider=${provider}` : "");
+
+export const fetchLatestComics = async (page = 1, provider?: string): Promise<PaginatedComicResponse> => {
+  try {
+    return await getComics<PaginatedComicResponse>(`/latest-comics?page=${page}${providerQuery(provider)}`);
+  } catch (error) {
+    return { comic_list: [], current_page: page, total_pages: 0 };
+  }
+};
+
+export const fetchPopularComics = async (provider?: string): Promise<PopularComic[]> => {
+  try {
+    return await getComics<PopularComic[]>(`/popular-comics?${providerQuery(provider).slice(1)}`);
+  } catch (error) {
+    return [];
+  }
+};
+
+export const fetchComicDetails = async (url: string): Promise<ComicDetails> => {
+  try {
+    return await getComics<ComicDetails>(`/comic-details?url=${encodeURIComponent(url)}`);
+  } catch (error) {
+    return handleApiError(error);
+  }
+};
+
+export const fetchChapterImages = (chapterUrl: string): Promise<ChapterImages> =>
+  getComics<ChapterImages>(`/chapter-images?url=${encodeURIComponent(chapterUrl)}`);
+
+/** Pencarian: gagal → hasil kosong (tanpa toast), karena dipanggil saat mengetik. */
+export const searchComics = async (query: string, provider?: string): Promise<ComicBasic[]> => {
+  if (!query.trim()) return [];
+  try {
+    return await getComics<ComicBasic[]>(
+      `/search-comics?query=${encodeURIComponent(query)}${providerQuery(provider)}`
+    );
+  } catch (error) {
+    return [];
+  }
+};

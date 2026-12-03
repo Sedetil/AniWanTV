@@ -5,11 +5,15 @@ import Footer from "@/components/Footer";
 import { Link } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { comicPath } from "@/lib/comicRoutes";
+import ComicServerToggle from "@/components/ComicServerToggle";
+import { useComicProvider } from "@/hooks/useComicProvider";
 
 const PopularComics = () => {
+  const [comicProvider] = useComicProvider();
   const { data, isLoading } = useQuery({
-    queryKey: ["popularComics"],
-    queryFn: fetchPopularComics,
+    queryKey: ["popularComics", comicProvider],
+    queryFn: () => fetchPopularComics(comicProvider),
   });
 
   return (
@@ -17,7 +21,10 @@ const PopularComics = () => {
       <Header />
       <main className="flex-1 pt-16 sm:pt-20 md:pt-24">
         <div className="container mx-auto px-3 sm:px-4 py-4 sm:py-6 md:py-8">
-          <h1 className="text-2xl sm:text-2xl md:text-3xl font-bold mb-4 sm:mb-6 md:mb-8">Popular Comics</h1>
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-4 sm:mb-6 md:mb-8">
+            <h1 className="text-2xl sm:text-2xl md:text-3xl font-bold">Popular Comics</h1>
+            <ComicServerToggle />
+          </div>
           
           <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3 md:gap-4">
             {isLoading
@@ -35,7 +42,7 @@ const PopularComics = () => {
               : data?.map((comic) => (
                   <Link
                     key={comic.url}
-                    to={`/comic/${comic.url.match(/\/komik\/([^/]+)\/?$/)?.[1] || comic.url}`}
+                    to={comicPath(comic.url)}
                     className="block"
                   >
                     <Card className="overflow-hidden hover:shadow-lg transition-shadow h-full">

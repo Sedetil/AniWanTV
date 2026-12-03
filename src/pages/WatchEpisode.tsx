@@ -1,834 +1,443 @@
-import { useState, useEffect, useRef } from "react";
-import { useParams, useLocation, Link, useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { fetchEpisodeStreams, AnimeEpisode } from "@/api/animeApi";
+import { ChevronLeft, ChevronRight, Lock, Play, Share2, Ticket, Crown, Loader2 } from "lucide-react";
+import { toast } from "sonner";
 import {
-  ChevronLeft,
-  Download,
-  MessageSquare,
-  Share2,
-  ThumbsUp,
-  RefreshCw,
-} from "lucide-react";
+  ApiError,
+  fetchAnimeAboutInfo,
+  fetchAnimeEpisodes,
+  fetchEpisodeServers,
+  fetchEpisodeStreamingLinks,
+  type AnimeEpisode,
+  type EpisodeCategory,
+  type Subtitle,
+} from "@/api/animeApi";
+import Header from "@/components/Header";
+import VideoPlayer, { type VideoSubtitle } from "@/components/VideoPlayer";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  DropdownMenuGroup,
-  DropdownMenuSub,
-  DropdownMenuSubTrigger,
-  DropdownMenuSubContent,
-} from "@/components/ui/dropdown-menu";
-import VideoPlayer from "@/components/VideoPlayer";
-import EpisodePlayer from "@/components/EpisodePlayer";
-import { getBookmark, updateProgress, extractEpisodeNumber, isBookmarked, addBookmark } from "@/utils/bookmarkUtils";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { cn } from "@/lib/utils";
+import { APP_DOWNLOAD_URL } from "@/lib/constants";
+import { useAuth } from "@/contexts/AuthContext";
+import { getEpisodeAccess, useTicketStatus, useUnlockEpisode } from "@/hooks/useTickets";
+import { addBookmark, getBookmark, updateProgress } from "@/utils/bookmarkUtils";
+import { watchPath } from "@/lib/routes";
+import { getWatchProgress, saveWatchProgress } from "@/services/watchHistory";
+
+const CATEGORY_LABEL: Record<EpisodeCategory, string> = { sub: "Sub", dub: "Dub", raw: "Raw" };
+
+/**
+ * Sama dengan aplikasi (video_player_screen.dart `_userVisibleTracks`): hanya
+ * tampilkan satu track Indonesia dan satu Inggris. Indonesia didahulukan sebagai default.
+ */
+const pickAppSubtitles = (tracks: Subtitle[]): VideoSubtitle[] => {
+  const find = (word: string) =>
+    tracks.find((t) => t.url && `${t.lang} ${t.label ?? ""}`.toLowerCase().includes(word));
+  const out: VideoSubtitle[] = [];
+  const id = find("indonesia");
+  const en = find("english");
+  if (id) out.push({ url: id.url, lang: "Indonesia", label: "Indonesia" });
+  if (en) out.push({ url: en.url, lang: "English", label: "English" });
+  return out;
+};
+const RANGE_SIZE = 100;
 
 const WatchEpisode = () => {
-  const { "*": slug } = useParams();
-  const location = useLocation();
+  const { animeId = "" } = useParams();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const [iframeKey, setIframeKey] = useState(0);
-  const [currentStreamUrl, setCurrentStreamUrl] = useState(null);
-  const [useVideoTag, setUseVideoTag] = useState(false);
-  const [errorMessage, setErrorMessage] = useState(null);
-  const [currentEpisode, setCurrentEpisode] = useState<AnimeEpisode | null>(null);
-  const [useNewLayout, setUseNewLayout] = useState(true); // Toggle for new layout
-  const videoContainerRef = useRef<HTMLDivElement>(null);
+  const location = useLocation();
+  const { user, loading: authLoading } = useAuth();
 
-  // Extract anime slug and episode number from URL
-  const parseEpisodeUrl = (pathname: string) => {
-    // Pattern: /episode/anime-slug-episode-number
-    const match = pathname.match(/^\/episode\/(.+)-episode-(\d+)$/);
-    if (match) {
-      return {
-        animeSlug: match[1],
-        episodeNumber: match[2],
-        fullUrl: `https://winbu.tv${pathname}`
-      };
-    }
-    return null;
-  };
+  const [category, setCategory] = useState<EpisodeCategory>("sub");
+  const [serverName, setServerName] = useState<string | null>(null);
+  const [quality, setQuality] = useState<string | null>(null);
 
-  // Parse current URL
-  const urlData = parseEpisodeUrl(location.pathname);
-  const currentEpisodeNumber = urlData?.episodeNumber || "1";
-  const animeSlug = urlData?.animeSlug || "";
-  
-  // Mengambil judul episode dari state navigasi
-  const episodeTitle = location.state?.episodeTitle || `Episode ${currentEpisodeNumber}`;
-  const episodeUrl = urlData?.fullUrl || `https://winbu.tv${location.pathname}`;
+  // ─── Data anime & episode ────────────────────────────────────────────────
+  const infoQuery = useQuery({
+    queryKey: ["animeInfo", animeId],
+    queryFn: () => fetchAnimeAboutInfo(animeId),
+    enabled: Boolean(animeId),
+  });
+  const episodesQuery = useQuery({
+    queryKey: ["animeEpisodes", animeId],
+    queryFn: () => fetchAnimeEpisodes(animeId),
+    enabled: Boolean(animeId),
+  });
+  const episodes = useMemo(() => episodesQuery.data?.episodes ?? [], [episodesQuery.data]);
+  const epParam = searchParams.get("ep");
+  const currentIndex = Math.max(0, episodes.findIndex((e) => e.episodeId === epParam));
+  const current: AnimeEpisode | undefined = episodes[currentIndex];
+  const prev = episodes[currentIndex - 1];
+  const next = episodes[currentIndex + 1];
 
-  // Update progress when episode loads
-  useEffect(() => {
-    if (episodeTitle) {
-      // Extract anime slug from URL
-      const path = location.pathname;
-      if (path.startsWith("/episode/")) {
-        const episodeSlug = path.replace("/episode/", "").replace(/\/+$/, "");
-        const baseSlug = episodeSlug.replace(/-episode-.+$/i, "");
-        
-        if (baseSlug) {
-          // Normalize slug for consistent bookmark ID
-          const normalizedSlug = baseSlug.trim().toLowerCase();
-          
-          // Extract anime title from episode title (remove "Episode X" part)
-          const animeTitle = episodeTitle.replace(/episode\s*\d+/i, '').trim() || "Unknown Anime";
-          
-          // Check if bookmark exists
-          const existingBookmark = getBookmark(normalizedSlug);
-          
-          if (!existingBookmark) {
-            // Create new bookmark with complete data
-            const bookmark = {
-              id: normalizedSlug,
-              title: animeTitle,
-              type: "anime" as const,
-              lastProgress: 0,
-              category: "Sedang Ditonton" as const,
-              imageUrl: undefined, // Will be updated when we have access to anime details
-            };
-            addBookmark(bookmark);
-          } else if (!existingBookmark.imageUrl || existingBookmark.title === "Unknown Anime") {
-            // Update existing bookmark if it has incomplete data
-            const updatedBookmark = {
-              ...existingBookmark,
-              title: animeTitle,
-              // Keep existing imageUrl if it exists, we don't want to lose it
-            };
-            addBookmark(updatedBookmark);
-          }
-          
-          // Update progress
-          const episodeNumber = extractEpisodeNumber(episodeTitle);
-          updateProgress(normalizedSlug, episodeNumber);
-        }
+  const title = infoQuery.data?.anime.info.name || animeId;
+  const poster = infoQuery.data?.anime.info.poster;
+
+  // ─── Akses (gratis / premium / tiket) ────────────────────────────────────
+  const tickets = useTicketStatus(animeId);
+  const access = current ? getEpisodeAccess(tickets.data, current.episodeId, current.number) : "free";
+  const unlock = useUnlockEpisode();
+
+  // ─── Server & sumber video ───────────────────────────────────────────────
+  const serversQuery = useQuery({
+    queryKey: ["episodeServers", current?.episodeId],
+    queryFn: () => fetchEpisodeServers(current!.episodeId),
+    enabled: Boolean(current),
+  });
+  const availableCategories = (["sub", "dub", "raw"] as EpisodeCategory[]).filter(
+    (c) => (serversQuery.data?.[c]?.length ?? 0) > 0
+  );
+  const activeCategory = availableCategories.includes(category) ? category : availableCategories[0] ?? "sub";
+  const servers = serversQuery.data?.[activeCategory] ?? [];
+  const activeServer = servers.find((s) => s.serverName === serverName)?.serverName ?? servers[0]?.serverName;
+
+  const sourcesQuery = useQuery({
+    queryKey: ["episodeSources", user?.uid ?? "guest", current?.episodeId, activeServer, activeCategory],
+    queryFn: () => fetchEpisodeStreamingLinks(current!.episodeId, activeServer!, activeCategory),
+    enabled: Boolean(current && activeServer) && tickets.isFetched && access !== "locked",
+    // Episode terkunci (401/403) tidak perlu dicoba ulang.
+    retry: (count, error) => !(error instanceof ApiError && [401, 403].includes(error.status)) && count < 1,
+    staleTime: 0,
+  });
+  const lockedByServer = sourcesQuery.error instanceof ApiError && sourcesQuery.error.isLocked;
+  const isLocked = access === "locked" || lockedByServer;
+
+  const sources = sourcesQuery.data?.sources ?? [];
+  const activeSource = sources.find((s) => s.quality === quality) ?? sources[0];
+  const subtitles = useMemo(() => pickAppSubtitles(sourcesQuery.data?.tracks ?? []), [sourcesQuery.data]);
+
+  // Kualitas dipilih ulang tiap ganti episode.
+  useEffect(() => setQuality(null), [current?.episodeId]);
+
+  // ─── Riwayat tonton (sama dengan app: Firestore watch_history) ──────────────
+  const progressQuery = useQuery({
+    queryKey: ["watchProgress", user?.uid ?? "guest", current?.episodeId],
+    queryFn: () => getWatchProgress(current!.episodeId),
+    enabled: Boolean(current) && !authLoading,
+    staleTime: 0,
+  });
+
+  const lastSavedRef = useRef(-1);
+  const lastKnownRef = useRef<{ t: number; d: number } | null>(null);
+
+  const persistProgress = useCallback(
+    (t: number, d: number) => {
+      if (!current) return;
+      saveWatchProgress({
+        episodeId: current.episodeId,
+        lastPosition: t,
+        duration: d,
+        animeId,
+        animeTitle: title,
+        episodeNumber: String(current.number),
+        episodeTitle: current.title,
+        imageUrl: poster,
+      });
+    },
+    [current, animeId, title, poster]
+  );
+
+  // Aturan app: abaikan < 3 detik; simpan tiap selisih >= 5 detik (maju atau mundur/seek).
+  const handleProgress = useCallback(
+    (t: number, d: number) => {
+      if (!Number.isFinite(d) || d <= 0 || t < 3) return;
+      lastKnownRef.current = { t, d };
+      if (lastSavedRef.current === -1 || Math.abs(t - lastSavedRef.current) >= 5) {
+        lastSavedRef.current = t;
+        persistProgress(t, d);
       }
+    },
+    [persistProgress]
+  );
+
+  // Simpan posisi terakhir saat pindah episode / meninggalkan halaman / tab ditutup.
+  useEffect(() => {
+    lastSavedRef.current = -1;
+    lastKnownRef.current = null;
+    const flush = () => {
+      const last = lastKnownRef.current;
+      if (last) persistProgress(last.t, last.d);
+    };
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [persistProgress]);
+
+  // Simpan progres ke bookmark (sama seperti sebelumnya: otomatis "Sedang Ditonton").
+  useEffect(() => {
+    if (!current || !infoQuery.data) return;
+    if (!getBookmark(animeId)) {
+      addBookmark({ id: animeId, title, type: "anime", lastProgress: 0, category: "Sedang Ditonton", imageUrl: poster });
     }
-  }, [location.pathname]); // Only depend on location.pathname to prevent infinite loops
+    updateProgress(animeId, current.number);
+  }, [animeId, current, infoQuery.data, title, poster]);
+
+  // ─── Daftar episode (dikelompokkan per 100) ──────────────────────────────
+  const ranges = useMemo(() => {
+    const out: { label: string; start: number }[] = [];
+    for (let i = 0; i < episodes.length; i += RANGE_SIZE) {
+      const chunk = episodes.slice(i, i + RANGE_SIZE);
+      out.push({ label: `${chunk[0].number}–${chunk[chunk.length - 1].number}`, start: i });
+    }
+    return out;
+  }, [episodes]);
+  const [rangeStart, setRangeStart] = useState(0);
+  useEffect(() => setRangeStart(Math.floor(currentIndex / RANGE_SIZE) * RANGE_SIZE), [currentIndex]);
+  const visibleEpisodes = episodes.slice(rangeStart, rangeStart + RANGE_SIZE);
+
+  const activeItemRef = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    activeItemRef.current?.scrollIntoView({ block: "nearest" });
+  }, [current?.episodeId, rangeStart]);
+
+  // ─── Aksi ─────────────────────────────────────────────────────────────────
+  const goToLogin = () => navigate("/login", { state: { from: location.pathname + location.search } });
+
+  const handleUnlock = async () => {
+    if (!current) return;
+    try {
+      const result = await unlock.mutateAsync({
+        animeId,
+        episodeId: current.episodeId,
+        episodeNumber: current.number,
+      });
+      if (result.success) toast.success(result.message || "Episode dibuka selama 24 jam");
+      else toast.error(result.message || "Gagal membuka episode");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal membuka episode");
+    }
+  };
 
   const handleShare = async () => {
     const shareData = {
-      title: episodeTitle || "Tonton Anime",
-      text: `Tonton ${episodeTitle} di AniWanTV`,
+      title: `${title} - Episode ${current?.number ?? ""}`,
+      text: `Tonton ${title} Episode ${current?.number ?? ""} di AniWanTV`,
       url: window.location.href,
     };
-
     try {
-      if (navigator.share) {
-        await navigator.share(shareData);
-      } else {
-        await navigator.clipboard.writeText(
-          `${shareData.text}\n${shareData.url}`
-        );
-        setErrorMessage("Link berhasil disalin ke clipboard!");
-        setTimeout(() => setErrorMessage(null), 3000);
+      if (navigator.share) await navigator.share(shareData);
+      else {
+        await navigator.clipboard.writeText(`${shareData.text}\n${shareData.url}`);
+        toast.success("Link disalin");
       }
-    } catch (error) {
-      console.error("Error sharing:", error);
-      setErrorMessage("Gagal membagikan konten");
-      setTimeout(() => setErrorMessage(null), 3000);
+    } catch {
+      /* dibatalkan pengguna */
     }
   };
 
-
-  const { data, isLoading, error } = useQuery({
-    queryKey: ["episodeStream", episodeUrl],
-    queryFn: () => fetchEpisodeStreams(episodeUrl),
-    retry: 1,
-  });
-
-  // Handle episode change from EpisodePlayer
-  const handleEpisodeChange = (episode: AnimeEpisode) => {
-    // Parse the episode URL to extract anime slug and episode number
-    const cleanEpisodeUrl = episode.url.replace("https://winbu.tv", "").replace("http://localhost:8080", "");
-    const episodeUrlData = parseEpisodeUrl(cleanEpisodeUrl);
-    
-    if (episodeUrlData) {
-      // Navigate to new episode without full page reload
-      const newUrl = `/episode/${episodeUrlData.animeSlug}-episode-${episodeUrlData.episodeNumber}`;
-      
-      navigate(newUrl, {
-        state: { episodeTitle: episode.title }
-      });
-      
-      // Update current episode state
-      setCurrentEpisode(episode);
-      
-      // Reset iframe key to force reload
-      setIframeKey(prev => prev + 1);
-      
-      // Clear any existing error messages
-      setErrorMessage(null);
-    } else {
-      // Fallback: try to extract episode number from title
-      const episodeNumberMatch = episode.title.match(/episode\s*(\d+)/i);
-      if (episodeNumberMatch && animeSlug) {
-        const newUrl = `/episode/${animeSlug}-episode-${episodeNumberMatch[1]}`;
-        
-        navigate(newUrl, {
-          state: { episodeTitle: episode.title }
-        });
-        
-        setCurrentEpisode(episode);
-        setIframeKey(prev => prev + 1);
-        setErrorMessage(null);
-      }
-    }
-  };
-
-  // Sync episode with URL changes
-  useEffect(() => {
-    // This will be called when URL changes (user navigates to different episode)
-    // Force video reload and clear any errors
-    setIframeKey(prev => prev + 1);
-    setErrorMessage(null);
-    
-    // Update current episode when URL changes
-    if (urlData) {
-      // Create a temporary episode object for URL-based navigation
-      const tempEpisode: AnimeEpisode = {
-        title: episodeTitle,
-        url: urlData.fullUrl
-      };
-      setCurrentEpisode(tempEpisode);
-    }
-  }, [location.pathname]); // Only depend on location.pathname to prevent infinite loops
-
-  const isValidStreamUrl = (url) => {
-    if (!url) return false;
-    const lowerUrl = url.toLowerCase();
+  // ─── Render ───────────────────────────────────────────────────────────────
+  if (episodesQuery.isLoading || infoQuery.isLoading) {
     return (
-      lowerUrl.endsWith(".mp4") ||
-      lowerUrl.endsWith(".m3u8") ||
-      lowerUrl.endsWith(".mpd") ||
-      lowerUrl.includes("/embed") ||
-      lowerUrl.includes("/player") ||
-      lowerUrl.includes("/stream") ||
-      lowerUrl.includes("krakenfiles.com/embed-video") ||
-      lowerUrl.includes("mega.nz/embed") ||
-      lowerUrl.includes("pixeldrain.com")
-    );
-  };
-
-  const isEmbedUrl = (url) => {
-    if (!url) return false;
-    const lowerUrl = url.toLowerCase();
-    return (
-      lowerUrl.includes("/embed") ||
-      lowerUrl.includes("/player") ||
-      lowerUrl.includes("krakenfiles.com/embed-video") ||
-      lowerUrl.includes("mega.nz/embed")
-    );
-  };
-
-  const getSandboxAttribute = (url) => {
-    if (!url) return "allow-scripts allow-same-origin allow-forms allow-popups";
-    const lowerUrl = url.toLowerCase();
-    if (
-      lowerUrl.includes("krakenfiles.com/embed-video") ||
-      lowerUrl.includes("mega.nz/embed")
-    ) {
-      console.log(`Removing sandbox for trusted URL: ${url}`);
-      return null;
-    }
-    return "allow-scripts allow-same-origin allow-forms allow-popups allow-presentation allow-modals";
-  };
-
-  const transformUrl = (url) => {
-    if (!url) return url;
-    console.log(`Transforming URL: ${url}`);
-
-    // Handle PixelDrain URLs - preserve /api/file/ format if already present
-    if (url.includes("pixeldrain.com/u/")) {
-      const fileId = url.split("/u/")[1].split("?")[0];
-      const transformed = `https://pixeldrain.com/api/file/${fileId}`;
-      console.log(`Transformed PixelDrain URL to: ${transformed}`);
-      return transformed;
-    }
-    
-    // If URL already has /api/file/ format, add timestamp but keep format
-    if (url.includes("pixeldrain.com/api/file/")) {
-      // Add timestamp only if not already present
-      if (!url.includes('?t=')) {
-        const separator = url.includes('?') ? '&' : '?';
-        const timestamp = Date.now();
-        const transformed = `${url}${separator}t=${timestamp}`;
-        console.log(`Added timestamp to existing PixelDrain API URL: ${transformed}`);
-        return transformed;
-      }
-      return url;
-    }
-
-    if (url.includes("mega.nz/file/")) {
-      const parts = url.split("/file/");
-      if (parts.length > 1) {
-        const fileId = parts[1].split("#")[0];
-        const embedUrl = `https://mega.nz/embed/${fileId}`;
-        console.log(`Transformed Mega file URL to embed: ${embedUrl}`);
-        return embedUrl;
-      }
-    }
-
-    console.log(`URL passed through unchanged: ${url}`);
-    return url;
-  };
-
-  const getAnimeUrl = () => {
-    const path = location.pathname;
-    if (path.startsWith("/episode/")) {
-      // Ambil slug episode lalu potong sebelum "-episode-..."
-      const episodeSlug = path.replace("/episode/", "").replace(/\/+$/, "");
-      const baseSlug = episodeSlug.replace(/-episode-.+$/i, "");
-      return `/anime/${baseSlug}/`;
-    }
-    // Fallback: jika sudah di /anime/ kembalikan path, jika tidak, pulang ke beranda
-    if (path.startsWith("/anime/")) return path;
-    if (path.startsWith("/episode/")) return path.replace(/^\/episode\//, "/anime/");
-    return "/";
-  };
-
-
-  useEffect(() => {
-    if (data) {
-      console.log("Backend response:", JSON.stringify(data, null, 2));
-
-      let streamUrl = null;
-      let shouldUseVideoTag = false;
-
-      console.log(
-        "All stream sources:",
-        data.all_stream_sources?.map(transformUrl) || []
-      );
-      console.log(
-        "Direct stream URLs:",
-        data.direct_stream_urls?.map((s) => ({
-          quality: s.quality,
-          host: s.host,
-          url: transformUrl(s.url),
-        })) || []
-      );
-
-      // Completely remove PixelDrain from prioritization due to persistent 403 errors
-      const prioritizedStreams = [
-        // 1. Try Krakenfiles first (most reliable)
-        ...data.direct_stream_urls?.filter(
-          (stream) => stream.host.toLowerCase().includes("krakenfiles")
-        ).sort((a, b) => {
-          // Prefer higher quality for Krakenfiles
-          const qualityOrder = { "1080p": 4, "720p": 3, "480p": 2, "360p": 1 };
-          return (qualityOrder[b.quality as keyof typeof qualityOrder] || 0) -
-                 (qualityOrder[a.quality as keyof typeof qualityOrder] || 0);
-        }) || [],
-        
-        // 2. Try MEGA embeds
-        ...data.direct_stream_urls?.filter(
-          (stream) => stream.host.toLowerCase().includes("mega")
-        ) || [],
-        
-        // 3. Try any other non-PixelDrain direct streams
-        ...data.direct_stream_urls?.filter(
-          (stream) => !stream.host.toLowerCase().includes("pixeldrain") &&
-                     !stream.host.toLowerCase().includes("krakenfiles") &&
-                     !stream.host.toLowerCase().includes("mega")
-        ) || [],
-        
-        // 4. Fallback to any embed URLs (excluding PixelDrain)
-        ...(data.all_stream_sources?.filter(url => {
-          const transformed = transformUrl(url);
-          return isEmbedUrl(transformed) && !transformed.includes("pixeldrain.com");
-        }) || []),
-        
-        // 5. Finally, any valid stream (excluding PixelDrain)
-        ...(data.direct_stream_urls?.filter(stream => {
-          const transformed = transformUrl(stream.url);
-          return isValidStreamUrl(transformed) && !transformed.includes("pixeldrain.com");
-        }) || []),
-        ...(data.all_stream_sources?.filter(url => {
-          const transformed = transformUrl(url);
-          return isValidStreamUrl(transformed) && !transformed.includes("pixeldrain.com");
-        }) || [])
-      ];
-
-      // Try to find a working stream
-      for (const stream of prioritizedStreams) {
-        const streamUrlToTest = typeof stream === 'string' ? transformUrl(stream) : transformUrl(stream.url);
-        const streamHost = typeof stream === 'string' ? 'Unknown' : stream.host;
-        const streamQuality = typeof stream === 'string' ? 'Unknown' : stream.quality;
-        
-        if (isValidStreamUrl(streamUrlToTest)) {
-          streamUrl = streamUrlToTest;
-          shouldUseVideoTag = !isEmbedUrl(streamUrlToTest);
-          
-          console.log(`Selected stream: ${streamHost} (${streamQuality}) - ${streamUrlToTest}`);
-          break;
-        }
-      }
-
-      // If no non-PixelDrain streams are available, try PixelDrain as absolute last resort
-      if (!streamUrl) {
-        console.warn("No non-PixelDrain streams available, trying PixelDrain as last resort");
-        
-        const pixeldrainStreams = data.direct_stream_urls?.filter(
-          (stream) => stream.host.toLowerCase().includes("pixeldrain")
-        ) || [];
-        
-        if (pixeldrainStreams.length > 0) {
-          const bestPixelDrain = pixeldrainStreams[0];
-          streamUrl = transformUrl(bestPixelDrain.url);
-          shouldUseVideoTag = !isEmbedUrl(streamUrl);
-          console.log(`Using PixelDrain as last resort: ${bestPixelDrain.host} (${bestPixelDrain.quality})`);
-          setErrorMessage("Warning: Using PixelDrain which may have loading issues. Consider switching to another source.");
-          setTimeout(() => setErrorMessage(null), 8000);
-        }
-      }
-
-      console.log(
-        "Final selected stream URL:",
-        streamUrl,
-        "Use video tag:",
-        shouldUseVideoTag
-      );
-
-      if (!streamUrl) {
-        console.error("No valid stream URL selected");
-        setErrorMessage("No playable stream found. Please try another episode or source.");
-      } else {
-        setCurrentStreamUrl(streamUrl);
-        setUseVideoTag(shouldUseVideoTag);
-        setIframeKey((prev) => prev + 1);
-      }
-    }
-  }, [data, episodeUrl]); // Add episodeUrl to dependency array to ensure proper updates
-
-  const switchStream = (url) => {
-    const transformedUrl = transformUrl(url);
-    if (isValidStreamUrl(transformedUrl)) {
-      const shouldUseVideoTag = !isEmbedUrl(transformedUrl);
-      console.log(
-        "Switching to stream:",
-        transformedUrl,
-        "Use video tag:",
-        shouldUseVideoTag
-      );
-      setCurrentStreamUrl(transformedUrl);
-      setUseVideoTag(shouldUseVideoTag);
-      setIframeKey((prev) => prev + 1);
-      setErrorMessage(null);
-    } else {
-      console.warn("Invalid stream URL:", transformedUrl);
-      setErrorMessage(
-        "Selected stream source is invalid. Please try another source."
-      );
-    }
-  };
-
-  const handleStreamError = () => {
-    console.error("Stream failed to load:", currentStreamUrl);
-    
-    // If it's a PixelDrain 403 error, immediately switch to another source without retry
-    if (currentStreamUrl && currentStreamUrl.includes("pixeldrain.com")) {
-      console.log("PixelDrain error detected, immediately switching to alternative source");
-      
-      // Try to find a non-PixelDrain source first, prioritized by reliability
-      const alternativeStreams = [
-        // Prefer Krakenfiles
-        ...data.direct_stream_urls?.filter(
-          (stream) => !stream.host.toLowerCase().includes("pixeldrain") &&
-                     stream.host.toLowerCase().includes("krakenfiles") &&
-                     isValidStreamUrl(transformUrl(stream.url))
-        ) || [],
-        // Then MEGA
-        ...data.direct_stream_urls?.filter(
-          (stream) => !stream.host.toLowerCase().includes("pixeldrain") &&
-                     stream.host.toLowerCase().includes("mega") &&
-                     isValidStreamUrl(transformUrl(stream.url))
-        ) || [],
-        // Then any other non-PixelDrain source
-        ...data.direct_stream_urls?.filter(
-          (stream) => !stream.host.toLowerCase().includes("pixeldrain") &&
-                     isValidStreamUrl(transformUrl(stream.url))
-        ) || []
-      ];
-      
-      if (alternativeStreams.length > 0) {
-        const bestAlternative = alternativeStreams[0];
-        console.log("Switching to alternative stream:", bestAlternative);
-        switchStream(bestAlternative.url);
-        setErrorMessage(`PixelDrain blocked. Switched to ${bestAlternative.host} - this should work better.`);
-        setTimeout(() => setErrorMessage(null), 6000);
-        return;
-      }
-    }
-    
-    // For non-PixelDrain errors, try other streams
-    if (data?.direct_stream_urls?.length > 0) {
-      const nextDirectStream = data.direct_stream_urls.find(
-        (stream) => {
-          const transformed = transformUrl(stream.url);
-          return transformed !== currentStreamUrl &&
-                 isValidStreamUrl(transformed) &&
-                 !transformed.includes("pixeldrain.com");
-        }
-      );
-      if (nextDirectStream) {
-        console.log("Switching to next direct stream:", nextDirectStream);
-        switchStream(nextDirectStream.url);
-        return;
-      }
-    }
-    
-    // If we have other stream sources, try them (excluding PixelDrain)
-    if (data?.all_stream_sources?.length > 1) {
-      const nextUrl = data.all_stream_sources.find(
-        (url) => {
-          const transformed = transformUrl(url);
-          return transformed !== currentStreamUrl &&
-                 isValidStreamUrl(transformed) &&
-                 !transformed.includes("pixeldrain.com");
-        }
-      );
-      if (nextUrl) {
-        console.log("Switching to next stream:", nextUrl);
-        switchStream(nextUrl);
-        return;
-      }
-    }
-    
-    // No alternatives available
-    setErrorMessage(
-      "Failed to load stream. No working sources available. Please try another episode."
-    );
-  };
-
-  if (isLoading) {
-    return (
-      <div className="min-h-screen flex flex-col bg-black">
-        <main className="flex-1 pt-16">
-          <div className="container mx-auto px-4 py-6 space-y-6">
-            {/* Back button skeleton */}
-            <div className="animate-pulse">
-              <div className="h-4 w-24 bg-muted rounded" />
-            </div>
-
-            {/* Error message skeleton (hidden but reserved space) */}
-            <div className="h-0" />
-
-            {/* New Streaming Layout Skeleton */}
-            <div className="flex flex-col md:flex-row gap-6">
-              {/* Video player skeleton */}
-              <div className="flex-1">
-                <div className="w-full aspect-video bg-muted rounded-lg animate-pulse" />
-                <div className="mt-4 h-6 bg-muted rounded w-3/4 animate-pulse" />
-                
-                {/* Streaming options skeleton */}
-                <div className="mt-6 space-y-4">
-                  {["360p", "480p", "720p", "1080p"].map((quality) => (
-                    <div key={quality} className="space-y-2">
-                      <div className="h-5 bg-muted rounded w-24 animate-pulse" />
-                      <div className="flex flex-wrap gap-2">
-                        {[1, 2].map((i) => (
-                          <div
-                            key={i}
-                            className="h-8 w-24 bg-muted rounded animate-pulse"
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                  
-                  {/* Currently playing indicator skeleton */}
-                  <div className="mt-4 p-3 rounded-lg border bg-muted border-white/10 animate-pulse">
-                    <div className="h-4 bg-muted rounded w-48" />
-                  </div>
-                </div>
-
-                {/* Action buttons skeleton */}
-                <div className="mt-6 flex flex-wrap justify-between items-center gap-4 border-t border-b border-white/10 py-4">
-                  <div className="flex flex-wrap gap-2">
-                    {[1, 2, 3].map((i) => (
-                      <div
-                        key={i}
-                        className="h-10 w-24 bg-muted rounded animate-pulse"
-                      />
-                    ))}
-                  </div>
-                  <div className="h-10 w-32 bg-muted rounded animate-pulse" />
-                </div>
-              </div>
-              
-              {/* Episodes skeleton */}
-              <div className="w-full md:w-80 lg:w-96">
-                <div className="bg-muted rounded-lg p-4 animate-pulse">
-                  <div className="h-6 bg-muted rounded w-1/2 mb-4" />
-                  <div className="space-y-3">
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map(i => (
-                      <div key={i} className="h-12 bg-muted rounded" />
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </main>
-      </div>
+      <Shell>
+        <div className="w-full aspect-video bg-muted rounded-lg animate-pulse" />
+      </Shell>
     );
   }
 
-  if (error || !data) {
+  if (episodesQuery.error || !current) {
     return (
-      <div className="min-h-screen flex flex-col">
-        <main className="flex-1 pt-24">
-          <div className="container mx-auto px-4 py-8 text-center">
-            <h1 className="text-2xl font-bold mb-4">Error Loading Episode</h1>
-            <p className="text-muted-foreground mb-6">
-              We couldn't load this episode. Please try again later.
-            </p>
-            <Link to="/">
-              <Button>Return to Home</Button>
-            </Link>
-          </div>
-        </main>
-      </div>
+      <Shell>
+        <div className="py-16 text-center space-y-4">
+          <h1 className="text-2xl font-bold">Episode tidak ditemukan</h1>
+          <Link to={`/anime/${animeId}`}><Button>Kembali ke anime</Button></Link>
+        </div>
+      </Shell>
     );
   }
 
-  if (
-    !currentStreamUrl &&
-    (!data.all_stream_sources || data.all_stream_sources.length === 0) &&
-    (!data.direct_stream_urls || data.direct_stream_urls.length === 0)
-  ) {
-    console.error("No streams available. Data:", JSON.stringify(data, null, 2));
-    return (
-      <div className="min-h-screen flex flex-col">
-        <main className="flex-1 pt-24">
-          <div className="container mx-auto px-4 py-8 text-center">
-            <h1 className="text-2xl font-bold mb-4">No Streams Available</h1>
-            <p className="text-muted-foreground mb-6">
-              We couldn't find any streams for this episode.
-            </p>
-            <Link to={getAnimeUrl()}>
-              <Button>Back to Anime</Button>
-            </Link>
-          </div>
-        </main>
-      </div>
-    );
-  }
+  const freeLimit = tickets.data?.freeEpisodesLimit ?? 2;
+  const ticketCount = tickets.data?.tickets ?? 0;
 
   return (
-    <div className="min-h-screen flex flex-col bg-black">
-      <main className="flex-1 pt-16">
-        <div className="container mx-auto px-4 py-6 space-y-6">
-          {/* Back button */}
-          <div>
-            <Link
-              to={getAnimeUrl()}
-              className="inline-flex items-center text-gray-400 hover:text-purple-400 transition-colors"
-            >
-              <ChevronLeft className="mr-1 h-4 w-4" />
-              <span>Back to Anime</span>
-            </Link>
-          </div>
-
-          {/* Error message */}
-          {errorMessage && (
-            <div className="bg-red-500/10 border border-red-500/20 text-red-400 p-4 rounded-lg">
-              {errorMessage}
+    <Shell backTo={`/anime/${animeId}`}>
+      <div className="flex flex-col lg:flex-row gap-6">
+        {/* Pemutar */}
+        <div className="flex-1 min-w-0 space-y-4">
+          {isLocked ? (
+            <div className="w-full aspect-video rounded-lg border border-white/10 bg-gradient-to-b from-black to-zinc-900 flex items-center justify-center p-6">
+              <div className="max-w-md text-center space-y-4">
+                <Lock className="h-10 w-10 mx-auto text-purple-400" />
+                <h2 className="text-xl font-semibold text-white">Episode {current.number} terkunci</h2>
+                <p className="text-sm text-gray-400">
+                  Episode 1–{freeLimit} gratis. Episode berikutnya bisa ditonton dengan Premium, atau dibuka
+                  selama 24 jam memakai 1 tiket.
+                </p>
+                {!user ? (
+                  <Button onClick={goToLogin} className="bg-purple-600 hover:bg-purple-700">Masuk untuk membuka</Button>
+                ) : ticketCount > 0 ? (
+                  <Button onClick={handleUnlock} disabled={unlock.isPending} className="bg-purple-600 hover:bg-purple-700 gap-2">
+                    {unlock.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Ticket className="h-4 w-4" />}
+                    Buka 24 jam (1 tiket, sisa {ticketCount})
+                  </Button>
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-sm text-amber-400">Tiket kamu habis.</p>
+                    <p className="text-xs text-gray-400">
+                      Tiket gratis didapat dari iklan berhadiah di aplikasi Android; Premium juga dibeli lewat aplikasi.
+                    </p>
+                    <a href={APP_DOWNLOAD_URL}>
+                      <Button variant="outline" className="border-white/20 text-white">Download aplikasi</Button>
+                    </a>
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : sourcesQuery.isLoading || serversQuery.isLoading || !tickets.isFetched || progressQuery.isLoading ? (
+            <div className="w-full aspect-video bg-black rounded-lg flex items-center justify-center">
+              <Loader2 className="h-8 w-8 animate-spin text-purple-400" />
+            </div>
+          ) : activeSource ? (
+            <VideoPlayer
+              // Tanpa URL di key: ganti kualitas hanya mengganti src (posisi tonton tetap).
+              key={`${current.episodeId}|${activeServer}|${activeCategory}`}
+              src={activeSource.url}
+              title={`${title} - Episode ${current.number}`}
+              poster={poster}
+              subtitles={subtitles}
+              qualities={sources.map((s) => s.quality)}
+              quality={activeSource.quality}
+              onQualityChange={setQuality}
+              startTime={progressQuery.data?.lastPosition}
+              onProgress={handleProgress}
+              onEnded={() => next && navigate(watchPath(animeId, next.episodeId))}
+            />
+          ) : (
+            <div className="w-full aspect-video bg-black rounded-lg flex items-center justify-center text-center p-6">
+              <p className="text-gray-400">
+                {sourcesQuery.error ? "Sumber video gagal dimuat. Coba server lain." : "Tidak ada sumber video untuk episode ini."}
+              </p>
             </div>
           )}
 
-          {/* New Streaming Layout */}
-          {useNewLayout && currentStreamUrl ? (
-            <EpisodePlayer
-              currentEpisodeUrl={episodeUrl}
-              currentEpisodeTitle={episodeTitle}
-              onEpisodeChange={handleEpisodeChange}
-              currentStreamUrl={currentStreamUrl}
-              useVideoTag={useVideoTag}
-              onStreamError={handleStreamError}
-              className="w-full"
-            />
-          ) : (
-            /* Original Layout (fallback) */
-            <div className="space-y-6">
-              {currentStreamUrl ? (
-                useVideoTag ? (
-                  <div
-                    ref={videoContainerRef}
-                    className="relative"
-                  >
-                    <VideoPlayer
-                      key={iframeKey}
-                      src={currentStreamUrl}
-                      title={data.title}
-                      onError={handleStreamError}
-                    />
-                  </div>
-                ) : (
-                  <div
-                    ref={videoContainerRef}
-                    className="w-full aspect-video bg-black rounded-lg overflow-hidden shadow-lg border border-white/10 relative"
-                  >
-                    <iframe
-                      key={iframeKey}
-                      src={currentStreamUrl}
-                      title={data.title}
-                      allowFullScreen
-                      className="w-full h-full"
-                      sandbox={getSandboxAttribute(currentStreamUrl)}
-                      onError={handleStreamError}
-                    />
-                  </div>
-                )
-              ) : (
-                <div className="w-full aspect-video bg-black rounded-lg overflow-hidden shadow-lg border border-white/10 flex items-center justify-center">
-                  <p className="text-gray-400">
-                    No stream available for this episode
-                  </p>
-                </div>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h1 className="text-xl md:text-2xl font-bold text-white">{title}</h1>
+              <p className="text-gray-400">
+                Episode {current.number}
+                {current.title && current.title !== `Episode ${current.number}` ? ` · ${current.title}` : ""}
+                {access === "premium" && <span className="ml-2 inline-flex items-center gap-1 text-amber-400"><Crown className="h-3 w-3" />Premium</span>}
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="outline" size="sm" disabled={!prev} onClick={() => prev && navigate(watchPath(animeId, prev.episodeId))}
+                className="bg-black/40 border-white/20 text-white">
+                <ChevronLeft className="h-4 w-4" /> Seb.
+              </Button>
+              <Button variant="outline" size="sm" disabled={!next} onClick={() => next && navigate(watchPath(animeId, next.episodeId))}
+                className="bg-black/40 border-white/20 text-white">
+                Berik. <ChevronRight className="h-4 w-4" />
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleShare} className="bg-black/40 border-white/20 text-white">
+                <Share2 className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+
+          {/* Pilihan audio & server (kualitas & subtitle ada di menu setting player) */}
+          {!isLocked && (
+            <div className="space-y-3 rounded-lg border border-white/10 bg-white/5 p-4">
+              {availableCategories.length > 1 && (
+                <OptionRow label="Audio">
+                  {availableCategories.map((c) => (
+                    <Option key={c} active={c === activeCategory} onClick={() => setCategory(c)}>{CATEGORY_LABEL[c]}</Option>
+                  ))}
+                </OptionRow>
               )}
-
-              <h1 className="text-2xl font-bold text-white">{episodeTitle}</h1>
-
-              {/* Stream Sources */}
-              {data.all_stream_sources && data.all_stream_sources.length > 1 && (
-                <div className="space-y-2">
-                  <h3 className="text-sm font-medium text-gray-300">Stream Sources</h3>
-                  <div className="flex flex-wrap gap-2">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="outline" size="sm" className="gap-2 bg-black/40 border-white/20 text-white hover:bg-purple-600/20 hover:border-purple-500">
-                          <RefreshCw className="h-4 w-4" />
-                          <span>Change Source</span>
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="start" className="w-56 bg-black/90 border-white/20">
-                        <DropdownMenuLabel className="text-white">Available Sources</DropdownMenuLabel>
-                        <DropdownMenuSeparator className="bg-white/10" />
-                        {data.all_stream_sources.map((url, index) => {
-                          const transformedUrl = transformUrl(url);
-                          return (
-                            <DropdownMenuItem
-                              key={index}
-                              onClick={() => switchStream(url)}
-                              className="cursor-pointer text-gray-300 hover:text-white hover:bg-purple-600/20"
-                              disabled={!isValidStreamUrl(transformedUrl)}
-                            >
-                              Source {index + 1}
-                              {transformedUrl === currentStreamUrl && " (Current)"}
-                            </DropdownMenuItem>
-                          );
-                        })}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </div>
+              {servers.length > 0 && (
+                <OptionRow label="Server">
+                  {servers.map((s) => (
+                    <Option key={s.serverName} active={s.serverName === activeServer} onClick={() => setServerName(s.serverName)}>
+                      {s.serverName}
+                    </Option>
+                  ))}
+                </OptionRow>
               )}
-
-              {/* Action buttons */}
-              <div className="flex flex-wrap justify-between items-center gap-4 border-t border-b border-white/10 py-4">
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" className="gap-2 bg-black/40 border-white/20 text-white hover:bg-purple-600/20 hover:border-purple-500">
-                    <ThumbsUp className="h-4 w-4" />
-                    <span className="hidden sm:inline">Like</span>
-                  </Button>
-                  <Button variant="outline" size="sm" className="gap-2 bg-black/40 border-white/20 text-white hover:bg-purple-600/20 hover:border-purple-500">
-                    <MessageSquare className="h-4 w-4" />
-                    <span className="hidden sm:inline">Comment</span>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="gap-2 bg-black/40 border-white/20 text-white hover:bg-purple-600/20 hover:border-purple-500"
-                    onClick={handleShare}
-                  >
-                    <Share2 className="h-4 w-4" />
-                    <span className="hidden sm:inline">Share</span>
-                  </Button>
-                </div>
-
-                {Object.keys(data.download_links).length > 0 && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" size="sm" className="gap-2 bg-black/40 border-white/20 text-white hover:bg-purple-600/20 hover:border-purple-500">
-                        <Download className="h-4 w-4" />
-                        <span>Download</span>
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-56 bg-black/90 border-white/20">
-                      <DropdownMenuLabel className="text-white">Download Options</DropdownMenuLabel>
-                      <DropdownMenuSeparator className="bg-white/10" />
-                      {Object.entries(data.download_links).map(
-                        ([quality, links]) => (
-                          <DropdownMenuGroup key={quality}>
-                            <DropdownMenuSub>
-                              <DropdownMenuSubTrigger className="text-gray-300 hover:text-white hover:bg-purple-600/20">
-                                {quality}
-                              </DropdownMenuSubTrigger>
-                              <DropdownMenuSubContent className="bg-black/90 border-white/20">
-                                {links.map((link) => (
-                                  <DropdownMenuItem key={link.url} asChild>
-                                    <a
-                                      href={link.url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="cursor-pointer text-gray-300 hover:text-white hover:bg-purple-600/20"
-                                    >
-                                      {link.host}
-                                    </a>
-                                  </DropdownMenuItem>
-                                ))}
-                              </DropdownMenuSubContent>
-                            </DropdownMenuSub>
-                          </DropdownMenuGroup>
-                        )
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-              </div>
-
-              {/* Direct Stream Options */}
-              {data.direct_stream_urls && data.direct_stream_urls.length > 0 && (
-                <div className="space-y-2">
-                  <h3 className="text-sm font-medium text-gray-300">Direct Stream Options</h3>
-                  <div className="flex flex-wrap gap-2">
-                    {data.direct_stream_urls.map((stream, idx) => {
-                      const transformedUrl = transformUrl(stream.url);
-                      return (
-                        <Button
-                          key={idx}
-                          variant={
-                            currentStreamUrl === transformedUrl
-                              ? "default"
-                              : "secondary"
-                          }
-                          size="sm"
-                          onClick={() => switchStream(stream.url)}
-                          disabled={!isValidStreamUrl(transformedUrl)}
-                          className={
-                            currentStreamUrl === transformedUrl
-                              ? "bg-purple-600 text-white"
-                              : "bg-black/40 border-white/20 text-white hover:bg-purple-600/20 hover:border-purple-500"
-                          }
-                        >
-                          {stream.quality} - {stream.host}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                </div>
+              {serversQuery.data && servers.length === 0 && (
+                <p className="text-sm text-gray-400">Belum ada server untuk episode ini.</p>
               )}
             </div>
           )}
         </div>
-      </main>
-    </div>
+
+        {/* Daftar episode */}
+        <aside className="w-full lg:w-80 xl:w-96 shrink-0">
+          <div className="rounded-lg border border-white/10 bg-white/5">
+            <div className="flex items-center justify-between gap-2 p-3 border-b border-white/10">
+              <h2 className="font-semibold text-white">Episode ({episodes.length})</h2>
+              {ranges.length > 1 && (
+                <Select value={String(rangeStart)} onValueChange={(v) => setRangeStart(Number(v))}>
+                  <SelectTrigger className="h-8 w-32 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {ranges.map((r) => <SelectItem key={r.start} value={String(r.start)}>{r.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              )}
+            </div>
+            <div className="max-h-[60vh] overflow-y-auto p-2 space-y-1">
+              {visibleEpisodes.map((ep) => {
+                const isCurrent = ep.episodeId === current.episodeId;
+                const epLocked = getEpisodeAccess(tickets.data, ep.episodeId, ep.number) === "locked";
+                return (
+                  <Link
+                    key={ep.episodeId}
+                    ref={isCurrent ? activeItemRef : undefined}
+                    to={watchPath(animeId, ep.episodeId)}
+                    replace
+                    className={cn(
+                      "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                      isCurrent ? "bg-purple-600/30 text-white" : "text-gray-300 hover:bg-white/10"
+                    )}
+                  >
+                    <span className="w-10 shrink-0 text-gray-400">{ep.number}</span>
+                    <span className="flex-1 truncate">{ep.title}</span>
+                    {epLocked ? <Lock className="h-3.5 w-3.5 shrink-0 text-gray-500" /> : isCurrent && <Play className="h-3.5 w-3.5 shrink-0 text-purple-400" />}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        </aside>
+      </div>
+    </Shell>
   );
 };
+
+const Shell = ({ children, backTo }: { children: React.ReactNode; backTo?: string }) => (
+  <div className="min-h-screen flex flex-col bg-black">
+    <Header />
+    <main className="flex-1 pt-20">
+      <div className="container mx-auto px-4 py-6 space-y-4">
+        {backTo && (
+          <Link to={backTo} className="inline-flex items-center text-gray-400 hover:text-purple-400 transition-colors">
+            <ChevronLeft className="mr-1 h-4 w-4" /> Kembali ke anime
+          </Link>
+        )}
+        {children}
+      </div>
+    </main>
+  </div>
+);
+
+const OptionRow = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div className="flex flex-wrap items-center gap-2">
+    <span className="w-16 text-xs uppercase tracking-wide text-gray-400">{label}</span>
+    {children}
+  </div>
+);
+
+const Option = ({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) => (
+  <Button
+    size="sm"
+    variant={active ? "default" : "secondary"}
+    onClick={onClick}
+    className={active ? "bg-purple-600 text-white hover:bg-purple-700" : "bg-black/40 text-white hover:bg-purple-600/20"}
+  >
+    {children}
+  </Button>
+);
 
 export default WatchEpisode;

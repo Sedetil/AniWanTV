@@ -9,21 +9,23 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AnimeGrid from "@/components/AnimeGrid";
 import { toast } from "sonner";
+import { useComicProvider } from "@/hooks/useComicProvider";
 
 const SearchResults = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || "");
   const initialQuery = searchParams.get("q") || "";
+  const [comicProvider] = useComicProvider();
 
   const { data: animeData, isLoading: isLoadingAnime } = useQuery({
     queryKey: ["searchAnime", initialQuery],
-    queryFn: () => searchAnime(initialQuery),
+    queryFn: () => searchAnime(initialQuery).then((res) => res.animes),
     enabled: !!initialQuery,
   });
 
   const { data: comicData, isLoading: isLoadingComics } = useQuery({
-    queryKey: ["searchComics", initialQuery],
-    queryFn: () => searchComics(initialQuery),
+    queryKey: ["searchComics", initialQuery, comicProvider],
+    queryFn: () => searchComics(initialQuery, comicProvider),
     enabled: !!initialQuery,
   });
 
@@ -43,7 +45,6 @@ const SearchResults = () => {
 
     if (searchQuery.trim()) {
       setSearchParams({ q: searchQuery });
-      console.log("Searching for:", searchQuery);
     } else {
       toast.error("Please enter a search term");
     }
@@ -54,19 +55,15 @@ const SearchResults = () => {
     setSearchParams({});
   };
 
-  // Debug: Log data asli dari API
-  console.log("Raw anime data from API:", animeData);
-  console.log("Raw comic data from API:", comicData);
-  console.log("Raw donghua data from API:", donghuaData);
-
   const transformedAnimeResults = animeData
     ? animeData.map((anime) => ({
-        ...anime,
-        // Pertahankan rating asli jika ada, gunakan "N/A" hanya jika tidak ada
+        title: anime.name,
+        url: `/anime/${anime.id}`,
+        image_url: anime.poster,
         rating: anime.rating || "N/A",
-        rank: anime.rank || "N/A",
-        episode: anime.episode || "N/A",
-        views: anime.views || "N/A",
+        rank: "N/A",
+        episode: anime.episodes ? `Eps ${anime.episodes.sub || anime.episodes.dub || "?"}` : "N/A",
+        views: "N/A",
         duration: anime.duration || "N/A",
       }))
     : [];
@@ -100,11 +97,6 @@ const SearchResults = () => {
         type: "donghua" as const,
       }))
     : [];
-
-  // Debug: Log hasil transformasi
-  console.log("Transformed anime results:", transformedAnimeResults);
-  console.log("Transformed comic results:", transformedComicResults);
-  console.log("Transformed donghua results:", transformedDonghuaResults);
 
   const isLoading = isLoadingAnime || isLoadingComics || isLoadingDonghua;
   const hasResults = (animeData?.length || 0) + (comicData?.length || 0) + (donghuaData?.length || 0) > 0;

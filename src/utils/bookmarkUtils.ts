@@ -17,7 +17,6 @@ export const getBookmarks = (): Bookmark[] => {
     // Sort by updatedAt in descending order (most recent first)
     return bookmarks.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   } catch (error) {
-    console.error("Error getting bookmarks:", error);
     return [];
   }
 };
@@ -27,7 +26,6 @@ export const addBookmark = (bookmark: Omit<Bookmark, "updatedAt">): Bookmark[] =
   try {
     // Validate bookmark data
     if (!bookmark.id || !bookmark.title || !bookmark.type) {
-      console.error("Invalid bookmark data:", bookmark);
       return getBookmarks();
     }
     
@@ -54,7 +52,6 @@ export const addBookmark = (bookmark: Omit<Bookmark, "updatedAt">): Bookmark[] =
       };
       
       bookmarks[existingIndex] = updatedBookmark;
-      console.log("Updated existing bookmark:", updatedBookmark);
     } else {
       // Add new bookmark
       const newBookmark: Bookmark = {
@@ -63,13 +60,11 @@ export const addBookmark = (bookmark: Omit<Bookmark, "updatedAt">): Bookmark[] =
         updatedAt: new Date().toISOString(),
       };
       bookmarks.push(newBookmark);
-      console.log("Added new bookmark:", newBookmark);
     }
     
     localStorage.setItem(BOOKMARK_STORAGE_KEY, JSON.stringify(bookmarks));
     return getBookmarks(); // Return sorted bookmarks
   } catch (error) {
-    console.error("Error adding bookmark:", error);
     return getBookmarks();
   }
 };
@@ -84,7 +79,6 @@ export const removeBookmark = (id: string): Bookmark[] => {
     localStorage.setItem(BOOKMARK_STORAGE_KEY, JSON.stringify(filteredBookmarks));
     return filteredBookmarks;
   } catch (error) {
-    console.error("Error removing bookmark:", error);
     return getBookmarks();
   }
 };
@@ -93,7 +87,6 @@ export const removeBookmark = (id: string): Bookmark[] => {
 export const updateProgress = (id: string, progress: number): Bookmark[] => {
   try {
     if (!id) {
-      console.error("No ID provided for progress update");
       return getBookmarks();
     }
     
@@ -116,14 +109,10 @@ export const updateProgress = (id: string, progress: number): Bookmark[] => {
       }
       
       localStorage.setItem(BOOKMARK_STORAGE_KEY, JSON.stringify(bookmarks));
-      console.log(`Updated progress for ${normalizedId}: ${oldProgress} -> ${progress}`);
-    } else {
-      console.warn(`Bookmark with ID ${normalizedId} not found for progress update`);
     }
     
     return getBookmarks();
   } catch (error) {
-    console.error("Error updating progress:", error);
     return getBookmarks();
   }
 };
@@ -144,7 +133,6 @@ export const updateCategory = (id: string, category: Bookmark["category"]): Book
     
     return getBookmarks();
   } catch (error) {
-    console.error("Error updating category:", error);
     return getBookmarks();
   }
 };
@@ -152,7 +140,6 @@ export const updateCategory = (id: string, category: Bookmark["category"]): Book
 // Check if an item is bookmarked
 export const isBookmarked = (id: string): boolean => {
   if (!id) {
-    console.error("No ID provided for bookmark check");
     return false;
   }
   
@@ -161,10 +148,8 @@ export const isBookmarked = (id: string): boolean => {
     const normalizedId = id.trim().toLowerCase();
     const bookmarks = getBookmarks();
     const isBookmarked = bookmarks.some(b => b.id.trim().toLowerCase() === normalizedId);
-    console.log(`Checking if ${normalizedId} is bookmarked: ${isBookmarked}`);
     return isBookmarked;
   } catch (error) {
-    console.error("Error checking bookmark status:", error);
     return false;
   }
 };
@@ -265,11 +250,9 @@ export const cleanupDuplicateBookmarks = (): Bookmark[] => {
     
     // Save the cleaned up bookmarks
     localStorage.setItem(BOOKMARK_STORAGE_KEY, JSON.stringify(uniqueBookmarks));
-    console.log(`Cleaned up ${bookmarks.length - uniqueBookmarks.length} duplicate bookmarks`);
     
     return uniqueBookmarks;
   } catch (error) {
-    console.error("Error cleaning up duplicate bookmarks:", error);
     return getBookmarks();
   }
 };

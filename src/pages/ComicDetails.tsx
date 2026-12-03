@@ -31,11 +31,20 @@ import {
 } from "@/utils/bookmarkUtils";
 import { Bookmark as BookmarkType } from "@/types/bookmark";
 import { toast } from "sonner";
+import { useAuth } from "@/contexts/AuthContext";
+import { chapterPath, comicApiUrl, comicPath, isShinigami, providerOf } from "@/lib/comicRoutes";
+import { extractChapterNumber as chapterNumberOf, getComicChapterProgress, normalizeChapterNum, normalizeComicSlug } from "@/services/comicProgress";
 
 const ComicDetails = () => {
   const location = useLocation();
   const comicSlug = decodeURIComponent(location.pathname.replace("/comic/", ""));
-  const comicUrl = `https://komikindo4.com/komik/${comicSlug}/`;
+  // Path relatif: backend melengkapi domain sumber komik (lihat comic-validator.ts),
+  // jadi web tidak perlu tahu domain komikindo yang sedang aktif.
+  const comicUrl = comicApiUrl(comicSlug);
+  // Identitas progres baca, sama dengan aplikasi (_getComicSlug → normalizeComicSlug).
+  const providerId = providerOf(comicSlug);
+  const progressComicId = normalizeComicSlug(isShinigami(comicSlug) ? comicSlug : `/komik/${comicSlug}/`);
+  const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [isBookmarkedState, setIsBookmarkedState] = useState(false);
   const [bookmarkData, setBookmarkData] = useState<BookmarkType | null>(null);
@@ -51,6 +60,13 @@ const ComicDetails = () => {
     enabled: !!comicUrl,
   });
 
+  const { data: chapterProgress } = useQuery({
+    queryKey: ["comicProgress", user?.uid ?? "guest", providerId, progressComicId],
+    queryFn: () => getComicChapterProgress(providerId, progressComicId),
+    enabled: !!progressComicId,
+    staleTime: 0,
+  });
+
   // Check if comic is bookmarked
   useEffect(() => {
     if (normalizedSlug) {
@@ -64,18 +80,6 @@ const ComicDetails = () => {
       }
     }
   }, [normalizedSlug]);
-
-  // Function to extract the chapter slug from the full URL
-  const getChapterSlug = (chapterUrl) => {
-    const parts = chapterUrl.split("/");
-    return parts[parts.length - 2];
-  };
-
-  // Function to extract the comic slug from the full URL
-  const getComicSlug = (fullUrl) => {
-    const match = fullUrl.match(/\/komik\/([^/]+)\/?$/);
-    return match ? match[1] : fullUrl;
-  };
 
   const handleAddBookmark = () => {
     if (!data || !normalizedSlug) return;
@@ -167,7 +171,6 @@ const ComicDetails = () => {
   }
 
   if (error) {
-    console.error('Error fetching comic details:', error);
     return (
       <div className="min-h-screen flex flex-col">
         <Header />
@@ -488,11 +491,12 @@ const ComicDetails = () => {
                           ).map((chapter, index) => {
                             // Check if this is the latest chapter
                             const isLatest = index === 0;
+                            const progress = chapterProgress?.[normalizeChapterNum(chapterNumberOf(chapter.title, chapter.url))];
 
                             return (
                               <Link
                                 key={chapter.url}
-                                to={`/read/${getChapterSlug(chapter.url)}`}
+                                to={chapterPath(chapter.url)}
                                 onClick={() => {
                                   window.scrollTo({ top: 0, behavior: 'smooth' });
                                   handleChapterClick(chapter);
@@ -509,9 +513,20 @@ const ComicDetails = () => {
                                       {chapter.title}
                                     </h4>
                                   </div>
-                                  <span className="text-xs md:text-sm text-muted-foreground whitespace-nowrap ml-2">
-                                    {chapter.update_time}
-                                  </span>
+                                  <div className="flex items-center gap-2 ml-2">
+                                    {progress && (
+                                      <Badge
+                                        variant={progress.isCompleted ? "secondary" : "outline"}
+                                        className="h-5 px-1.5 text-[10px] whitespace-nowrap"
+                                        title={`Halaman ${progress.lastReadPage}/${progress.totalPages}`}
+                                      >
+                                        {progress.isCompleted ? "Selesai" : `${Math.round(progress.progressPercentage)}%`}
+                                      </Badge>
+                                    )}
+                                    <span className="text-xs md:text-sm text-muted-foreground whitespace-nowrap">
+                                      {chapter.update_time}
+                                    </span>
+                                  </div>
                                 </div>
                               </Link>
                             );
@@ -553,7 +568,7 @@ const ComicDetails = () => {
                     {data.related_comics.map((comic) => (
                       <Link
                         key={comic.url}
-                        to={`/comic/${getComicSlug(comic.url)}`}
+                        to={comicPath(comic.url)}
                         className="group"
                       >
                         <Card className="overflow-hidden border-muted/40 h-full transition-all hover:border-primary/40 hover:shadow-md">
