@@ -1,32 +1,82 @@
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
-import { Menu, X } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { Bookmark, ChevronDown, Menu, Smartphone, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
 import ThemeToggle from "./ThemeToggle";
 import SearchBox from "./SearchBox";
 import AccountMenu from "./AccountMenu";
 import { APP_DOWNLOAD_URL } from "@/lib/constants";
 
-const NAV_LINKS = [
-  { to: "/", label: "Home" },
-  { to: "/latest", label: "Terbaru" },
-  { to: "/top", label: "Top Anime" },
-  { to: "/schedule", label: "Jadwal" },
-  { to: "/donghua", label: "Donghua" },
-  { to: "/comics", label: "Komik" },
-  { to: "/comics/popular", label: "Komik Populer" },
-  { to: "/bookmarks", label: "Bookmark" },
+interface NavItem {
+  to: string;
+  label: string;
+}
+
+interface NavGroup {
+  label: string;
+  items: NavItem[];
+}
+
+// Menu utama dikelompokkan supaya header tidak memuat 8 link sejajar.
+// Donghua disembunyikan sementara: API lama (Railway) sedang mati.
+const NAV: (NavItem | NavGroup)[] = [
+  { to: "/", label: "Beranda" },
+  {
+    label: "Anime",
+    items: [
+      { to: "/latest", label: "Terbaru" },
+      { to: "/top", label: "Top Anime" },
+      { to: "/schedule", label: "Jadwal Rilis" },
+    ],
+  },
+  {
+    label: "Komik",
+    items: [
+      { to: "/comics", label: "Terbaru" },
+      { to: "/comics/popular", label: "Populer" },
+    ],
+  },
 ];
+
+const isGroup = (entry: NavItem | NavGroup): entry is NavGroup => "items" in entry;
+
+const linkClass = (active: boolean) =>
+  cn(
+    "text-sm font-medium transition-colors whitespace-nowrap",
+    active ? "text-primary" : "text-foreground/80 hover:text-primary"
+  );
+
+const IconLink = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <Tooltip>
+    <TooltipTrigger asChild>{children}</TooltipTrigger>
+    <TooltipContent>{label}</TooltipContent>
+  </Tooltip>
+);
 
 const Header = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const { pathname } = useLocation();
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 50);
     window.addEventListener("scroll", handleScroll);
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  // Tutup menu HP setiap pindah halaman.
+  useEffect(() => setIsOpen(false), [pathname]);
+
+  const isActive = (to: string) => (to === "/" ? pathname === "/" : pathname === to);
+  const groupActive = (group: NavGroup) => group.items.some((item) => isActive(item.to));
 
   return (
     <header
@@ -41,26 +91,61 @@ const Header = () => {
           </Link>
 
           {/* Desktop */}
-          <div className="hidden xl:flex items-center gap-4 2xl:gap-6">
-            <nav className="flex items-center gap-3 2xl:gap-4">
-              {NAV_LINKS.map((link) => (
-                <Link key={link.to} to={link.to}
-                  className="text-foreground/80 hover:text-primary transition-colors text-sm 2xl:text-base whitespace-nowrap">
-                  {link.label}
-                </Link>
-              ))}
-              <a href={APP_DOWNLOAD_URL}
-                className="bg-gradient-to-r from-red-500 to-orange-500 text-white px-2 2xl:px-3 py-1 rounded-full text-xs 2xl:text-sm font-medium hover:from-red-600 hover:to-orange-600 whitespace-nowrap">
-                📱 App
-              </a>
-            </nav>
-            <SearchBox className="w-[200px] 2xl:w-[250px]" />
-            <ThemeToggle />
-            <AccountMenu />
-          </div>
+          <TooltipProvider delayDuration={200}>
+            <div className="hidden lg:flex flex-1 items-center justify-between gap-6 min-w-0">
+              <nav className="flex items-center gap-6 pl-4">
+                {NAV.map((entry) =>
+                  isGroup(entry) ? (
+                    <DropdownMenu key={entry.label} modal={false}>
+                      <DropdownMenuTrigger
+                        className={cn(linkClass(groupActive(entry)), "flex items-center gap-1 outline-none")}
+                      >
+                        {entry.label}
+                        <ChevronDown className="h-3.5 w-3.5 opacity-70" />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="start" className="min-w-[160px]">
+                        {entry.items.map((item) => (
+                          <DropdownMenuItem key={item.to} asChild>
+                            <Link to={item.to} className={cn(isActive(item.to) && "text-primary")}>
+                              {item.label}
+                            </Link>
+                          </DropdownMenuItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  ) : (
+                    <Link key={entry.to} to={entry.to} className={linkClass(isActive(entry.to))}>
+                      {entry.label}
+                    </Link>
+                  )
+                )}
+              </nav>
+
+              <div className="flex items-center gap-1">
+                <SearchBox className="w-[220px] xl:w-[280px] mr-2" />
+                <IconLink label="Bookmark">
+                  <Button variant="ghost" size="icon" asChild>
+                    <Link to="/bookmarks" aria-label="Bookmark"
+                      className={cn(isActive("/bookmarks") && "text-primary")}>
+                      <Bookmark className="h-5 w-5" />
+                    </Link>
+                  </Button>
+                </IconLink>
+                <IconLink label="Unduh aplikasi Android">
+                  <Button variant="ghost" size="icon" asChild>
+                    <a href={APP_DOWNLOAD_URL} aria-label="Unduh aplikasi Android">
+                      <Smartphone className="h-5 w-5" />
+                    </a>
+                  </Button>
+                </IconLink>
+                <ThemeToggle />
+                <AccountMenu />
+              </div>
+            </div>
+          </TooltipProvider>
 
           {/* Mobile */}
-          <div className="flex items-center gap-1 xl:hidden">
+          <div className="flex items-center gap-1 lg:hidden">
             <AccountMenu />
             <Button variant="ghost" size="icon" onClick={() => setIsOpen(!isOpen)} aria-label="Buka menu">
               {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
@@ -70,20 +155,37 @@ const Header = () => {
       </div>
 
       {isOpen && (
-        <div className="xl:hidden bg-card px-4 py-5 animate-fade-in">
-          <SearchBox className="mb-4" onNavigate={() => setIsOpen(false)} />
-          <nav className="flex flex-col space-y-4">
-            {NAV_LINKS.map((link) => (
-              <Link key={link.to} to={link.to} onClick={() => setIsOpen(false)}
-                className="text-foreground/80 hover:text-primary transition-colors">
-                {link.label}
-              </Link>
-            ))}
-            <a href={APP_DOWNLOAD_URL}
-              className="bg-gradient-to-r from-red-500 to-orange-500 text-white px-3 py-2 rounded-full text-sm font-medium hover:from-red-600 hover:to-orange-600 text-center">
-              📱 Download Aplikasi AniWanTV
-            </a>
-            <div className="pt-2 border-t border-border">
+        <div className="lg:hidden bg-card px-4 py-5 animate-fade-in max-h-[calc(100vh-4rem)] overflow-y-auto">
+          <SearchBox className="mb-5" onNavigate={() => setIsOpen(false)} />
+          <nav className="flex flex-col gap-5">
+            {NAV.map((entry) =>
+              isGroup(entry) ? (
+                <div key={entry.label}>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
+                    {entry.label}
+                  </p>
+                  <div className="flex flex-col gap-3 pl-1">
+                    {entry.items.map((item) => (
+                      <Link key={item.to} to={item.to} className={linkClass(isActive(item.to))}>
+                        {item.label}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <Link key={entry.to} to={entry.to} className={linkClass(isActive(entry.to))}>
+                  {entry.label}
+                </Link>
+              )
+            )}
+            <Link to="/bookmarks" className={cn(linkClass(isActive("/bookmarks")), "flex items-center gap-2")}>
+              <Bookmark className="h-4 w-4" /> Bookmark
+            </Link>
+            <div className="flex items-center justify-between pt-4 border-t border-border">
+              <a href={APP_DOWNLOAD_URL}
+                className="flex items-center gap-2 text-sm font-medium text-foreground/80 hover:text-primary">
+                <Smartphone className="h-4 w-4" /> Unduh aplikasi Android
+              </a>
               <ThemeToggle />
             </div>
           </nav>
