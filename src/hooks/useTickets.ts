@@ -13,15 +13,25 @@ export const useTicketStatus = (animeId?: string) => {
   });
 };
 
+/**
+ * Premium menurut status tiket (backend) ATAU profil Firestore — sama dengan app
+ * yang memakai AppStateProvider.isPremium. Profil sering lebih dulu siap.
+ */
+export const useIsPremium = (status: TicketStatus | undefined) => {
+  const { profile } = useAuth();
+  return status?.isPremium === true || profile?.isPremium === true;
+};
+
 /** Akses satu episode menurut aturan backend. */
 export const getEpisodeAccess = (
   status: TicketStatus | undefined,
   episodeId: string,
-  episodeNumber: number
+  episodeNumber: number,
+  isPremium = status?.isPremium === true
 ): "free" | "premium" | "unlocked" | "locked" => {
   const freeLimit = status?.freeEpisodesLimit ?? 2;
   if (episodeNumber <= freeLimit) return "free";
-  if (status?.isPremium) return "premium";
+  if (isPremium) return "premium";
   if (status?.activeUnlocks.some((u) => u.episodeId === episodeId)) return "unlocked";
   return "locked";
 };

@@ -52,8 +52,9 @@ const emptyCategory = (page: number): CategoryResponse => ({
 // ─── Home & daftar ────────────────────────────────────────────────────────────
 
 export const fetchAnimeHomePage = async (): Promise<AnimeHomePage> => {
-  // Token opsional: backend menyembunyikan 6 episode terbaru untuk non-premium.
-  const data = await getOr<Partial<AnimeHomePage>>(`${HIANIME}/home`, {}, "optional");
+  // Tanpa token: web hanya memakai bagian yang sama untuk semua akun (bukan
+  // latestEpisodeAnimes), jadi verifikasi akun di backend cuma memperlambat.
+  const data = await getOr<Partial<AnimeHomePage>>(`${HIANIME}/home`, {});
   return {
     genres: data.genres || [],
     latestEpisodeAnimes: data.latestEpisodeAnimes || [],

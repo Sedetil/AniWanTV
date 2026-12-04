@@ -17,6 +17,8 @@ import {
   Star,
   Tag,
   Lock,
+  LockOpen,
+  Ticket,
   Bookmark as BookmarkIcon,
   BookmarkCheck,
 } from "lucide-react";
@@ -29,9 +31,39 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { addBookmark, removeBookmark, getBookmark, updateCategory, updateProgress } from "@/utils/bookmarkUtils";
 import { Bookmark as BookmarkType } from "@/types/bookmark";
-import { getEpisodeAccess, useTicketStatus } from "@/hooks/useTickets";
+import { getEpisodeAccess, useIsPremium, useTicketStatus } from "@/hooks/useTickets";
 import { watchPath } from "@/lib/routes";
 import { toast } from "sonner";
+
+/** Badge per episode, sama dengan app (_buildEpisodeTicketBadge): premium tanpa badge. */
+const EpisodeAccessBadge = ({ access }: { access: ReturnType<typeof getEpisodeAccess> | null }) => {
+  if (access === "free") {
+    return (
+      <span className="shrink-0 rounded border border-green-400/40 bg-green-500/15 px-1.5 py-0.5 text-[10px] font-bold tracking-wide text-green-400">
+        FREE
+      </span>
+    );
+  }
+  if (access === "unlocked") {
+    return (
+      <span className="flex shrink-0 items-center gap-1 rounded border border-sky-400/40 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-400">
+        <LockOpen className="h-3 w-3" /> Aktif
+      </span>
+    );
+  }
+  if (access === "locked") {
+    return (
+      <span
+        className="flex shrink-0 items-center gap-0.5 rounded border border-amber-400/40 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-400"
+        aria-label="Terkunci, butuh 1 tiket"
+      >
+        <Lock className="h-3 w-3" /> 1
+      </span>
+    );
+  }
+  // Premium, atau status belum diketahui: tidak ada badge kunci.
+  return <Play className="h-4 w-4 shrink-0 text-primary" />;
+};
 
 const PLACEHOLDER_POSTER = "https://via.placeholder.com/300x450?text=Anime+Poster";
 const CATEGORIES: BookmarkType["category"][] = [
@@ -69,7 +101,11 @@ const AnimeDetails = () => {
     queryFn: () => fetchAnimeEpisodes(animeId),
     enabled: Boolean(animeId),
   });
-  const { data: tickets } = useTicketStatus(animeId);
+  const ticketsQuery = useTicketStatus(animeId);
+  const tickets = ticketsQuery.data;
+  const isPremium = useIsPremium(tickets);
+  // Status akses sudah diketahui (premium dari profil, atau status tiket termuat).
+  const accessKnown = isPremium || ticketsQuery.isFetched;
 
   useEffect(() => {
     const existing = animeId ? getBookmark(animeId) : null;
@@ -331,6 +367,16 @@ const AnimeDetails = () => {
                     <p className="py-12 text-center text-muted-foreground">Belum ada episode.</p>
                   ) : (
                     <div className="space-y-4">
+                      {/* Sama dengan app: penghitung tiket hanya untuk akun non-premium. */}
+                      {accessKnown && !isPremium && tickets && !tickets.isGuest && (
+                        <div className="flex items-center justify-between rounded-md border border-border bg-card px-3 py-2 text-sm">
+                          <span className="flex items-center gap-2 text-muted-foreground">
+                            <Ticket className="h-4 w-4 text-primary" />
+                            Tiket kamu
+                          </span>
+                          <span className="font-semibold">{tickets.tickets}</span>
+                        </div>
+                      )}
                       <div className="flex items-center gap-2">
                         <div className="relative flex-1 min-w-0">
                           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -382,7 +428,9 @@ const AnimeDetails = () => {
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3">
                         {shownEpisodes.map((episode) => {
-                          const locked = getEpisodeAccess(tickets, episode.episodeId, episode.number) === "locked";
+                          const access = accessKnown
+                            ? getEpisodeAccess(tickets, episode.episodeId, episode.number, isPremium)
+                            : null;
                           const isLast = episode.number === lastWatched;
                           return (
                             <Link key={episode.episodeId} to={watchPath(animeId, episode.episodeId)}
@@ -394,11 +442,7 @@ const AnimeDetails = () => {
                                 <span className="text-muted-foreground mr-2">{episode.number}.</span>
                                 {episode.title}
                               </span>
-                              {locked ? (
-                                <Lock className="h-4 w-4 shrink-0 text-muted-foreground" aria-label="Terkunci" />
-                              ) : (
-                                <Play className="h-4 w-4 shrink-0 text-primary" />
-                              )}
+                              <EpisodeAccessBadge access={access} />
                             </Link>
                           );
                         })}

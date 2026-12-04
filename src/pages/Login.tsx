@@ -29,7 +29,7 @@ const readRemembered = () => {
 };
 
 const Login = () => {
-  const { user, isConfigured, signInWithGoogle, signInWithEmail, registerWithEmail, resendVerification, resetPassword } =
+  const { user, sessionReady, isConfigured, signInWithGoogle, signInWithEmail, registerWithEmail, resendVerification, resetPassword } =
     useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -55,7 +55,9 @@ const Login = () => {
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const [resetSentTo, setResetSentTo] = useState<string | null>(null);
 
-  if (user) return <Navigate to={redirectTo} replace />;
+  // Sama dengan app: pindah halaman setelah profil & status premium siap
+  // (selama tombol masih memproses, perpindahan diurus oleh tombol itu sendiri).
+  if (user && sessionReady && !busy) return <Navigate to={redirectTo} replace />;
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);

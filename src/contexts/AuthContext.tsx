@@ -8,7 +8,7 @@
 // - FirestoreService.getUser: username, foto, premium dari Firestore users/{uid}.
 // - HeartbeatService: /auth/heartbeat tiap 60 detik, /auth/offline saat keluar.
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
@@ -26,6 +26,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { useQueryClient } from "@tanstack/react-query";
 import { auth, db, isFirebaseConfigured } from "@/lib/firebase";
 import {
+  fetchTicketStatus,
   sendHeartbeat,
   sendOffline,
   sendPasswordResetEmail,
@@ -58,6 +59,8 @@ const USER_SCOPED_QUERIES = new Set([
 
 /** Akun sebelum fitur verifikasi email dirilis boleh login tanpa verifikasi. */
 const VERIFICATION_CUTOFF = new Date(2026, 2, 11);
+/** Batas menunggu data akun saat login, agar tombol tidak berputar selamanya. */
+const SESSION_WAIT_MS = 8_000;
 const HEARTBEAT_INTERVAL_MS = 60_000;
 
 /** Profil dari Firestore users/{uid} (sama dengan yang dibaca app). */
@@ -72,6 +75,8 @@ interface AuthContextValue {
   profile: UserProfile | null;
   /** true sampai Firebase selesai memulihkan sesi. */
   loading: boolean;
+  /** true bila tidak login, atau profil & status premium akun ini sudah dimuat. */
+  sessionReady: boolean;
   isConfigured: boolean;
   /** "popup" bila selesai di tempat; "redirect" bila halaman sedang dialihkan ke Google. */
   signInWithGoogle: (returnTo?: string) => Promise<"popup" | "redirect">;
@@ -120,6 +125,63 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(isFirebaseConfigured);
 
+  // Sesi per akun: profil (Firestore) + status tiket/premium dimuat bersamaan.
+  // Dipakai bersama oleh onAuthStateChanged dan fungsi login, seperti app yang
+  // menunggu data akun (login_screen.dart `_handleSuccess`) sebelum pindah halaman.
+  const sessionRef = useRef<{ uid: string | null; promise: Promise<void> } | null>(null);
+  const [readyUid, setReadyUid] = useState<string | null>(null);
+
+  const ensureSession = useCallback(
+    (nextUser: User | null): Promise<void> => {
+      const nextUid = nextUser?.uid ?? null;
+      if (sessionRef.current && sessionRef.current.uid === nextUid) return sessionRef.current.promise;
+
+      // Ganti akun / keluar: buang SEMUA data per akun. Bukan invalidate, karena
+      // invalidate langsung memuat ulang query lama (kunci akun sebelumnya)
+      // dengan token akun baru, sehingga data akun bisa tertukar.
+      queryClient.removeQueries({
+        predicate: (q) => USER_SCOPED_QUERIES.has(String(q.queryKey[0])),
+      });
+      setProfile(null);
+      setReadyUid(null);
+
+      if (!nextUser) {
+        sessionRef.current = { uid: null, promise: Promise.resolve() };
+        return sessionRef.current.promise;
+      }
+
+      // Sinkron ke database backend di latar (best-effort, FirestoreService.saveUser).
+      void syncCurrentUser().catch(() => undefined);
+      const isCurrent = () => sessionRef.current?.uid === nextUser.uid;
+      const profileTask = loadProfile(nextUser).then((p) => {
+        if (isCurrent()) setProfile(p);
+      });
+      const ticketsTask = queryClient
+        .prefetchQuery({
+          queryKey: ["tickets", nextUser.uid, "all"],
+          queryFn: () => fetchTicketStatus(),
+          staleTime: 30_000,
+        })
+        .catch(() => undefined);
+      const promise = Promise.all([profileTask, ticketsTask]).then(() => {
+        if (isCurrent()) setReadyUid(nextUser.uid);
+      });
+      sessionRef.current = { uid: nextUser.uid, promise };
+      return promise;
+    },
+    [queryClient]
+  );
+
+  /** Tunggu data akun siap (maks. SESSION_WAIT_MS). */
+  const waitForSession = useCallback(
+    (nextUser: User) =>
+      Promise.race([
+        ensureSession(nextUser),
+        new Promise<void>((resolve) => setTimeout(resolve, SESSION_WAIT_MS)),
+      ]),
+    [ensureSession]
+  );
+
   useEffect(() => {
     // Token selalu diambil dari user aktif; Firebase memperbarui otomatis bila kedaluwarsa.
     setAuthTokenProvider(async () => (auth?.currentUser ? auth.currentUser.getIdToken() : null));
@@ -129,29 +191,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     // di sini hanya menampilkan galatnya (mis. domain belum diizinkan).
     getRedirectResult(auth).catch((error) => toast.error(describeAuthError(error)));
 
-    let currentUid: string | null | undefined;
-    return onAuthStateChanged(auth, async (nextUser) => {
-      const nextUid = nextUser?.uid ?? null;
-      if (nextUid !== currentUid) {
-        currentUid = nextUid;
-        // Ganti akun / keluar: buang SEMUA data per akun. Bukan invalidate, karena
-        // invalidate langsung memuat ulang query lama (kunci akun sebelumnya)
-        // dengan token akun baru, sehingga data akun bisa tertukar.
-        queryClient.removeQueries({
-          predicate: (q) => USER_SCOPED_QUERIES.has(String(q.queryKey[0])),
-        });
-        setProfile(null);
-      }
+    return onAuthStateChanged(auth, (nextUser) => {
+      void ensureSession(nextUser);
       setUser(nextUser);
       setLoading(false);
-      if (!nextUser) return;
-      // Sinkron profil bersifat best-effort (FirestoreService.saveUser).
-      await syncCurrentUser().catch(() => undefined);
-      const nextProfile = await loadProfile(nextUser);
-      // Abaikan hasil yang telat bila akun sudah berganti selama menunggu.
-      if (auth?.currentUser?.uid === nextUser.uid) setProfile(nextProfile);
     });
-  }, [queryClient]);
+  }, [ensureSession]);
 
   // Heartbeat status online selama login (HeartbeatService app).
   useEffect(() => {
@@ -172,7 +217,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const provider = new GoogleAuthProvider();
     try {
       // Popup harus dibuka langsung dari klik (tanpa await sebelumnya) agar tidak diblokir.
-      await signInWithPopup(a, provider);
+      const credential = await signInWithPopup(a, provider);
+      await waitForSession(credential.user);
       return "popup" as const;
     } catch (error) {
       const code = (error as { code?: string })?.code ?? "";
@@ -185,7 +231,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       await signInWithRedirect(a, provider);
       return "redirect" as const;
     }
-  }, []);
+  }, [waitForSession]);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
     const a = requireAuth();
@@ -197,7 +243,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       await firebaseSignOut(a);
       throw new EmailNotVerifiedError(fresh.email || email);
     }
-  }, []);
+    // Sama dengan app: profil & status premium dimuat dulu, baru pindah halaman.
+    await waitForSession(fresh);
+  }, [waitForSession]);
 
   const registerWithEmail = useCallback(async (email: string, password: string) => {
     const a = requireAuth();
@@ -232,6 +280,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       user,
       profile,
       loading,
+      sessionReady: !loading && (!user || readyUid === user.uid),
       isConfigured: isFirebaseConfigured,
       signInWithGoogle,
       signInWithEmail,
@@ -240,7 +289,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       resetPassword,
       signOut,
     }),
-    [user, profile, loading, signInWithGoogle, signInWithEmail, registerWithEmail, resendVerification, resetPassword, signOut]
+    [user, profile, loading, readyUid, signInWithGoogle, signInWithEmail, registerWithEmail, resendVerification, resetPassword, signOut]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

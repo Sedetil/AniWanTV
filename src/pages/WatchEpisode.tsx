@@ -20,7 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { cn } from "@/lib/utils";
 import { APP_DOWNLOAD_URL } from "@/lib/constants";
 import { useAuth } from "@/contexts/AuthContext";
-import { getEpisodeAccess, useTicketStatus, useUnlockEpisode } from "@/hooks/useTickets";
+import { getEpisodeAccess, useIsPremium, useTicketStatus, useUnlockEpisode } from "@/hooks/useTickets";
 import { addBookmark, getBookmark, updateProgress } from "@/utils/bookmarkUtils";
 import { watchPath } from "@/lib/routes";
 import { getWatchProgress, saveWatchProgress } from "@/services/watchHistory";
@@ -77,7 +77,8 @@ const WatchEpisode = () => {
 
   // ─── Akses (gratis / premium / tiket) ────────────────────────────────────
   const tickets = useTicketStatus(animeId);
-  const access = current ? getEpisodeAccess(tickets.data, current.episodeId, current.number) : "free";
+  const isPremium = useIsPremium(tickets.data);
+  const access = current ? getEpisodeAccess(tickets.data, current.episodeId, current.number, isPremium) : "free";
   const unlock = useUnlockEpisode();
 
   // ─── Server & sumber video ───────────────────────────────────────────────
@@ -96,7 +97,9 @@ const WatchEpisode = () => {
   const sourcesQuery = useQuery({
     queryKey: ["episodeSources", user?.uid ?? "guest", current?.episodeId, activeServer, activeCategory],
     queryFn: () => fetchEpisodeStreamingLinks(current!.episodeId, activeServer!, activeCategory),
-    enabled: Boolean(current && activeServer) && tickets.isFetched && access !== "locked",
+    // Dimuat bersamaan dengan status tiket (bukan menunggunya): backend sendiri yang
+    // memeriksa akses episode, dan bila terkunci membalas 403 → lockedByServer.
+    enabled: Boolean(current && activeServer) && !authLoading && !(tickets.isFetched && access === "locked"),
     // Episode terkunci (401/403) tidak perlu dicoba ulang.
     retry: (count, error) => !(error instanceof ApiError && [401, 403].includes(error.status)) && count < 1,
     staleTime: 0,
@@ -287,7 +290,7 @@ const WatchEpisode = () => {
                 )}
               </div>
             </div>
-          ) : sourcesQuery.isLoading || serversQuery.isLoading || !tickets.isFetched || progressQuery.isLoading ? (
+          ) : sourcesQuery.isLoading || serversQuery.isLoading || (!tickets.isFetched && access === "locked") || progressQuery.isLoading ? (
             <div className="w-full aspect-video bg-black rounded-lg flex items-center justify-center">
               <Loader2 className="h-8 w-8 animate-spin text-purple-400" />
             </div>
@@ -381,7 +384,8 @@ const WatchEpisode = () => {
             <div className="max-h-[60vh] overflow-y-auto p-2 space-y-1">
               {visibleEpisodes.map((ep) => {
                 const isCurrent = ep.episodeId === current.episodeId;
-                const epLocked = getEpisodeAccess(tickets.data, ep.episodeId, ep.number) === "locked";
+                const epLocked =
+                  tickets.isFetched && getEpisodeAccess(tickets.data, ep.episodeId, ep.number, isPremium) === "locked";
                 return (
                   <Link
                     key={ep.episodeId}
