@@ -46,6 +46,9 @@ const POPUP_UNAVAILABLE = new Set([
   "auth/operation-not-supported-in-this-environment",
 ]);
 
+/** Query yang isinya berbeda per akun; dibuang setiap kali akun berganti. */
+const USER_SCOPED_QUERIES = new Set(["tickets", "episodeSources", "watchProgress", "comicProgress"]);
+
 /** Akun sebelum fitur verifikasi email dirilis boleh login tanpa verifikasi. */
 const VERIFICATION_CUTOFF = new Date(2026, 2, 11);
 const HEARTBEAT_INTERVAL_MS = 60_000;
@@ -119,20 +122,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     // di sini hanya menampilkan galatnya (mis. domain belum diizinkan).
     getRedirectResult(auth).catch((error) => toast.error(describeAuthError(error)));
 
+    let currentUid: string | null | undefined;
     return onAuthStateChanged(auth, async (nextUser) => {
+      const nextUid = nextUser?.uid ?? null;
+      if (nextUid !== currentUid) {
+        currentUid = nextUid;
+        // Ganti akun / keluar: buang SEMUA data per akun. Bukan invalidate, karena
+        // invalidate langsung memuat ulang query lama (kunci akun sebelumnya)
+        // dengan token akun baru, sehingga data akun bisa tertukar.
+        queryClient.removeQueries({
+          predicate: (q) => USER_SCOPED_QUERIES.has(String(q.queryKey[0])),
+        });
+        setProfile(null);
+      }
       setUser(nextUser);
       setLoading(false);
-      // Data yang bergantung pada login (tiket, premium, sumber video, progres) dimuat ulang.
-      queryClient.invalidateQueries({ queryKey: ["tickets"] });
-      queryClient.invalidateQueries({ queryKey: ["episodeSources"] });
-      queryClient.invalidateQueries({ queryKey: ["comicProgress"] });
-      if (!nextUser) {
-        setProfile(null);
-        return;
-      }
+      if (!nextUser) return;
       // Sinkron profil bersifat best-effort (FirestoreService.saveUser).
       await syncCurrentUser().catch(() => undefined);
-      setProfile(await loadProfile(nextUser));
+      const nextProfile = await loadProfile(nextUser);
+      // Abaikan hasil yang telat bila akun sudah berganti selama menunggu.
+      if (auth?.currentUser?.uid === nextUser.uid) setProfile(nextProfile);
     });
   }, [queryClient]);
 
@@ -206,6 +216,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const signOut = useCallback(async () => {
     if (!auth) return;
     await sendOffline().catch(() => undefined);
+    // Cache per akun dibuang oleh onAuthStateChanged.
     await firebaseSignOut(auth);
   }, []);
 

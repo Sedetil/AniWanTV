@@ -7,7 +7,26 @@ import { doc, getDoc, serverTimestamp, setDoc, type Timestamp } from "firebase/f
 import { auth, db } from "@/lib/firebase";
 
 const COLLECTION = "watch_history";
-const LOCAL_PREFIX = "watch_history_";
+/** Lama: `watch_history_{episodeId}` dipakai bersama semua akun di browser yang sama. */
+const LEGACY_PREFIX = "watch_history_";
+/** Baru: `watch_history_v2_{uid|guest}__{episodeId}`, terpisah per akun. */
+const LOCAL_PREFIX = "watch_history_v2_";
+
+const localKey = (episodeId: string) =>
+  `${LOCAL_PREFIX}${auth?.currentUser?.uid || "guest"}__${episodeId}`;
+
+// Salinan lama tidak diketahui pemiliknya, jadi dihapus sekali agar posisi
+// tonton akun lain tidak muncul. Progres akun yang login tetap ada di Firestore.
+try {
+  const legacy: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k?.startsWith(LEGACY_PREFIX) && !k.startsWith(LOCAL_PREFIX)) legacy.push(k);
+  }
+  legacy.forEach((k) => localStorage.removeItem(k));
+} catch {
+  // mode privat
+}
 
 export interface WatchProgress {
   episodeId: string;
@@ -36,7 +55,7 @@ export interface SaveWatchProgressInput {
 
 const readLocal = (episodeId: string): WatchProgress | null => {
   try {
-    const raw = localStorage.getItem(LOCAL_PREFIX + episodeId);
+    const raw = localStorage.getItem(localKey(episodeId));
     return raw ? (JSON.parse(raw) as WatchProgress) : null;
   } catch {
     return null;
@@ -64,7 +83,7 @@ export async function saveWatchProgress(input: SaveWatchProgressInput): Promise<
   };
 
   try {
-    localStorage.setItem(LOCAL_PREFIX + input.episodeId, JSON.stringify(data));
+    localStorage.setItem(localKey(input.episodeId), JSON.stringify(data));
   } catch {
     // localStorage penuh / mode privat: tetap coba Firestore.
   }

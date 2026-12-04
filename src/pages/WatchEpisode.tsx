@@ -102,7 +102,8 @@ const WatchEpisode = () => {
     staleTime: 0,
   });
   const lockedByServer = sourcesQuery.error instanceof ApiError && sourcesQuery.error.isLocked;
-  const isLocked = access === "locked" || lockedByServer;
+  // Tunggu status akun terbaru dulu, agar akun premium tidak sempat melihat layar "terkunci".
+  const isLocked = (tickets.isFetched && access === "locked") || lockedByServer;
 
   const sources = sourcesQuery.data?.sources ?? [];
   const activeSource = sources.find((s) => s.quality === quality) ?? sources[0];
