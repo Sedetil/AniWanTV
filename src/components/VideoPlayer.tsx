@@ -1108,25 +1108,31 @@ const VideoPlayer = ({
             {/* Progress bar */}
             <div
               ref={progressBarRef}
-              className="relative w-full h-1 bg-white/20 rounded-full mb-4 cursor-pointer group z-40"
+              // Area klik lebih tinggi dari jalurnya supaya mudah disentuh.
+              className="relative w-full h-4 flex items-center mb-2 cursor-pointer group z-40"
               onClick={(e) => {
                 e.stopPropagation();
                 if (!videoRef.current || !progressBarRef.current) return;
                 const rect = progressBarRef.current.getBoundingClientRect();
-                const pos = (e.clientX - rect.left) / rect.width;
+                const pos = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
                 handleSeek([pos * duration]);
               }}
             >
-              <div
-                className="absolute h-full bg-white/30 rounded-full"
-                style={{ width: `${buffered}%` }}
-              ></div>
-              <div
-                className="absolute h-full bg-purple-600 rounded-full transition-all duration-100 group-hover:h-2"
-                style={{ width: `${(currentTime / duration) * 100 || 0}%` }}
-              >
-                <div className="absolute right-0 top-1/2 transform -translate-y-1/2 w-3 h-3 bg-purple-600 rounded-full opacity-0 group-hover:opacity-100 transition-opacity shadow-lg"></div>
+              {/* Jalur, buffer, dan bagian yang sudah ditonton menebal bersamaan saat hover. */}
+              <div className="relative w-full h-1 group-hover:h-1.5 transition-[height] duration-150 bg-white/20 rounded-full overflow-hidden">
+                <div
+                  className="absolute inset-y-0 left-0 bg-white/30"
+                  style={{ width: `${Math.min(buffered, 100)}%` }}
+                />
+                <div
+                  className="absolute inset-y-0 left-0 bg-purple-600"
+                  style={{ width: `${(currentTime / duration) * 100 || 0}%` }}
+                />
               </div>
+              <div
+                className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-600 shadow-lg ring-2 ring-white/80 scale-0 group-hover:scale-100 transition-transform duration-150 pointer-events-none"
+                style={{ left: `${(currentTime / duration) * 100 || 0}%` }}
+              />
             </div>
             
             {isMobile ? (
