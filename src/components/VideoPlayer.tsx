@@ -27,11 +27,14 @@ import {
   ChevronRight,
   Gauge,
   SlidersHorizontal,
+  RotateCcw,
+  RotateCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { cueTextAt, loadVtt, type SubtitleCue } from "@/lib/vtt";
 
 export interface VideoSubtitle {
   url: string;
@@ -61,10 +64,6 @@ interface VideoPlayerProps {
 
 const SUBTITLE_PREF_KEY = "aniwan.subtitleLang";
 const SUBTITLE_OFF = "off";
-
-/** Teks cue WebVTT tanpa tag (<i>, <b>, <c.x>, dll.). */
-const cueToText = (cue: TextTrackCue) =>
-  ((cue as VTTCue).text || "").replace(/<[^>]+>/g, "").trim();
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
@@ -224,10 +223,13 @@ const VideoPlayer = ({
   const videoRef = useRef<HTMLVideoElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const progressBarRef = useRef<HTMLDivElement>(null);
+  // true selama progress bar digeser: kontrol tidak boleh disembunyikan.
+  const scrubbingRef = useRef(false);
+  const isOrientationLockedRef = useRef(false);
+  const resetControlsTimerRef = useRef<() => void>(() => undefined);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   /** Posisi tonton yang dipulihkan setelah `src` berganti (ganti kualitas). */
   const pendingResumeRef = useRef<{ time: number; play: boolean } | null>(null);
-  const trackElsRef = useRef<(HTMLTrackElement | null)[]>([]);
   const onProgressRef = useRef(onProgress);
   onProgressRef.current = onProgress;
   const resumedRef = useRef(false);
@@ -251,6 +253,7 @@ const VideoPlayer = ({
   const [lastActivity, setLastActivity] = useState(Date.now());
   const [volumeSliderOpen, setVolumeSliderOpen] = useState(false);
   const [isOrientationLocked, setIsOrientationLocked] = useState(false);
+  isOrientationLockedRef.current = isOrientationLocked;
   const [retryCount, setRetryCount] = useState(0);
   const [isRetrying, setIsRetrying] = useState(false);
   
@@ -270,31 +273,82 @@ const VideoPlayer = ({
     subtitleLang === SUBTITLE_OFF
       ? null
       : subtitles.find((s) => s.lang === subtitleLang) ?? subtitles[0] ?? null;
+  const activeSubtitleUrl = activeSubtitle?.url ?? null;
+
+  // Unduh semua subtitle sejak sumber video diketahui (sebelum play), agar teks
+  // langsung ada di detik pertama dan ganti bahasa tidak perlu menunggu.
   const subtitleKey = subtitles.map((s) => s.url).join("|");
+  useEffect(() => {
+    subtitles.forEach((s) => loadVtt(s.url).catch(() => undefined));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [subtitleKey]);
 
   useEffect(() => {
     const video = videoRef.current;
     setCueText("");
     if (!video) return;
 
-    const activeIndex = activeSubtitle ? subtitles.findIndex((s) => s.url === activeSubtitle.url) : -1;
-    const activeTrack = activeIndex >= 0 ? trackElsRef.current[activeIndex]?.track ?? null : null;
-    // Semua track lain (termasuk yang dibuat hls.js) dimatikan agar browser tidak ikut merender.
-    for (const t of Array.from(video.textTracks)) {
-      t.mode = t === activeTrack ? "hidden" : "disabled";
-    }
-    if (!activeTrack) return;
-
-    const onCueChange = () => {
-      const cues = activeTrack.activeCues ? Array.from(activeTrack.activeCues) : [];
-      setCueText(cues.map(cueToText).filter(Boolean).join("\n"));
+    // Track bawaan (mis. dari hls.js) dimatikan agar browser tidak ikut merender.
+    const disableNativeTracks = () => {
+      for (const t of Array.from(video.textTracks)) t.mode = "disabled";
     };
-    activeTrack.addEventListener("cuechange", onCueChange);
-    onCueChange();
-    return () => activeTrack.removeEventListener("cuechange", onCueChange);
-    // subtitleKey mewakili isi `subtitles` (array baru tiap render induk).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeSubtitle?.url, subtitleKey]);
+    disableNativeTracks();
+    video.textTracks.addEventListener?.("addtrack", disableNativeTracks);
+    if (!activeSubtitleUrl) {
+      return () => video.textTracks.removeEventListener?.("addtrack", disableNativeTracks);
+    }
+
+    let cues: SubtitleCue[] = [];
+    let lastText = "";
+    let frame = 0;
+    let cancelled = false;
+
+    const update = () => {
+      const text = cueTextAt(cues, video.currentTime);
+      if (text !== lastText) {
+        lastText = text;
+        setCueText(text);
+      }
+    };
+    // Selama diputar, dicocokkan tiap frame (lebih presisi dari timeupdate ~250 ms).
+    const loop = () => {
+      update();
+      frame = requestAnimationFrame(loop);
+    };
+    const startLoop = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(loop);
+    };
+    const stopLoop = () => {
+      cancelAnimationFrame(frame);
+      update();
+    };
+    const events: [string, () => void][] = [
+      ["playing", startLoop],
+      ["pause", stopLoop],
+      ["seeking", update],
+      ["seeked", update],
+      ["timeupdate", update],
+      ["loadedmetadata", update],
+    ];
+    events.forEach(([name, fn]) => video.addEventListener(name, fn));
+
+    loadVtt(activeSubtitleUrl)
+      .then((parsed) => {
+        if (cancelled) return;
+        cues = parsed;
+        update();
+        if (!video.paused) startLoop();
+      })
+      .catch(() => undefined);
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      events.forEach(([name, fn]) => video.removeEventListener(name, fn));
+      video.textTracks.removeEventListener?.("addtrack", disableNativeTracks);
+    };
+  }, [activeSubtitleUrl]);
 
   // Pulihkan posisi & status putar setelah sumber berganti (ganti kualitas).
   useEffect(() => {
@@ -409,7 +463,7 @@ const VideoPlayer = ({
       videoRef.current.play();
     }
     setIsPlaying(!isPlaying);
-    resetControlsTimer();
+    resetControlsTimerRef.current();
   }, [isPlaying]);
 
   // Handle volume change
@@ -445,113 +499,79 @@ const VideoPlayer = ({
   }, []);
 
   // Skip forward/backward
-  const skip = useCallback((seconds: number) => {
+  const skip = useCallback((seconds: number, showUi = true) => {
     if (!videoRef.current) return;
     
     videoRef.current.currentTime += seconds;
     setCurrentTime(videoRef.current.currentTime);
-    resetControlsTimer();
+    // Lewat ref: versi terbaru (yang tahu video sedang diputar) agar kontrol bisa auto-hide.
+    if (showUi) resetControlsTimerRef.current();
   }, []);
 
-  // Lock screen orientation to landscape
+  // ── Layar penuh + otomatis landscape di HP ──────────────────────────────────
+  // Kunci orientasi dicoba di semua perangkat (desktop menolaknya tanpa efek).
+  // Tidak memakai isMobile: setelah HP diputar lebarnya bisa >= 768px.
   const lockOrientation = useCallback(async () => {
-    if (!isMobile) return;
-    
     try {
-      // Check if Screen Orientation API is supported
-      if (screen.orientation && (screen.orientation as any).lock) {
-        await (screen.orientation as any).lock('landscape');
-        setIsOrientationLocked(true);
-      } else if ((screen as any).lockOrientation) {
-        // Fallback for older browsers
-        (screen as any).lockOrientation('landscape');
-        setIsOrientationLocked(true);
-      } else if ((screen as any).mozLockOrientation) {
-        // Firefox fallback
-        (screen as any).mozLockOrientation('landscape');
-        setIsOrientationLocked(true);
-      } else if ((screen as any).msLockOrientation) {
-        // IE/Edge fallback
-        (screen as any).msLockOrientation('landscape');
+      const orientation = screen.orientation as ScreenOrientation & {
+        lock?: (o: "landscape") => Promise<void>;
+      };
+      if (orientation?.lock) {
+        await orientation.lock("landscape");
         setIsOrientationLocked(true);
       }
     } catch {
-      // Diabaikan: fitur browser opsional (orientasi/fullscreen/PiP) tidak tersedia.
+      // Tidak didukung (desktop, iOS, atau browser dalam aplikasi): biarkan.
     }
-  }, [isMobile]);
+  }, []);
 
-  // Unlock screen orientation
   const unlockOrientation = useCallback(() => {
-    if (!isMobile || !isOrientationLocked) return;
-    
     try {
-      if (screen.orientation && (screen.orientation as any).unlock) {
-        (screen.orientation as any).unlock();
-        setIsOrientationLocked(false);
-      } else if ((screen as any).unlockOrientation) {
-        (screen as any).unlockOrientation();
-        setIsOrientationLocked(false);
-      } else if ((screen as any).mozUnlockOrientation) {
-        (screen as any).mozUnlockOrientation();
-        setIsOrientationLocked(false);
-      } else if ((screen as any).msUnlockOrientation) {
-        (screen as any).msUnlockOrientation();
-        setIsOrientationLocked(false);
-      }
+      screen.orientation?.unlock?.();
     } catch {
-      // Diabaikan: fitur browser opsional (orientasi/fullscreen/PiP) tidak tersedia.
+      // Tidak didukung: diabaikan.
     }
-  }, [isMobile, isOrientationLocked]);
+    setIsOrientationLocked(false);
+  }, []);
 
-  // Toggle fullscreen with orientation lock
   const toggleFullscreen = useCallback(async () => {
-    if (!containerRef.current) return;
-    
-    if (!isFullscreen) {
+    const container = containerRef.current as (HTMLDivElement & {
+      webkitRequestFullscreen?: () => Promise<void> | void;
+    }) | null;
+    if (!container) return;
+    const doc = document as Document & {
+      webkitFullscreenElement?: Element | null;
+      webkitExitFullscreen?: () => Promise<void> | void;
+    };
+
+    if (!(doc.fullscreenElement || doc.webkitFullscreenElement)) {
       try {
-        // Enter fullscreen
-        if (containerRef.current.requestFullscreen) {
-          await containerRef.current.requestFullscreen();
-        } else if ((containerRef.current as any).webkitRequestFullscreen) {
-          await (containerRef.current as any).webkitRequestFullscreen();
-        } else if ((containerRef.current as any).mozRequestFullScreen) {
-          await (containerRef.current as any).mozRequestFullScreen();
-        } else if ((containerRef.current as any).msRequestFullscreen) {
-          await (containerRef.current as any).msRequestFullscreen();
+        if (container.requestFullscreen) {
+          await container.requestFullscreen({ navigationUI: "hide" });
+        } else if (container.webkitRequestFullscreen) {
+          await container.webkitRequestFullscreen();
+        } else {
+          // iPhone: fullscreen elemen tidak didukung → pemutar bawaan iOS
+          // (otomatis mengikuti posisi HP / landscape).
+          const video = videoRef.current as (HTMLVideoElement & { webkitEnterFullscreen?: () => void }) | null;
+          video?.webkitEnterFullscreen?.();
+          return;
         }
-        
-        // Lock orientation to landscape on mobile devices
-        if (isMobile) {
-          // Small delay to ensure fullscreen is active before locking orientation
-          setTimeout(() => {
-            lockOrientation();
-          }, 300);
-        }
+        // Langsung landscape (harus setelah fullscreen aktif).
+        await lockOrientation();
       } catch {
-        // Diabaikan: fitur browser opsional (orientasi/fullscreen/PiP) tidak tersedia.
+        // Diabaikan: fullscreen ditolak browser.
       }
     } else {
+      unlockOrientation();
       try {
-        // Unlock orientation before exiting fullscreen
-        if (isMobile && isOrientationLocked) {
-          unlockOrientation();
-        }
-        
-        // Exit fullscreen
-        if (document.exitFullscreen) {
-          await document.exitFullscreen();
-        } else if ((document as any).webkitExitFullscreen) {
-          await (document as any).webkitExitFullscreen();
-        } else if ((document as any).mozCancelFullScreen) {
-          await (document as any).mozCancelFullScreen();
-        } else if ((document as any).msExitFullscreen) {
-          await (document as any).msExitFullscreen();
-        }
+        if (doc.exitFullscreen) await doc.exitFullscreen();
+        else await doc.webkitExitFullscreen?.();
       } catch {
-        // Diabaikan: fitur browser opsional (orientasi/fullscreen/PiP) tidak tersedia.
+        // Diabaikan.
       }
     }
-  }, [isFullscreen, isMobile, isOrientationLocked, lockOrientation, unlockOrientation]);
+  }, [lockOrientation, unlockOrientation]);
 
   // Toggle theater mode
   const toggleTheaterMode = useCallback(() => {
@@ -618,16 +638,73 @@ const VideoPlayer = ({
     // Seperti YouTube: kontrol tidak disembunyikan selama menu setting terbuka.
     if (isPlaying && !settingsMenuOpen) {
       controlsTimeoutRef.current = setTimeout(() => {
-        setShowControls(false);
+        if (!scrubbingRef.current) setShowControls(false);
       }, 3000);
     }
   }, [isPlaying, settingsMenuOpen]);
+  resetControlsTimerRef.current = resetControlsTimer;
 
-  // Menu dibuka → kontrol tetap tampil; ditutup → timer auto-hide berjalan lagi.
+  // ── Geser progress bar (mouse & sentuh) ──────────────────────────────────────
+  // Selama digeser hanya tampilan yang diperbarui (mulus, tanpa menunggu buffer);
+  // video baru di-seek saat dilepas.
+  const [scrubTime, setScrubTime] = useState<number | null>(null);
+  const [hoverScrub, setHoverScrub] = useState<{ ratio: number } | null>(null);
+  const isScrubbing = scrubTime !== null;
+  scrubbingRef.current = isScrubbing;
+  const displayTime = scrubTime ?? currentTime;
+  const playedPercent = duration > 0 ? Math.min(100, Math.max(0, (displayTime / duration) * 100)) : 0;
+  const labelRatio = isScrubbing ? playedPercent / 100 : hoverScrub?.ratio ?? 0;
+  // Label tidak terpotong di tepi kiri/kanan.
+  const scrubLabelLeft = `clamp(24px, ${labelRatio * 100}%, calc(100% - 24px))`;
+
+  const ratioFromPointer = (clientX: number) => {
+    const rect = progressBarRef.current?.getBoundingClientRect();
+    if (!rect || rect.width === 0) return 0;
+    return Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
+  };
+
+  const handleScrubStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (!duration || (e.pointerType === "mouse" && e.button !== 0)) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+    setShowControls(true);
+    setHoverScrub(null);
+    setScrubTime(ratioFromPointer(e.clientX) * duration);
+  };
+
+  const handleScrubMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!duration) return;
+    const ratio = ratioFromPointer(e.clientX);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      setScrubTime(ratio * duration);
+    } else if (e.pointerType === "mouse") {
+      setHoverScrub({ ratio });
+    }
+  };
+
+  const handleScrubEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    e.currentTarget.releasePointerCapture(e.pointerId);
+    const time = ratioFromPointer(e.clientX) * duration;
+    setScrubTime(null);
+    if (e.pointerType === "mouse") setHoverScrub({ ratio: duration ? time / duration : 0 });
+    handleSeek([time]);
+    resetControlsTimer();
+  };
+
+  const handleScrubCancel = () => {
+    setScrubTime(null);
+    setHoverScrub(null);
+    resetControlsTimer();
+  };
+
+  // Menu dibuka / status putar berubah → kontrol tetap tampil; ditutup → timer auto-hide berjalan lagi.
   useEffect(() => {
     resetControlsTimer();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [settingsMenuOpen]);
+  }, [settingsMenuOpen, isPlaying]);
 
   // Handle mouse movement
   const handleMouseMove = useCallback(() => {
@@ -635,16 +712,47 @@ const VideoPlayer = ({
   }, [resetControlsTimer]);
 
   // Handle video click for play/pause
-  const handleVideoClick = useCallback((e: React.MouseEvent) => {
+  // HP (ala YouTube): tap = tampil/sembunyikan kontrol; tap dua kali di sisi
+  // kiri/kanan = mundur/maju 10 detik. Desktop: klik = play/pause.
+  const lastTapRef = useRef<{ time: number; side: "left" | "right" } | null>(null);
+  const [seekFlash, setSeekFlash] = useState<{ side: "left" | "right"; key: number } | null>(null);
+  const handleVideoClick = useCallback((e: React.MouseEvent<HTMLVideoElement>) => {
     e.stopPropagation();
-    togglePlay();
-  }, [togglePlay]);
+    if (!isMobile) {
+      togglePlay();
+      return;
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const side = e.clientX - rect.left < rect.width / 2 ? "left" : "right";
+    const now = Date.now();
+    const last = lastTapRef.current;
+    if (last && now - last.time < 300 && last.side === side) {
+      skip(side === "left" ? -10 : 10, showControls);
+      setSeekFlash({ side, key: now });
+      lastTapRef.current = { time: now, side }; // tap beruntun terus melompat
+      return;
+    }
+    lastTapRef.current = { time: now, side };
+    if (showControls && isPlaying) {
+      if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+      setShowControls(false);
+    } else {
+      resetControlsTimer();
+    }
+  }, [isMobile, togglePlay, skip, showControls, isPlaying, resetControlsTimer]);
+
+  useEffect(() => {
+    if (!seekFlash) return;
+    const t = setTimeout(() => setSeekFlash(null), 600);
+    return () => clearTimeout(t);
+  }, [seekFlash]);
 
   // Handle double click for fullscreen
   const handleVideoDoubleClick = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
+    if (isMobile) return; // di HP tap dua kali dipakai untuk lompat 10 detik
     toggleFullscreen();
-  }, [toggleFullscreen]);
+  }, [isMobile, toggleFullscreen]);
 
   // Show/hide controls on mouse movement
   useEffect(() => {
@@ -715,6 +823,9 @@ const VideoPlayer = ({
       }
     };
     
+    // Ikuti status asli video (autoplay ditolak, tombol media, PiP, dll.).
+    const handlePlayState = () => setIsPlaying(!video.paused);
+
     const handleEnded = () => {
       setIsPlaying(false);
       if (onEnded) onEnded();
@@ -776,6 +887,8 @@ const VideoPlayer = ({
     video.addEventListener("loadedmetadata", handleLoadedMetadata);
     video.addEventListener("timeupdate", handleTimeUpdate);
     video.addEventListener("ended", handleEnded);
+    video.addEventListener("play", handlePlayState);
+    video.addEventListener("pause", handlePlayState);
     video.addEventListener("error", handleNetworkError);
     video.addEventListener("canplay", handleCanPlay);
     video.addEventListener("waiting", handleWaiting);
@@ -787,6 +900,8 @@ const VideoPlayer = ({
       video.removeEventListener("loadedmetadata", handleLoadedMetadata);
       video.removeEventListener("timeupdate", handleTimeUpdate);
       video.removeEventListener("ended", handleEnded);
+      video.removeEventListener("play", handlePlayState);
+      video.removeEventListener("pause", handlePlayState);
       video.removeEventListener("error", handleNetworkError);
       video.removeEventListener("canplay", handleCanPlay);
       video.removeEventListener("waiting", handleWaiting);
@@ -799,13 +914,12 @@ const VideoPlayer = ({
   // Handle fullscreen change
   useEffect(() => {
     const handleFullscreenChange = () => {
-      const isCurrentlyFullscreen = !!document.fullscreenElement;
+      const isCurrentlyFullscreen = !!(
+        document.fullscreenElement || (document as Document & { webkitFullscreenElement?: Element | null }).webkitFullscreenElement
+      );
       setIsFullscreen(isCurrentlyFullscreen);
-      
-      // If we're no longer in fullscreen, unlock orientation
-      if (!isCurrentlyFullscreen && isMobile && isOrientationLocked) {
-        unlockOrientation();
-      }
+      // Keluar fullscreen (tombol kembali / gestur): lepas kunci landscape.
+      if (!isCurrentlyFullscreen) unlockOrientation();
     };
     
     // Listen for fullscreen changes
@@ -820,12 +934,10 @@ const VideoPlayer = ({
       document.removeEventListener("mozfullscreenchange", handleFullscreenChange);
       document.removeEventListener("MSFullscreenChange", handleFullscreenChange);
       
-      // Clean up orientation lock when component unmounts
-      if (isOrientationLocked) {
-        unlockOrientation();
-      }
+      // Pindah halaman saat masih terkunci: lepas kuncinya.
+      if (isOrientationLockedRef.current) unlockOrientation();
     };
-  }, [isMobile, isOrientationLocked, unlockOrientation]);
+  }, [unlockOrientation]);
 
   // Handle keyboard shortcuts
   useEffect(() => {
@@ -901,30 +1013,22 @@ const VideoPlayer = ({
           aspectRatio: isFullscreen ? "16/9" : "auto"
         }}
       >
-        {subtitles.map((sub, i) => (
-          <track
-            key={sub.url}
-            ref={(el) => {
-              trackElsRef.current[i] = el;
-            }}
-            kind="subtitles"
-            src={sub.url}
-            srcLang={sub.lang.slice(0, 2).toLowerCase()}
-            label={sub.label || sub.lang}
-          />
-        ))}
       </video>
 
       {/* Subtitle (gaya seperti aplikasi): teks putih + outline hitam, di atas bar kontrol saat tampil. */}
       {cueText && (
         <div
           className="pointer-events-none absolute inset-x-0 z-10 flex justify-center px-6 transition-[bottom] duration-300 ease-in-out"
-          style={{ bottom: showControls ? (isFullscreen ? 120 : 96) : isFullscreen ? 48 : 20 }}
+          style={{
+            bottom: showControls
+              ? isMobile ? (isFullscreen ? 88 : 72) : isFullscreen ? 120 : 96
+              : isFullscreen ? 48 : 20,
+          }}
         >
           <p
             className={cn(
               "max-w-[92%] whitespace-pre-line text-center font-medium leading-snug text-white",
-              isFullscreen ? "text-2xl md:text-3xl" : "text-base sm:text-lg"
+              isFullscreen ? "text-xl md:text-3xl" : "text-sm sm:text-lg"
             )}
             style={{
               textShadow:
@@ -1099,121 +1203,128 @@ const VideoPlayer = ({
       <AnimatePresence>
         {showControls && (
           <motion.div
-            className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black via-black/80 to-transparent p-4"
+            className={cn(
+              "absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black via-black/80 to-transparent z-20",
+              isMobile ? "px-3 pt-6 pb-1" : "p-4"
+            )}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
             transition={{ duration: 0.3 }}
           >
-            {/* Progress bar */}
-            <div
-              ref={progressBarRef}
-              // Area klik lebih tinggi dari jalurnya supaya mudah disentuh.
-              className="relative w-full h-4 flex items-center mb-2 cursor-pointer group z-40"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (!videoRef.current || !progressBarRef.current) return;
-                const rect = progressBarRef.current.getBoundingClientRect();
-                const pos = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
-                handleSeek([pos * duration]);
-              }}
-            >
-              {/* Jalur, buffer, dan bagian yang sudah ditonton menebal bersamaan saat hover. */}
-              <div className="relative w-full h-1 group-hover:h-1.5 transition-[height] duration-150 bg-white/20 rounded-full overflow-hidden">
-                <div
-                  className="absolute inset-y-0 left-0 bg-white/30"
-                  style={{ width: `${Math.min(buffered, 100)}%` }}
-                />
-                <div
-                  className="absolute inset-y-0 left-0 bg-purple-600"
-                  style={{ width: `${(currentTime / duration) * 100 || 0}%` }}
-                />
-              </div>
-              <div
-                className="absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-600 shadow-lg ring-2 ring-white/80 scale-0 group-hover:scale-100 transition-transform duration-150 pointer-events-none"
-                style={{ left: `${(currentTime / duration) * 100 || 0}%` }}
-              />
-            </div>
-            
-            {isMobile ? (
-              // Mobile layout with controls at the bottom
-              <div className="flex items-center justify-between z-40">
-                <div className="flex items-center space-x-3">
-                  {/* Play/Pause button */}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      togglePlay();
-                    }}
-                    className="text-white hover:text-purple-400 hover:bg-white/20 h-10 w-10"
-                  >
-                    {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5 ml-0.5" />}
-                  </Button>
-                  
-                  {/* Time display */}
-                  <div className="text-white text-sm">
-                    {formatTime(currentTime)} / {formatTime(duration)}
-                  </div>
+            {isMobile && (
+              // HP: waktu & tombol di atas, progress bar di paling bawah (ala YouTube).
+              <div className="flex items-center justify-between gap-2 z-40">
+                <div className="text-white text-xs font-medium tabular-nums pl-1">
+                  {formatTime(displayTime)} <span className="text-white/60">/ {formatTime(duration)}</span>
                 </div>
-                
-                <div className="flex items-center space-x-1">
-                  {/* Volume control - simplified for mobile */}
+                <div className="flex items-center">
                   <Button
                     variant="ghost"
                     size="icon"
+                    aria-label={isMuted || volume === 0 ? "Bunyikan" : "Bisukan"}
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleMute();
+                      resetControlsTimer();
                     }}
-                    className="text-white hover:text-purple-400 hover:bg-white/20 h-8 w-8"
+                    className="text-white hover:text-purple-400 hover:bg-white/20 h-10 w-10"
                   >
-                    {isMuted || volume === 0 ? (
-                      <VolumeX className="h-4 w-4" />
-                    ) : (
-                      <Volume2 className="h-4 w-4" />
-                    )}
+                    {isMuted || volume === 0 ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
                   </Button>
-                  
-                  {/* Settings button */}
-                  <div className="relative">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-white hover:text-purple-400 hover:bg-white/20 h-8 w-8"
-                      data-settings-menu
-                      aria-label="Pengaturan"
-                      aria-expanded={settingsMenuOpen}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setSettingsMenuOpen(!settingsMenuOpen);
-                      }}
-                    >
-                      <Settings className="h-4 w-4" />
-                    </Button>
-                    
-                  </div>
-                  
-                  {/* Fullscreen button */}
                   <Button
                     variant="ghost"
                     size="icon"
+                    className="text-white hover:text-purple-400 hover:bg-white/20 h-10 w-10"
+                    data-settings-menu
+                    aria-label="Pengaturan"
+                    aria-expanded={settingsMenuOpen}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSettingsMenuOpen(!settingsMenuOpen);
+                    }}
+                  >
+                    <Settings className="h-5 w-5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={isFullscreen ? "Keluar layar penuh" : "Layar penuh"}
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleFullscreen();
                     }}
-                    className="text-white hover:text-purple-400 hover:bg-white/20 h-8 w-8"
+                    className="text-white hover:text-purple-400 hover:bg-white/20 h-10 w-10"
                   >
-                    {isFullscreen ? (
-                      <Minimize className="h-4 w-4" />
-                    ) : (
-                      <Maximize className="h-4 w-4" />
-                    )}
+                    {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
                   </Button>
                 </div>
               </div>
-            ) : (
+            )}
+
+            {/* Progress bar: klik, atau geser (mouse/jari) dengan label menit:detik. */}
+            <div
+              ref={progressBarRef}
+              role="slider"
+              aria-label="Posisi video"
+              aria-valuemin={0}
+              aria-valuemax={Math.floor(duration) || 0}
+              aria-valuenow={Math.floor(displayTime)}
+              aria-valuetext={formatTime(displayTime)}
+              // Area sentuh lebih tinggi dari jalurnya supaya mudah digeser.
+              className={cn(
+                "relative w-full flex items-center cursor-pointer group z-40 select-none",
+                isMobile ? "h-6" : "h-4 mb-2"
+              )}
+              style={{ touchAction: "none" }}
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={handleScrubStart}
+              onPointerMove={handleScrubMove}
+              onPointerUp={handleScrubEnd}
+              onPointerCancel={handleScrubCancel}
+              onPointerLeave={() => setHoverScrub(null)}
+            >
+              {/* Jalur, buffer, dan bagian yang sudah ditonton menebal bersamaan saat hover/geser. */}
+              <div
+                className={cn(
+                  "relative w-full bg-white/20 rounded-full overflow-hidden transition-[height] duration-150",
+                  isScrubbing ? "h-1.5" : "h-1 group-hover:h-1.5"
+                )}
+              >
+                <div
+                  className="absolute inset-y-0 left-0 bg-white/30"
+                  style={{ width: `${Math.min(buffered, 100)}%` }}
+                />
+                {hoverScrub && !isScrubbing && (
+                  <div
+                    className="absolute inset-y-0 left-0 bg-white/40"
+                    style={{ width: `${hoverScrub.ratio * 100}%` }}
+                  />
+                )}
+                <div
+                  className="absolute inset-y-0 left-0 bg-purple-600"
+                  style={{ width: `${playedPercent}%` }}
+                />
+              </div>
+              <div
+                className={cn(
+                  "absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-600 shadow-lg ring-2 ring-white/80 transition-transform duration-150 pointer-events-none",
+                  isScrubbing ? "scale-125" : isMobile ? "scale-100" : "scale-0 group-hover:scale-100"
+                )}
+                style={{ left: `${playedPercent}%` }}
+              />
+              {/* Label waktu: mengikuti jari/kursor saat digeser, atau posisi kursor saat hover. */}
+              {(isScrubbing || hoverScrub) && duration > 0 && (
+                <div
+                  className="pointer-events-none absolute bottom-full mb-2 -translate-x-1/2 rounded-md bg-black/85 px-2 py-1 text-xs font-semibold tabular-nums text-white shadow-lg ring-1 ring-white/10"
+                  style={{ left: scrubLabelLeft }}
+                >
+                  {formatTime(isScrubbing ? displayTime : (hoverScrub?.ratio ?? 0) * duration)}
+                </div>
+              )}
+            </div>
+
+            {isMobile ? null : (
               // Desktop layout with horizontal controls
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-3">
@@ -1396,32 +1507,85 @@ const VideoPlayer = ({
         )}
       </AnimatePresence>
       
-      {/* Play button overlay - different for mobile and desktop */}
+      {/* HP: tombol tengah (mundur 10 dtk, play/pause, maju 10 dtk) mengikuti kontrol. */}
+      <AnimatePresence>
+        {isMobile && (showControls || !isPlaying) && !isLoading && !error && (
+          <motion.div
+            className="absolute inset-0 z-30 flex items-center justify-center gap-10 pointer-events-none"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Mundur 10 detik"
+              onClick={(e) => {
+                e.stopPropagation();
+                skip(-10);
+              }}
+              className="h-11 w-11 rounded-full bg-black/40 text-white hover:bg-black/60 pointer-events-auto"
+            >
+              <RotateCcw className="h-5 w-5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={isPlaying ? "Jeda" : "Putar"}
+              onClick={(e) => {
+                e.stopPropagation();
+                togglePlay();
+                resetControlsTimer();
+              }}
+              className="h-14 w-14 rounded-full bg-black/40 text-white hover:bg-black/60 pointer-events-auto"
+            >
+              {isPlaying ? <Pause className="h-7 w-7" /> : <Play className="h-7 w-7 ml-1" />}
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Maju 10 detik"
+              onClick={(e) => {
+                e.stopPropagation();
+                skip(10);
+              }}
+              className="h-11 w-11 rounded-full bg-black/40 text-white hover:bg-black/60 pointer-events-auto"
+            >
+              <RotateCw className="h-5 w-5" />
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Tanda lompat 10 detik saat tap dua kali (HP). */}
+      <AnimatePresence>
+        {seekFlash && (
+          <motion.div
+            key={seekFlash.key}
+            className={cn(
+              "pointer-events-none absolute inset-y-0 z-30 flex w-1/3 items-center justify-center",
+              seekFlash.side === "left" ? "left-0 rounded-r-full" : "right-0 rounded-l-full"
+            )}
+            style={{ background: "rgba(255,255,255,0.12)" }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.15 }}
+          >
+            <span className="flex items-center gap-1 text-sm font-semibold text-white">
+              {seekFlash.side === "left" ? <RotateCcw className="h-4 w-4" /> : <RotateCw className="h-4 w-4" />}
+              {seekFlash.side === "left" ? "-10 dtk" : "+10 dtk"}
+            </span>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Play button overlay (desktop) */}
       <AnimatePresence>
         {!isPlaying && !isLoading && !error && (
           <>
-            {isMobile ? (
-              // Mobile: Smaller play button at the bottom center
-              <motion.div
-                className="absolute inset-0 flex items-center justify-center pointer-events-none z-30"
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0, scale: 0.8 }}
-                transition={{ duration: 0.3 }}
-              >
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    togglePlay();
-                  }}
-                  className="w-14 h-14 rounded-full bg-white/20 backdrop-blur-sm hover:bg-white/30 text-white pointer-events-auto transition-all duration-200 hover:scale-105"
-                >
-                  <Play className="h-7 w-7 ml-1" />
-                </Button>
-              </motion.div>
-            ) : (
+            {isMobile ? null : (
               // Desktop: Larger play button in the center
               <motion.div
                 className="absolute inset-0 flex items-center justify-center pointer-events-none z-30"
