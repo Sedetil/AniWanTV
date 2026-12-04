@@ -28,6 +28,7 @@ import chinaFlag from "@/assets/images/china-flag.png";
 import { comicPath } from "@/lib/comicRoutes";
 import ComicServerToggle from "@/components/ComicServerToggle";
 import { useComicProvider } from "@/hooks/useComicProvider";
+import { useAuth } from "@/contexts/AuthContext";
 
 const Index = () => {
   const [featuredAnime, setFeaturedAnime] = useState<(TopAnime | LatestAnime)[] | null>(null);
@@ -44,9 +45,10 @@ const Index = () => {
   });
 
   const [comicProvider] = useComicProvider();
+  const { user } = useAuth();
 
   const { data: latestComics, isLoading: latestComicsLoading } = useQuery({
-    queryKey: ['latestComics', 1, comicProvider],
+    queryKey: ['latestComics', user?.uid ?? 'guest', 1, comicProvider],
     queryFn: () => fetchLatestComics(1, comicProvider),
   });
 

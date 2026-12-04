@@ -15,13 +15,15 @@ import chinaFlag from "@/assets/images/china-flag.png";
 import { comicPath } from "@/lib/comicRoutes";
 import ComicServerToggle from "@/components/ComicServerToggle";
 import { useComicProvider } from "@/hooks/useComicProvider";
+import { useAuth } from "@/contexts/AuthContext";
 
 const LatestComics = () => {
   const [comicProvider] = useComicProvider();
+  const { user } = useAuth();
   const [page, setPage] = useState(1);
 
   const { data, isLoading, isFetching } = useQuery({
-    queryKey: ["latestComics", page, comicProvider],
+    queryKey: ["latestComics", user?.uid ?? "guest", page, comicProvider],
     queryFn: () => fetchLatestComics(page, comicProvider),
   });
 

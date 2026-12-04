@@ -83,8 +83,8 @@ interface Envelope<T> {
   error?: string;
 }
 
-async function getComics<T>(path: string): Promise<T> {
-  const json = await apiRequest<Envelope<T>>(`${COMICS}${path}`);
+async function getComics<T>(path: string, auth: "optional" | false = false): Promise<T> {
+  const json = await apiRequest<Envelope<T>>(`${COMICS}${path}`, { auth });
   if (!json.success) throw new ApiError(json.error || "Gagal memuat komik", 200, json);
   return json.data;
 }
@@ -94,7 +94,11 @@ const providerQuery = (provider?: string) => (provider && provider !== "komikind
 
 export const fetchLatestComics = async (page = 1, provider?: string): Promise<PaginatedComicResponse> => {
   try {
-    return await getComics<PaginatedComicResponse>(`/latest-comics?page=${page}${providerQuery(provider)}`);
+    // Token opsional: backend menyembunyikan 6 komik terbaru untuk non-premium (sama dengan app).
+    return await getComics<PaginatedComicResponse>(
+      `/latest-comics?page=${page}${providerQuery(provider)}`,
+      "optional"
+    );
   } catch (error) {
     return { comic_list: [], current_page: page, total_pages: 0 };
   }

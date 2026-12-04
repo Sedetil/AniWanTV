@@ -47,7 +47,14 @@ const POPUP_UNAVAILABLE = new Set([
 ]);
 
 /** Query yang isinya berbeda per akun; dibuang setiap kali akun berganti. */
-const USER_SCOPED_QUERIES = new Set(["tickets", "episodeSources", "watchProgress", "comicProgress"]);
+const USER_SCOPED_QUERIES = new Set([
+  "tickets",
+  "episodeSources",
+  "watchProgress",
+  "comicProgress",
+  // Backend menyembunyikan 6 komik terbaru untuk non-premium.
+  "latestComics",
+]);
 
 /** Akun sebelum fitur verifikasi email dirilis boleh login tanpa verifikasi. */
 const VERIFICATION_CUTOFF = new Date(2026, 2, 11);
