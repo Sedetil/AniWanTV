@@ -164,6 +164,7 @@ export const fetchReleaseSchedule = async (day: string) => {
     return {
       day: day.charAt(0).toUpperCase() + day.slice(1),
       schedule: scheduledAnimes.map((anime) => ({
+        id: anime.id,
         title: anime.name,
         url: `/anime/${anime.id}`,
         image_url: "",

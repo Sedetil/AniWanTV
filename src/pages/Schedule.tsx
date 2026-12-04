@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { fetchReleaseSchedule } from "@/api/animeApi";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import { fetchAnimeAboutInfo, fetchReleaseSchedule } from "@/api/animeApi";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AnimeGrid from "@/components/AnimeGrid";
@@ -29,20 +29,34 @@ const Schedule = () => {
     queryFn: () => fetchReleaseSchedule(selectedDay),
   });
 
-  const formatAnimeData = () => {
-    if (!data || !data.schedule) return [];
+  // API jadwal tidak mengirim poster; seperti app (AnimeImageFetcher), poster
+  // diambil dari detail anime. Cache-nya dipakai bersama halaman detail.
+  const schedule = data?.schedule ?? [];
+  const details = useQueries({
+    queries: schedule.map((anime) => ({
+      queryKey: ["animeInfo", anime.id],
+      queryFn: () => fetchAnimeAboutInfo(anime.id),
+      staleTime: 30 * 60 * 1000,
+      retry: 1,
+    })),
+  });
 
-    return data.schedule.map((anime) => ({
-      title: anime.title,
-      url: anime.url,
-      image_url: anime.image_url,
-      rating: anime.rating,
-      episode: `${anime.time}`,
-      views: anime.genres?.join(", ") || "N/A",
-      duration: anime.type || "TV",
-      rank: null,
-    }));
-  };
+  const formatAnimeData = () =>
+    schedule.map((anime, i) => {
+      const detail = details[i];
+      const info = detail?.data?.anime?.info;
+      return {
+        title: anime.title,
+        url: anime.url,
+        image_url: info?.poster || "",
+        imageLoading: !!detail?.isLoading,
+        rating: anime.rating,
+        episode: `${anime.time}`,
+        views: anime.genres?.join(", ") || "N/A",
+        duration: info?.stats?.type || anime.type || "TV",
+        rank: null,
+      };
+    });
 
   const availableDays =
     data?.available_days?.length > 0
@@ -50,7 +64,7 @@ const Schedule = () => {
       : ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"];
 
   return (
-    <div className="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-900">
+    <div className="min-h-screen flex flex-col">
       <Header />
       <main className="flex-1 pt-20">
         <div className="container mx-auto px-4 py-8">
@@ -60,7 +74,7 @@ const Schedule = () => {
               <h1 className="text-3xl font-bold">Jadwal Rilis Anime</h1>
             </div>
 
-            <p className="text-gray-500 dark:text-gray-400 mb-6">
+            <p className="text-muted-foreground mb-6">
               Pilih hari untuk melihat anime yang akan tayang
             </p>
 
@@ -94,7 +108,7 @@ const Schedule = () => {
                 </h2>
               </div>
 
-              <span className="text-sm text-gray-500 dark:text-gray-400">
+              <span className="text-sm text-muted-foreground">
                 {formatAnimeData().length} anime
               </span>
             </div>
@@ -103,9 +117,9 @@ const Schedule = () => {
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
                 {[...Array(12)].map((_, i) => (
                   <div key={i} className="animate-pulse">
-                    <div className="bg-gray-200 dark:bg-gray-700 rounded-md aspect-[2/3] mb-2"></div>
-                    <div className="bg-gray-200 dark:bg-gray-700 h-4 rounded mb-2"></div>
-                    <div className="bg-gray-200 dark:bg-gray-700 h-3 rounded w-2/3"></div>
+                    <div className="bg-muted rounded-md aspect-[2/3] mb-2"></div>
+                    <div className="bg-muted h-4 rounded mb-2"></div>
+                    <div className="bg-muted h-3 rounded w-2/3"></div>
                   </div>
                 ))}
               </div>
@@ -121,13 +135,13 @@ const Schedule = () => {
 
             {!isLoading && (!data?.schedule || data.schedule.length === 0) && (
               <div className="py-12 text-center">
-                <div className="inline-flex justify-center items-center rounded-full bg-gray-100 dark:bg-gray-800 p-6 mb-4">
-                  <Calendar className="w-10 h-10 text-gray-400" />
+                <div className="inline-flex justify-center items-center rounded-full bg-muted p-6 mb-4">
+                  <Calendar className="w-10 h-10 text-muted-foreground" />
                 </div>
-                <p className="text-xl font-medium text-gray-500 dark:text-gray-400">
+                <p className="text-xl font-medium text-muted-foreground">
                   Tidak ada anime yang dijadwalkan untuk hari {selectedDay}
                 </p>
-                <p className="mt-2 text-gray-400 dark:text-gray-500">
+                <p className="mt-2 text-muted-foreground">
                   Silakan pilih hari lain untuk melihat jadwal anime
                 </p>
               </div>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Play, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -26,6 +26,8 @@ const AnimeCard = ({
   isDonghua = false,
 }: AnimeCardProps) => {
   const [imageError, setImageError] = useState(false);
+  // Poster bisa datang belakangan (mis. halaman Jadwal), jadi status galat diulang.
+  useEffect(() => setImageError(false), [anime.image_url]);
 
   const aspectRatioClass = {
     portrait: "aspect-[2/3]",
@@ -64,6 +66,9 @@ const AnimeCard = ({
           "bg-muted"
         )}
       >
+        {anime.imageLoading ? (
+          <div className="w-full h-full animate-pulse bg-muted" />
+        ) : (
         <img
           src={
             imageError
@@ -77,6 +82,7 @@ const AnimeCard = ({
           loading="lazy"
           onError={() => setImageError(true)}
         />
+        )}
 
         {/* Play Button Overlay */}
         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all duration-300 flex items-center justify-center opacity-0 group-hover:opacity-100">
