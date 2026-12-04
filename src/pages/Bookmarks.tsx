@@ -156,7 +156,8 @@ const Bookmarks = () => {
             </div>
           ) : (
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              <TabsList className="grid grid-cols-2 md:grid-cols-8 mb-6">
+              {/* HP: satu baris yang bisa digeser; tinggi h-10 bawaan membuat grid 2 kolom menimpa kartu. */}
+              <TabsList className="flex w-full justify-start overflow-x-auto scrollbar-hide mb-6 lg:grid lg:grid-cols-8">
                 <TabsTrigger value="all">All</TabsTrigger>
                 <TabsTrigger value="anime">Anime</TabsTrigger>
                 <TabsTrigger value="komik">Comics</TabsTrigger>
@@ -198,7 +199,7 @@ const Bookmarks = () => {
                           <Card className="overflow-hidden hover:shadow-md transition-shadow">
                         <CardContent className="p-0">
                           <div className="flex">
-                            <div className="w-20 h-28 flex-shrink-0 bg-muted">
+                            <div className="w-20 min-h-28 self-stretch flex-shrink-0 bg-muted">
                               {bookmark.imageUrl && (
                                 <img
                                   src={bookmark.imageUrl}
@@ -207,9 +208,9 @@ const Bookmarks = () => {
                                 />
                               )}
                             </div>
-                            <div className="flex-1 p-3">
-                              <div className="flex items-start justify-between mb-2">
-                                <div className="flex items-center gap-1">
+                            <div className="flex-1 min-w-0 p-3 flex flex-col">
+                              <div className="flex items-start justify-between gap-2 mb-2">
+                                <div className="flex items-center gap-1 min-w-0">
                                   {bookmark.type === "anime" ? (
                                     <Tv className="h-4 w-4 text-primary" />
                                   ) : (
@@ -217,30 +218,32 @@ const Bookmarks = () => {
                                   )}
                                   <Badge
                                     variant="secondary"
-                                    className={`text-xs text-white ${getCategoryColor(bookmark.category)}`}
+                                    className={`text-xs text-white truncate ${getCategoryColor(bookmark.category)}`}
                                   >
                                     {bookmark.category}
                                   </Badge>
                                 </div>
-                                <div className="flex gap-1">
+                                <div className="flex gap-1 shrink-0">
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="h-6 w-6"
+                                    className="h-8 w-8"
+                                    aria-label="Ubah kategori"
                                     onClick={() => {
                                       setEditingId(bookmark.id);
                                       setSelectedCategory(bookmark.category);
                                     }}
                                   >
-                                    <Edit className="h-3 w-3" />
+                                    <Edit className="h-4 w-4" />
                                   </Button>
                                   <Button
                                     variant="ghost"
                                     size="icon"
-                                    className="h-6 w-6"
+                                    className="h-8 w-8"
+                                    aria-label="Hapus bookmark"
                                     onClick={() => handleRemoveBookmark(bookmark.id)}
                                   >
-                                    <Trash2 className="h-3 w-3" />
+                                    <Trash2 className="h-4 w-4" />
                                   </Button>
                                 </div>
                               </div>
@@ -274,12 +277,12 @@ const Bookmarks = () => {
                                 </Link>
                               )}
 
-                              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                              <div className="flex flex-wrap items-center justify-between gap-x-2 text-xs text-muted-foreground">
                                 <span>{getProgressText(bookmark)}</span>
                                 <span>{formatDate(bookmark.updatedAt)}</span>
                               </div>
 
-                              <Link to={getBookmarkUrl(bookmark)} className="mt-2">
+                              <Link to={getBookmarkUrl(bookmark)} className="block mt-auto pt-2">
                                 <Button variant="outline" size="sm" className="w-full h-7 text-xs">
                                   Continue
                                   <ChevronRight className="h-3 w-3 ml-1" />
