@@ -7,8 +7,21 @@ import {
   type AnimeBasic,
   type AnimeEpisode,
 } from "@/api/animeApi";
-import { ChevronLeft, Play, Calendar, Star, Tag, Lock, Bookmark as BookmarkIcon, BookmarkCheck } from "lucide-react";
+import {
+  ArrowDownNarrowWide,
+  ArrowUpWideNarrow,
+  ChevronLeft,
+  Play,
+  Calendar,
+  Search,
+  Star,
+  Tag,
+  Lock,
+  Bookmark as BookmarkIcon,
+  BookmarkCheck,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -25,15 +38,16 @@ const CATEGORIES: BookmarkType["category"][] = [
   "Sedang Ditonton", "Favorit", "Selesai", "Ingin Ditonton", "Ingin Dibaca",
 ];
 
-/** Kelompokkan per 25 episode agar daftar panjang tetap rapi. */
-const groupEpisodes = (episodes: AnimeEpisode[]): Record<string, AnimeEpisode[]> => {
-  if (episodes.length <= 25) return { "Semua Episode": episodes };
-  const groups: Record<string, AnimeEpisode[]> = {};
-  for (let i = 0; i < episodes.length; i += 25) {
-    const chunk = episodes.slice(i, i + 25);
-    groups[`Episode ${chunk[0].number}-${chunk[chunk.length - 1].number}`] = chunk;
+/** Ukuran rentang episode, sama dengan pilihan "1-100" di halaman nonton. */
+const RANGE_SIZE = 100;
+
+const splitRanges = (episodes: AnimeEpisode[]) => {
+  const ranges: { label: string; items: AnimeEpisode[] }[] = [];
+  for (let i = 0; i < episodes.length; i += RANGE_SIZE) {
+    const items = episodes.slice(i, i + RANGE_SIZE);
+    ranges.push({ label: `${items[0].number}–${items[items.length - 1].number}`, items });
   }
-  return groups;
+  return ranges;
 };
 
 const AnimeDetails = () => {
@@ -41,6 +55,9 @@ const AnimeDetails = () => {
   const [activeTab, setActiveTab] = useState("overview");
   const [bookmark, setBookmark] = useState<BookmarkType | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<BookmarkType["category"]>("Sedang Ditonton");
+  const [episodeQuery, setEpisodeQuery] = useState("");
+  const [rangeIndex, setRangeIndex] = useState(0);
+  const [newestFirst, setNewestFirst] = useState(false);
 
   const infoQuery = useQuery({
     queryKey: ["animeInfo", animeId],
@@ -58,7 +75,17 @@ const AnimeDetails = () => {
     const existing = animeId ? getBookmark(animeId) : null;
     setBookmark(existing);
     if (existing) setSelectedCategory(existing.category);
+    setEpisodeQuery("");
   }, [animeId]);
+
+  // Buka rentang yang berisi episode terakhir ditonton.
+  const loadedEpisodes = episodesQuery.data?.episodes;
+  const lastWatched = bookmark?.lastProgress ?? 0;
+  useEffect(() => {
+    if (!loadedEpisodes?.length) return;
+    const index = loadedEpisodes.findIndex((ep) => ep.number === lastWatched);
+    setRangeIndex(index >= 0 ? Math.floor(index / RANGE_SIZE) : 0);
+  }, [loadedEpisodes, lastWatched]);
 
   if (infoQuery.isLoading) {
     return (
@@ -101,7 +128,20 @@ const AnimeDetails = () => {
   const title = info.name || animeId;
   const poster = info.poster || PLACEHOLDER_POSTER;
   const episodes = episodesQuery.data?.episodes ?? [];
-  const episodeGroups = groupEpisodes(episodes);
+  const ranges = splitRanges(episodes);
+  const query = episodeQuery.trim().toLowerCase();
+  // Cari: angka cocok dengan awal nomor episode, teks cocok dengan judul.
+  const shownEpisodes = (() => {
+    const list = query
+      ? episodes.filter((ep) =>
+          /^\d+$/.test(query)
+            ? String(ep.number).startsWith(query)
+            : ep.title?.toLowerCase().includes(query)
+        )
+      : ranges[Math.min(rangeIndex, Math.max(ranges.length - 1, 0))]?.items ?? [];
+    return newestFirst ? [...list].reverse() : list;
+  })();
+  const lastWatchedEpisode = episodes.find((ep) => ep.number === lastWatched);
   const related: AnimeBasic[] = infoQuery.data.relatedAnimes.length
     ? infoQuery.data.relatedAnimes
     : infoQuery.data.recommendedAnimes;
@@ -166,7 +206,8 @@ const AnimeDetails = () => {
           </div>
           <div className="flex flex-col md:flex-row gap-8">
             <div className="w-full md:w-1/3 lg:w-1/4 space-y-6">
-              <div className="aspect-[2/3] overflow-hidden rounded-lg shadow-lg border border-border">
+              {/* HP: poster dibatasi agar tab Episode tidak terlalu jauh di bawah. */}
+              <div className="aspect-[2/3] w-full max-w-[220px] mx-auto md:max-w-none overflow-hidden rounded-lg shadow-lg border border-border">
                 <img src={poster} alt={title} className="w-full h-full object-cover" />
               </div>
               <div className="space-y-4 text-sm">
@@ -289,31 +330,80 @@ const AnimeDetails = () => {
                   ) : episodes.length === 0 ? (
                     <p className="py-12 text-center text-muted-foreground">Belum ada episode.</p>
                   ) : (
-                    Object.entries(episodeGroups).map(([groupName, group]) => (
-                      <div key={groupName} className="space-y-4">
-                        <h3 className="text-lg font-semibold">{groupName}</h3>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3">
-                          {group.map((episode) => {
-                            const locked = getEpisodeAccess(tickets, episode.episodeId, episode.number) === "locked";
-                            return (
-                              <Link key={episode.episodeId} to={watchPath(animeId, episode.episodeId)}
-                                onClick={() => handleEpisodeClick(episode)}
-                                className="p-3 rounded-md bg-card hover:bg-card/80 border border-border flex items-center justify-between gap-3 transition-colors">
-                                <span className="text-foreground truncate">
-                                  <span className="text-muted-foreground mr-2">{episode.number}.</span>
-                                  {episode.title}
-                                </span>
-                                {locked ? (
-                                  <Lock className="h-4 w-4 shrink-0 text-muted-foreground" aria-label="Terkunci" />
-                                ) : (
-                                  <Play className="h-4 w-4 shrink-0 text-primary" />
-                                )}
-                              </Link>
-                            );
-                          })}
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-2">
+                        <div className="relative flex-1 min-w-0">
+                          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                          <Input
+                            type="search"
+                            inputMode="search"
+                            value={episodeQuery}
+                            onChange={(e) => setEpisodeQuery(e.target.value)}
+                            placeholder="Cari…"
+                            className="pl-9"
+                            aria-label="Cari episode"
+                          />
                         </div>
+                        {ranges.length > 1 && !query && (
+                          <Select value={String(rangeIndex)} onValueChange={(v) => setRangeIndex(Number(v))}>
+                            <SelectTrigger className="w-[128px] sm:w-[150px] shrink-0" aria-label="Rentang episode">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {ranges.map((range, i) => (
+                                <SelectItem key={range.label} value={String(i)}>Ep {range.label}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        )}
+                        <Button variant="outline" size="icon" className="shrink-0" onClick={() => setNewestFirst((v) => !v)}
+                          aria-label={newestFirst ? "Urutkan dari episode awal" : "Urutkan dari episode terbaru"}
+                          title={newestFirst ? "Terbaru dulu" : "Terlama dulu"}>
+                          {newestFirst ? <ArrowUpWideNarrow className="h-4 w-4" /> : <ArrowDownNarrowWide className="h-4 w-4" />}
+                        </Button>
                       </div>
-                    ))
+
+                      {lastWatchedEpisode && !query && (
+                        <Link to={watchPath(animeId, lastWatchedEpisode.episodeId)}
+                          onClick={() => handleEpisodeClick(lastWatchedEpisode)}
+                          className="flex items-center justify-between gap-3 rounded-md border border-primary/40 bg-primary/10 p-3 text-sm hover:bg-primary/15 transition-colors">
+                          <span className="truncate">
+                            Lanjutkan <span className="font-semibold">Episode {lastWatchedEpisode.number}</span>
+                          </span>
+                          <Play className="h-4 w-4 shrink-0 text-primary" />
+                        </Link>
+                      )}
+
+                      {query && (
+                        <p className="text-sm text-muted-foreground">
+                          {shownEpisodes.length > 0 ? `${shownEpisodes.length} episode ditemukan` : "Episode tidak ditemukan."}
+                        </p>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3">
+                        {shownEpisodes.map((episode) => {
+                          const locked = getEpisodeAccess(tickets, episode.episodeId, episode.number) === "locked";
+                          const isLast = episode.number === lastWatched;
+                          return (
+                            <Link key={episode.episodeId} to={watchPath(animeId, episode.episodeId)}
+                              onClick={() => handleEpisodeClick(episode)}
+                              className={`p-3 rounded-md bg-card hover:bg-card/80 border flex items-center justify-between gap-3 transition-colors ${
+                                isLast ? "border-primary" : "border-border"
+                              }`}>
+                              <span className="text-foreground truncate">
+                                <span className="text-muted-foreground mr-2">{episode.number}.</span>
+                                {episode.title}
+                              </span>
+                              {locked ? (
+                                <Lock className="h-4 w-4 shrink-0 text-muted-foreground" aria-label="Terkunci" />
+                              ) : (
+                                <Play className="h-4 w-4 shrink-0 text-primary" />
+                              )}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    </div>
                   )}
                 </TabsContent>
               </Tabs>
