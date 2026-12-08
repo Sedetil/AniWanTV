@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Bookmark, ChevronDown, Menu, Smartphone, X } from "lucide-react";
+import { Bookmark, Calendar, ChevronDown, Menu, Smartphone, Target, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CheckInDialog } from "./CheckInDialog";
+import { MissionsDialog } from "./MissionsDialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -64,6 +66,8 @@ const IconLink = ({ label, children }: { label: string; children: React.ReactNod
 const Header = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
+  const [checkInOpen, setCheckInOpen] = useState(false);
+  const [missionsOpen, setMissionsOpen] = useState(false);
   const { pathname } = useLocation();
 
   useEffect(() => {
@@ -123,6 +127,16 @@ const Header = () => {
 
               <div className="flex items-center gap-1">
                 <SearchBox className="w-[220px] xl:w-[280px] mr-2" />
+                <IconLink label="Check-in Harian">
+                  <Button variant="ghost" size="icon" onClick={() => setCheckInOpen(true)}>
+                    <Calendar className="h-5 w-5" />
+                  </Button>
+                </IconLink>
+                <IconLink label="Misi Harian">
+                  <Button variant="ghost" size="icon" onClick={() => setMissionsOpen(true)}>
+                    <Target className="h-5 w-5" />
+                  </Button>
+                </IconLink>
                 <IconLink label="Bookmark">
                   <Button variant="ghost" size="icon" asChild>
                     <Link to="/bookmarks" aria-label="Bookmark"
@@ -178,6 +192,14 @@ const Header = () => {
                 </Link>
               )
             )}
+            <button onClick={() => setCheckInOpen(true)}
+              className={cn(linkClass(false), "flex items-center gap-2 text-left")}>
+              <Calendar className="h-4 w-4" /> Check-in Harian
+            </button>
+            <button onClick={() => setMissionsOpen(true)}
+              className={cn(linkClass(false), "flex items-center gap-2 text-left")}>
+              <Target className="h-4 w-4" /> Misi Harian
+            </button>
             <Link to="/bookmarks" className={cn(linkClass(isActive("/bookmarks")), "flex items-center gap-2")}>
               <Bookmark className="h-4 w-4" /> Bookmark
             </Link>
@@ -191,6 +213,10 @@ const Header = () => {
           </nav>
         </div>
       )}
+
+      {/* Dialogs */}
+      <CheckInDialog open={checkInOpen} onOpenChange={setCheckInOpen} />
+      <MissionsDialog open={missionsOpen} onOpenChange={setMissionsOpen} />
     </header>
   );
 };
