@@ -421,10 +421,44 @@ const VideoPlayer = ({
       .then((parsed) => {
         if (cancelled) return;
         cues = parsed;
+        console.log(`[Subtitle] Loaded ${cues.length} cues from ${activeSubtitleUrl}`);
         update();
         if (!video.paused) startLoop();
       })
-      .catch(() => undefined);
+      .catch((err) => {
+        console.error("[Subtitle] Failed to load VTT:", err);
+        // Fallback: coba load ulang subtitle dari video.textTracks (native)
+        const tryNativeTrack = () => {
+          for (const track of Array.from(video.textTracks)) {
+            if (track.kind === "subtitles" || track.kind === "captions") {
+              track.mode = "hidden"; // hidden = loaded tapi tidak ditampilkan browser
+              const nativeCues = Array.from(track.cues || []) as any[];
+              if (nativeCues.length > 0) {
+                cues = nativeCues.map((c: any) => ({
+                  startTime: c.startTime,
+                  endTime: c.endTime,
+                  text: c.text,
+                }));
+                console.log(`[Subtitle] Fallback to native track: ${cues.length} cues`);
+                update();
+                if (!video.paused) startLoop();
+                return true;
+              }
+            }
+          }
+          return false;
+        };
+        
+        // Coba langsung, atau tunggu track dimuat
+        if (!tryNativeTrack()) {
+          const onTrackLoad = () => {
+            if (tryNativeTrack()) {
+              video.textTracks.removeEventListener?.("change", onTrackLoad);
+            }
+          };
+          video.textTracks.addEventListener?.("change", onTrackLoad);
+        }
+      });
 
     return () => {
       cancelled = true;

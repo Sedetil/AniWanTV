@@ -47,6 +47,9 @@ export function parseVtt(source: string): SubtitleCue[] {
 
 /** Teks semua cue yang aktif pada waktu `time` (cue boleh bertumpuk). */
 export function cueTextAt(cues: SubtitleCue[], time: number): string {
+  // Safety check
+  if (!cues || cues.length === 0 || !Number.isFinite(time)) return "";
+  
   // Cari cue terakhir yang mulai <= time, lalu mundur untuk cue yang bertumpuk.
   let lo = 0;
   let hi = cues.length - 1;
@@ -60,6 +63,8 @@ export function cueTextAt(cues: SubtitleCue[], time: number): string {
       hi = mid - 1;
     }
   }
+  if (idx < 0) return ""; // Tidak ada cue yang mulai sebelum waktu ini
+  
   const active: string[] = [];
   for (let i = idx; i >= 0 && i >= idx - 10; i--) {
     if (cues[i].end > time) active.unshift(cues[i].text);
