@@ -139,7 +139,7 @@ export async function getCheckInStatus(useCache = true): Promise<CheckInStatus> 
  * Returns check-in result dengan reward details.
  */
 export async function performCheckIn(): Promise<CheckInResult> {
-  const response = await apiRequest<CheckInResult>("/api/v2/checkin/", {
+  const response = await apiRequest<CheckInResult>("/api/v2/checkin", {
     method: "POST",
     body: {},
     auth: "required",
