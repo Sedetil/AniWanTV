@@ -20,7 +20,7 @@ import {
   type MissionsStatus,
   type MissionType,
 } from "@/services/missions";
-import { Target, Tv, BookOpen, Loader2, Check, InfoIcon } from "lucide-react";
+import { Target, Tv, BookOpen, Loader2, Check, InfoIcon, CheckCircle2, Gift } from "lucide-react";
 
 interface MissionsDialogProps {
   open: boolean;
@@ -90,10 +90,27 @@ export function MissionsDialog({ open, onOpenChange, onClaimSuccess }: MissionsD
     const progress = Math.min(100, (current / target) * 100);
 
     return (
-      <div className="rounded-lg border bg-card p-4 space-y-3">
+      <div 
+        className={`
+          rounded-lg border p-4 space-y-3 relative
+          ${claimed ? 'bg-green-50 border-green-300 dark:bg-green-950/20 dark:border-green-800' : 'bg-card'}
+          ${completed && !claimed ? 'ring-2 ring-orange-500 ring-offset-2' : ''}
+        `}
+      >
+        {/* Checkmark badge untuk yang sudah claimed */}
+        {claimed && (
+          <div className="absolute -top-2 -right-2">
+            <div className="bg-green-500 rounded-full p-1">
+              <CheckCircle2 className="h-4 w-4 text-white" />
+            </div>
+          </div>
+        )}
+        
         <div className="flex items-start justify-between">
           <div className="flex items-center gap-3">
-            <div className="rounded-full bg-primary/10 p-2">{icon}</div>
+            <div className={`rounded-full p-2 ${claimed ? 'bg-green-100 dark:bg-green-900' : 'bg-primary/10'}`}>
+              {icon}
+            </div>
             <div>
               <h4 className="font-semibold">{title}</h4>
               <p
@@ -107,21 +124,28 @@ export function MissionsDialog({ open, onOpenChange, onClaimSuccess }: MissionsD
           </div>
         </div>
 
-        <Progress value={progress} className="h-2" />
+        <Progress value={progress} className={`h-2 ${claimed ? 'opacity-50' : ''}`} />
 
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium">Reward: 🎫 {reward} tiket</span>
 
           {claimed ? (
-            <Badge variant="secondary" className="gap-1">
-              <Check className="h-3 w-3" />
+            // State: Sudah Diklaim
+            <Button
+              size="sm"
+              disabled
+              className="bg-green-100 text-green-700 cursor-not-allowed hover:bg-green-100 dark:bg-green-950 dark:text-green-400"
+            >
+              <CheckCircle2 className="mr-1 h-3 w-3" />
               Diklaim
-            </Badge>
+            </Button>
           ) : completed ? (
+            // State: Selesai, Bisa Diklaim
             <Button
               size="sm"
               onClick={() => handleClaim(missionType)}
               disabled={claimingMission !== null}
+              className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white"
             >
               {claimingMission === missionType ? (
                 <>
@@ -129,11 +153,15 @@ export function MissionsDialog({ open, onOpenChange, onClaimSuccess }: MissionsD
                   Proses...
                 </>
               ) : (
-                "Klaim"
+                <>
+                  <Gift className="mr-1 h-3 w-3" />
+                  Klaim
+                </>
               )}
             </Button>
           ) : (
-            <Badge variant="outline" className="text-orange-600 dark:text-orange-400">
+            // State: Belum Selesai
+            <Badge variant="outline" className="text-orange-600 dark:text-orange-400 border-orange-300">
               Belum Selesai
             </Badge>
           )}
