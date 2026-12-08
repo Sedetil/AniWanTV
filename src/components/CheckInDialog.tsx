@@ -131,7 +131,8 @@ export function CheckInDialog({ open, onOpenChange, onCheckInSuccess }: CheckInD
               <p className="text-sm font-medium mb-3">Siklus 7 Hari</p>
               <div className="grid grid-cols-7 gap-2">
                 {[1, 2, 3, 4, 5, 6, 7].map((day) => {
-                  const isCompleted = day < status.checkInCycle || (day === status.checkInCycle && !status.canCheckIn);
+                  // Completed hanya untuk hari yang SUDAH LEWAT (bukan hari ini)
+                  const isCompleted = day < status.checkInCycle;
                   const isCurrent = day === status.checkInCycle;
                   const isSpecial = day === 7;
                   
