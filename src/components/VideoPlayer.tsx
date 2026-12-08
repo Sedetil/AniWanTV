@@ -64,14 +64,43 @@ interface VideoPlayerProps {
 
 const SUBTITLE_PREF_KEY = "aniwan.subtitleLang";
 const SUBTITLE_OFF = "off";
+const SUBTITLE_SETTINGS_KEY = "aniwan.subtitleSettings";
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
+
+// Subtitle settings options
+const SUBTITLE_SIZES = [
+  { label: "Sangat Kecil", value: 0.75 },
+  { label: "Kecil", value: 0.85 },
+  { label: "Normal", value: 1 },
+  { label: "Besar", value: 1.15 },
+  { label: "Sangat Besar", value: 1.3 },
+];
+
+const SUBTITLE_BG_OPACITY = [
+  { label: "Transparan", value: 0 },
+  { label: "Sedikit", value: 0.3 },
+  { label: "Sedang", value: 0.6 },
+  { label: "Penuh", value: 0.9 },
+];
+
+interface SubtitleSettings {
+  fontSize: number; // multiplier (1 = normal)
+  bgOpacity: number; // 0-1
+  position: "bottom" | "top"; // posisi subtitle
+}
+
+const DEFAULT_SUBTITLE_SETTINGS: SubtitleSettings = {
+  fontSize: 1,
+  bgOpacity: 0,
+  position: "bottom",
+};
 
 /** Jarak menu setting dari bawah player (px) = tepat di atas bar kontrol. */
 const SETTINGS_BOTTOM = 72;
 const SETTINGS_BOTTOM_FULLSCREEN = 96;
 
-type SettingsPage = "main" | "quality" | "subtitle" | "speed";
+type SettingsPage = "main" | "quality" | "subtitle" | "speed" | "subtitleSize" | "subtitleBg" | "subtitlePosition";
 
 /** Baris menu utama: ikon, nama, nilai saat ini, panah (seperti YouTube). */
 const MenuRow = ({
@@ -123,6 +152,8 @@ const SettingsPanel = ({
   subtitles,
   activeSubtitleLang,
   onSubtitleChange,
+  subtitleSettings,
+  onSubtitleSettingsChange,
 }: {
   playbackSpeed: number;
   onSpeedChange: (speed: number) => void;
@@ -132,6 +163,8 @@ const SettingsPanel = ({
   subtitles: VideoSubtitle[];
   activeSubtitleLang: string;
   onSubtitleChange: (lang: string) => void;
+  subtitleSettings: SubtitleSettings;
+  onSubtitleSettingsChange: (settings: Partial<SubtitleSettings>) => void;
 }) => {
   const [page, setPage] = useState<SettingsPage>("main");
   const subtitleLabel =
@@ -140,7 +173,14 @@ const SettingsPanel = ({
       : subtitles.find((s) => s.lang === activeSubtitleLang)?.label || activeSubtitleLang;
 
   if (page !== "main") {
-    const title = { quality: "Kualitas", subtitle: "Subtitle", speed: "Kecepatan" }[page];
+    const title = { 
+      quality: "Kualitas", 
+      subtitle: "Subtitle", 
+      speed: "Kecepatan",
+      subtitleSize: "Ukuran Teks",
+      subtitleBg: "Latar Belakang", 
+      subtitlePosition: "Posisi"
+    }[page];
     return (
       <div className="py-1">
         <button
@@ -169,6 +209,42 @@ const SettingsPanel = ({
                   onClick={() => onSubtitleChange(s.lang)}
                 />
               ))}
+              <div className="border-t border-white/10 my-1" />
+              <MenuRow icon={Settings} label="Ukuran Teks" value={SUBTITLE_SIZES.find(s => s.value === subtitleSettings.fontSize)?.label || "Normal"} onClick={() => setPage("subtitleSize")} />
+              <MenuRow icon={Settings} label="Latar Belakang" value={SUBTITLE_BG_OPACITY.find(b => b.value === subtitleSettings.bgOpacity)?.label || "Transparan"} onClick={() => setPage("subtitleBg")} />
+              <MenuRow icon={Settings} label="Posisi" value={subtitleSettings.position === "top" ? "Atas" : "Bawah"} onClick={() => setPage("subtitlePosition")} />
+            </>
+          )}
+          {page === "subtitleSize" &&
+            SUBTITLE_SIZES.map((size) => (
+              <OptionRow
+                key={size.value}
+                active={subtitleSettings.fontSize === size.value}
+                label={size.label}
+                onClick={() => onSubtitleSettingsChange({ fontSize: size.value })}
+              />
+            ))}
+          {page === "subtitleBg" &&
+            SUBTITLE_BG_OPACITY.map((bg) => (
+              <OptionRow
+                key={bg.value}
+                active={subtitleSettings.bgOpacity === bg.value}
+                label={bg.label}
+                onClick={() => onSubtitleSettingsChange({ bgOpacity: bg.value })}
+              />
+            ))}
+          {page === "subtitlePosition" && (
+            <>
+              <OptionRow
+                active={subtitleSettings.position === "bottom"}
+                label="Bawah"
+                onClick={() => onSubtitleSettingsChange({ position: "bottom" })}
+              />
+              <OptionRow
+                active={subtitleSettings.position === "top"}
+                label="Atas"
+                onClick={() => onSubtitleSettingsChange({ position: "top" })}
+              />
             </>
           )}
           {page === "speed" &&
@@ -267,6 +343,16 @@ const VideoPlayer = ({
       return "";
     }
   });
+  
+  const [subtitleSettings, setSubtitleSettings] = useState<SubtitleSettings>(() => {
+    try {
+      const stored = localStorage.getItem(SUBTITLE_SETTINGS_KEY);
+      return stored ? JSON.parse(stored) : DEFAULT_SUBTITLE_SETTINGS;
+    } catch {
+      return DEFAULT_SUBTITLE_SETTINGS;
+    }
+  });
+  
   const [cueText, setCueText] = useState("");
   // Pilihan user bila tersedia; bila belum pernah memilih → track pertama (Indonesia didahulukan oleh induk).
   const activeSubtitle =
@@ -624,6 +710,18 @@ const VideoPlayer = ({
       // localStorage tidak tersedia (mode privat): pilihan cukup berlaku di sesi ini.
     }
     setSettingsMenuOpen(false);
+  }, []);
+
+  const handleSubtitleSettingsChange = useCallback((newSettings: Partial<SubtitleSettings>) => {
+    setSubtitleSettings((prev) => {
+      const updated = { ...prev, ...newSettings };
+      try {
+        localStorage.setItem(SUBTITLE_SETTINGS_KEY, JSON.stringify(updated));
+      } catch {
+        // localStorage tidak tersedia
+      }
+      return updated;
+    });
   }, []);
 
   // Reset controls timer
@@ -1020,17 +1118,27 @@ const VideoPlayer = ({
         <div
           className="pointer-events-none absolute inset-x-0 z-10 flex justify-center px-6 transition-[bottom] duration-300 ease-in-out"
           style={{
-            bottom: showControls
-              ? isMobile ? (isFullscreen ? 88 : 72) : isFullscreen ? 120 : 96
-              : isFullscreen ? 48 : 20,
+            [subtitleSettings.position === "top" ? "top" : "bottom"]: 
+              subtitleSettings.position === "top"
+                ? showControls ? 20 : 48
+                : showControls
+                  ? isMobile ? (isFullscreen ? 88 : 72) : isFullscreen ? 120 : 96
+                  : isFullscreen ? 48 : 20,
           }}
         >
           <p
             className={cn(
-              "max-w-[92%] whitespace-pre-line text-center font-medium leading-snug text-white",
-              isFullscreen ? "text-xl md:text-3xl" : "text-sm sm:text-lg"
+              "max-w-[92%] whitespace-pre-line text-center font-medium leading-snug text-white px-2 py-1 rounded",
+              // Ukuran responsive: lebih kecil di landscape untuk web
+              isFullscreen 
+                ? isMobile 
+                  ? "text-xl" // Mobile fullscreen: tetap 
+                  : "text-2xl" // Web landscape: dikurangi dari 3xl jadi 2xl
+                : "text-sm sm:text-base" // Normal mode: lebih kecil
             )}
             style={{
+              fontSize: `calc(1em * ${subtitleSettings.fontSize})`,
+              backgroundColor: `rgba(0, 0, 0, ${subtitleSettings.bgOpacity})`,
               textShadow:
                 "1.5px 1.5px 2px #000, -1.5px -1.5px 2px #000, 1.5px -1.5px 2px #000, -1.5px 1.5px 2px #000",
             }}
@@ -1077,6 +1185,8 @@ const VideoPlayer = ({
               subtitles={subtitles}
               activeSubtitleLang={activeSubtitle?.lang ?? SUBTITLE_OFF}
               onSubtitleChange={handleSubtitleChange}
+              subtitleSettings={subtitleSettings}
+              onSubtitleSettingsChange={handleSubtitleSettingsChange}
             />
           </motion.div>
         )}
