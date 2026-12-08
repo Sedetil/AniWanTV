@@ -68,15 +68,7 @@ const SUBTITLE_SETTINGS_KEY = "aniwan.subtitleSettings";
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
 
-// Subtitle settings options
-const SUBTITLE_SIZES = [
-  { label: "Sangat Kecil", value: 0.75 },
-  { label: "Kecil", value: 0.85 },
-  { label: "Normal", value: 1 },
-  { label: "Besar", value: 1.15 },
-  { label: "Sangat Besar", value: 1.3 },
-];
-
+// Subtitle settings - Font size sekarang pakai slider (0.5 - 2.0)
 const SUBTITLE_BG_OPACITY = [
   { label: "Transparan", value: 0 },
   { label: "Sedikit", value: 0.3 },
@@ -85,9 +77,9 @@ const SUBTITLE_BG_OPACITY = [
 ];
 
 interface SubtitleSettings {
-  fontSize: number; // multiplier (1 = normal)
+  fontSize: number; // 0.5 - 2.0 (slider)
   bgOpacity: number; // 0-1
-  position: "bottom" | "top"; // posisi subtitle
+  position: "bottom" | "top";
 }
 
 const DEFAULT_SUBTITLE_SETTINGS: SubtitleSettings = {
@@ -100,7 +92,7 @@ const DEFAULT_SUBTITLE_SETTINGS: SubtitleSettings = {
 const SETTINGS_BOTTOM = 72;
 const SETTINGS_BOTTOM_FULLSCREEN = 96;
 
-type SettingsPage = "main" | "quality" | "subtitle" | "speed" | "subtitleSize" | "subtitleBg" | "subtitlePosition";
+type SettingsPage = "main" | "quality" | "subtitle" | "speed" | "subtitleBg" | "subtitlePosition";
 
 /** Baris menu utama: ikon, nama, nilai saat ini, panah (seperti YouTube). */
 const MenuRow = ({
@@ -177,7 +169,6 @@ const SettingsPanel = ({
       quality: "Kualitas", 
       subtitle: "Subtitle", 
       speed: "Kecepatan",
-      subtitleSize: "Ukuran Teks",
       subtitleBg: "Latar Belakang", 
       subtitlePosition: "Posisi"
     }[page];
@@ -209,21 +200,28 @@ const SettingsPanel = ({
                   onClick={() => onSubtitleChange(s.lang)}
                 />
               ))}
-              <div className="border-t border-white/10 my-1" />
-              <MenuRow icon={Settings} label="Ukuran Teks" value={SUBTITLE_SIZES.find(s => s.value === subtitleSettings.fontSize)?.label || "Normal"} onClick={() => setPage("subtitleSize")} />
+              <div className="border-t border-white/10 my-2" />
+              
+              {/* Font Size Slider - Inline */}
+              <div className="px-4 py-3">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm text-white">Ukuran Teks</span>
+                  <span className="text-xs text-white/60">{Math.round(subtitleSettings.fontSize * 100)}%</span>
+                </div>
+                <Slider
+                  value={[subtitleSettings.fontSize]}
+                  onValueChange={(val) => onSubtitleSettingsChange({ fontSize: val[0] })}
+                  min={0.5}
+                  max={2}
+                  step={0.1}
+                  className="cursor-pointer"
+                />
+              </div>
+              
               <MenuRow icon={Settings} label="Latar Belakang" value={SUBTITLE_BG_OPACITY.find(b => b.value === subtitleSettings.bgOpacity)?.label || "Transparan"} onClick={() => setPage("subtitleBg")} />
               <MenuRow icon={Settings} label="Posisi" value={subtitleSettings.position === "top" ? "Atas" : "Bawah"} onClick={() => setPage("subtitlePosition")} />
             </>
           )}
-          {page === "subtitleSize" &&
-            SUBTITLE_SIZES.map((size) => (
-              <OptionRow
-                key={size.value}
-                active={subtitleSettings.fontSize === size.value}
-                label={size.label}
-                onClick={() => onSubtitleSettingsChange({ fontSize: size.value })}
-              />
-            ))}
           {page === "subtitleBg" &&
             SUBTITLE_BG_OPACITY.map((bg) => (
               <OptionRow
@@ -1128,7 +1126,7 @@ const VideoPlayer = ({
         >
           <p
             className={cn(
-              "max-w-[92%] whitespace-pre-line text-center font-medium leading-snug text-white px-2 py-1 rounded",
+              "max-w-[92%] whitespace-pre-line text-center font-semibold leading-snug text-white px-3 py-1.5 rounded-md",
               // Ukuran responsive: lebih kecil di landscape untuk web
               isFullscreen 
                 ? isMobile 
@@ -1139,8 +1137,10 @@ const VideoPlayer = ({
             style={{
               fontSize: `calc(1em * ${subtitleSettings.fontSize})`,
               backgroundColor: `rgba(0, 0, 0, ${subtitleSettings.bgOpacity})`,
-              textShadow:
-                "1.5px 1.5px 2px #000, -1.5px -1.5px 2px #000, 1.5px -1.5px 2px #000, -1.5px 1.5px 2px #000",
+              textShadow: subtitleSettings.bgOpacity < 0.5
+                ? "2px 2px 3px rgba(0,0,0,0.9), -1px -1px 2px rgba(0,0,0,0.9), 1px -1px 2px rgba(0,0,0,0.9), -1px 1px 2px rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.8)"
+                : "none", // Kalau background dark, text shadow tidak perlu
+              WebkitTextStroke: subtitleSettings.bgOpacity < 0.5 ? "0.5px rgba(0,0,0,0.8)" : "none", // iOS support
             }}
           >
             {cueText}
