@@ -12,10 +12,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 import ThemeToggle from "./ThemeToggle";
 import SearchBox from "./SearchBox";
 import AccountMenu from "./AccountMenu";
 import { APP_DOWNLOAD_URL } from "@/lib/constants";
+import { useAuth } from "@/contexts/AuthContext";
 
 interface NavItem {
   to: string;
@@ -69,6 +71,7 @@ const Header = () => {
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [missionsOpen, setMissionsOpen] = useState(false);
   const { pathname } = useLocation();
+  const { user } = useAuth(); // Check if user is logged in
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 50);
@@ -78,6 +81,22 @@ const Header = () => {
 
   // Tutup menu HP setiap pindah halaman.
   useEffect(() => setIsOpen(false), [pathname]);
+
+  const handleCheckInClick = () => {
+    if (!user) {
+      toast.error("Silakan login terlebih dahulu untuk menggunakan fitur check-in");
+      return;
+    }
+    setCheckInOpen(true);
+  };
+
+  const handleMissionsClick = () => {
+    if (!user) {
+      toast.error("Silakan login terlebih dahulu untuk menggunakan fitur misi harian");
+      return;
+    }
+    setMissionsOpen(true);
+  };
 
   const isActive = (to: string) => (to === "/" ? pathname === "/" : pathname === to);
   const groupActive = (group: NavGroup) => group.items.some((item) => isActive(item.to));
@@ -128,12 +147,12 @@ const Header = () => {
               <div className="flex items-center gap-1">
                 <SearchBox className="w-[220px] xl:w-[280px] mr-2" />
                 <IconLink label="Check-in Harian">
-                  <Button variant="ghost" size="icon" onClick={() => setCheckInOpen(true)}>
+                  <Button variant="ghost" size="icon" onClick={handleCheckInClick}>
                     <Calendar className="h-5 w-5" />
                   </Button>
                 </IconLink>
                 <IconLink label="Misi Harian">
-                  <Button variant="ghost" size="icon" onClick={() => setMissionsOpen(true)}>
+                  <Button variant="ghost" size="icon" onClick={handleMissionsClick}>
                     <Target className="h-5 w-5" />
                   </Button>
                 </IconLink>
@@ -192,11 +211,11 @@ const Header = () => {
                 </Link>
               )
             )}
-            <button onClick={() => setCheckInOpen(true)}
+            <button onClick={handleCheckInClick}
               className={cn(linkClass(false), "flex items-center gap-2 text-left")}>
               <Calendar className="h-4 w-4" /> Check-in Harian
             </button>
-            <button onClick={() => setMissionsOpen(true)}
+            <button onClick={handleMissionsClick}
               className={cn(linkClass(false), "flex items-center gap-2 text-left")}>
               <Target className="h-4 w-4" /> Misi Harian
             </button>
