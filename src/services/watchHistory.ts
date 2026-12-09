@@ -5,7 +5,6 @@
 
 import { doc, getDoc, serverTimestamp, setDoc, type Timestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
-import { trackEpisodeWatch } from "./missions";
 
 const COLLECTION = "watch_history";
 /** Lama: `watch_history_{episodeId}` dipakai bersama semua akun di browser yang sama. */
@@ -97,13 +96,6 @@ export async function saveWatchProgress(input: SaveWatchProgressInput): Promise<
       { ...data, userId: user.uid, lastWatchedAt: serverTimestamp() },
       { merge: true }
     );
-
-    // Track untuk missions jika episode completed (90%+)
-    if (data.completed) {
-      trackEpisodeWatch(input.episodeId).catch(() => {
-        // Tracking failure tidak mempengaruhi simpan progress
-      });
-    }
   } catch {
     // Offline / ditolak: salinan lokal tetap ada.
   }

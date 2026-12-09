@@ -55,7 +55,18 @@ const USER_SCOPED_QUERIES = new Set([
   "comicProgress",
   // Backend menyembunyikan 6 komik terbaru untuk non-premium.
   "latestComics",
+  // Check-in & misi harian.
+  "checkinStatus",
+  "missionsStatus",
 ]);
+
+// Sisa cache lama check-in/misi di localStorage (dulu tidak dipisah per akun).
+try {
+  localStorage.removeItem("checkin_status_cache");
+  localStorage.removeItem("missions_status_cache");
+} catch {
+  // mode privat
+}
 
 /** Akun sebelum fitur verifikasi email dirilis boleh login tanpa verifikasi. */
 const VERIFICATION_CUTOFF = new Date(2026, 2, 11);

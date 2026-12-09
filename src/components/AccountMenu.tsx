@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { Crown, LogOut, Ticket, User as UserIcon } from "lucide-react";
+import { Crown, Flame, LogOut, Ticket, User as UserIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,12 +12,15 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTicketStatus } from "@/hooks/useTickets";
+import { useCheckInStatus } from "@/hooks/useRewards";
 
 /** Tombol "Masuk" untuk tamu, atau menu akun (tiket, premium, keluar). */
 const AccountMenu = () => {
   const { user, profile, loading, signOut } = useAuth();
   const location = useLocation();
   const { data: status } = useTicketStatus();
+  const { data: checkIn } = useCheckInStatus();
+  const topBadge = checkIn?.badges?.[checkIn.badges.length - 1];
 
   if (loading) return <div className="h-9 w-9" />;
 
@@ -58,6 +61,16 @@ const AccountMenu = () => {
             <><Ticket className="h-4 w-4 text-primary" /> {status?.tickets ?? "–"} tiket</>
           )}
         </div>
+        {checkIn && (
+          <div className="px-2 pb-1.5 text-sm flex items-center gap-2">
+            <Flame className="h-4 w-4 text-orange-500" /> Streak {checkIn.currentStreak} hari
+            {topBadge && (
+              <span className="ml-auto rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-semibold text-amber-500">
+                {topBadge.badge}
+              </span>
+            )}
+          </div>
+        )}
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={async () => {

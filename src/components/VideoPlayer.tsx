@@ -434,11 +434,9 @@ const VideoPlayer = ({
               track.mode = "hidden"; // hidden = loaded tapi tidak ditampilkan browser
               const nativeCues = Array.from(track.cues || []) as any[];
               if (nativeCues.length > 0) {
-                cues = nativeCues.map((c: any) => ({
-                  startTime: c.startTime,
-                  endTime: c.endTime,
-                  text: c.text,
-                }));
+                cues = nativeCues
+                  .map((c: any) => ({ start: c.startTime, end: c.endTime, text: String(c.text ?? "") }))
+                  .sort((x, y) => x.start - y.start);
                 console.log(`[Subtitle] Fallback to native track: ${cues.length} cues`);
                 update();
                 if (!video.paused) startLoop();

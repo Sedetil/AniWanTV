@@ -1,7 +1,8 @@
-// ─── Check-in Dialog Component ───────────────────────────────────────────────
-// Dialog untuk check-in harian, menampilkan streak dan milestone rewards.
+// ─── Dialog check-in harian ───────────────────────────────────────────────────
+// Siklus 7 hari (hari terakhir bonus), streak berturut-turut, milestone & badge.
+// Semua angka dari backend (tickets_config.json), dialog hanya menampilkan.
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -11,240 +12,226 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
 import { toast } from "sonner";
-import {
-  getCheckInStatus,
-  performCheckIn,
-  type CheckInStatus,
-  type CheckInResult,
-} from "@/services/checkin";
-import { Flame, Calendar, Award, Loader2, CheckCircle2, Gift, Clock } from "lucide-react";
+import { Award, Calendar, Check, Clock, Flame, Gift, Loader2 } from "lucide-react";
+import { useCheckInMutation, useCheckInStatus } from "@/hooks/useRewards";
+import { cn } from "@/lib/utils";
 
 interface CheckInDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCheckInSuccess?: () => void;
 }
 
-export function CheckInDialog({ open, onOpenChange, onCheckInSuccess }: CheckInDialogProps) {
-  const [status, setStatus] = useState<CheckInStatus | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isCheckingIn, setIsCheckingIn] = useState(false);
-  const [timeUntilReset, setTimeUntilReset] = useState("");
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 
+/** Sisa waktu sampai pukul 00.00 WIB berikutnya (reset check-in di backend). */
+function untilNextWibMidnight(now = Date.now()) {
+  const wib = new Date(now + WIB_OFFSET_MS);
+  const nextMidnightUtc =
+    Date.UTC(wib.getUTCFullYear(), wib.getUTCMonth(), wib.getUTCDate() + 1) - WIB_OFFSET_MS;
+  const diff = Math.max(0, nextMidnightUtc - now);
+  const hours = Math.floor(diff / 3_600_000);
+  const minutes = Math.floor((diff % 3_600_000) / 60_000);
+  return `${hours} jam ${minutes} menit`;
+}
+
+export function CheckInDialog({ open, onOpenChange }: CheckInDialogProps) {
+  const { data: status, isLoading, isError, refetch } = useCheckInStatus(open);
+  const checkIn = useCheckInMutation();
+  const [countdown, setCountdown] = useState(() => untilNextWibMidnight());
+
+  // Selalu ambil status terbaru saat dialog dibuka.
   useEffect(() => {
-    if (open) {
-      loadStatus();
-    }
-  }, [open]);
+    if (open) void refetch();
+  }, [open, refetch]);
 
-  // Countdown timer untuk reset check-in
+  const checkedInToday = status ? !status.canCheckIn : false;
   useEffect(() => {
-    if (!status?.canCheckIn && status?.lastCheckInDate) {
-      const updateCountdown = () => {
-        const now = new Date();
-        const lastCheckIn = new Date(status.lastCheckInDate!);
-        const tomorrow = new Date(lastCheckIn);
-        tomorrow.setDate(tomorrow.getDate() + 1);
-        tomorrow.setHours(0, 0, 0, 0);
-        
-        const diff = tomorrow.getTime() - now.getTime();
-        if (diff <= 0) {
-          setTimeUntilReset("Sekarang!");
-          return;
-        }
-
-        const hours = Math.floor(diff / (1000 * 60 * 60));
-        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
-        setTimeUntilReset(`${hours}j ${minutes}m`);
-      };
-
-      updateCountdown();
-      const interval = setInterval(updateCountdown, 60000); // Update setiap 1 menit
-      return () => clearInterval(interval);
-    }
-  }, [status]);
-
-  const loadStatus = async () => {
-    setIsLoading(true);
-    try {
-      const data = await getCheckInStatus(false); // Force refresh
-      setStatus(data);
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Gagal memuat status check-in");
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    if (!open || !checkedInToday) return;
+    setCountdown(untilNextWibMidnight());
+    const timer = setInterval(() => setCountdown(untilNextWibMidnight()), 30_000);
+    return () => clearInterval(timer);
+  }, [open, checkedInToday]);
 
   const handleCheckIn = async () => {
-    setIsCheckingIn(true);
     try {
-      const result: CheckInResult = await performCheckIn();
-
+      const result = await checkIn.mutateAsync();
       if (result.success) {
-        // Show success message
         toast.success(result.message, {
           description: result.milestoneReward
-            ? `🎉 ${result.milestoneReward.badge} - Bonus +${result.milestoneReward.reward} tiket!`
+            ? `Badge baru: ${result.milestoneReward.badge} (+${result.milestoneReward.reward} tiket)`
             : undefined,
           duration: 5000,
         });
-
-        // Reload status
-        await loadStatus();
-
-        // Notify parent
-        onCheckInSuccess?.();
       } else {
         toast.error(result.message);
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Gagal melakukan check-in");
-    } finally {
-      setIsCheckingIn(false);
     }
   };
 
+  const cycleLength = status?.cycleLength ?? 7;
+  const dailyReward = status?.rewards?.dailyReward ?? 1;
+  const bonus = status?.rewards?.day7Bonus ?? 2;
+  // Klien lama backend: hitung dari checkInCycle (kotak < checkInCycle = selesai).
+  const completedDays = Math.min(cycleLength, status?.completedDays ?? Math.max(0, (status?.checkInCycle ?? 1) - 1));
+  const todayDay = status?.todayCycleDay ?? completedDays + 1;
+  const next = status?.nextMilestone;
+  const badges = status?.badges ?? [];
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Calendar className="h-5 w-5" />
+            <Calendar className="h-5 w-5 text-primary" />
             Check-in Harian
           </DialogTitle>
-          <DialogDescription>
-            Check-in setiap hari untuk mendapatkan tiket gratis!
-          </DialogDescription>
+          <DialogDescription>Check-in setiap hari untuk tiket gratis dan badge streak.</DialogDescription>
         </DialogHeader>
 
         {isLoading ? (
-          <div className="flex items-center justify-center py-8">
+          <div className="flex items-center justify-center py-10">
             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
           </div>
-        ) : status ? (
+        ) : isError || !status ? (
+          <div className="py-8 text-center text-sm text-muted-foreground">
+            Gagal memuat status check-in.
+            <Button variant="link" onClick={() => refetch()}>Coba lagi</Button>
+          </div>
+        ) : (
           <div className="space-y-4">
-            {/* Visual Check-in Calendar (7-day cycle) */}
-            <div className="rounded-lg border bg-card p-4">
-              <p className="text-sm font-medium mb-3">Siklus 7 Hari</p>
-              <div className="grid grid-cols-7 gap-2">
-                {[1, 2, 3, 4, 5, 6, 7].map((day) => {
-                  // Completed hanya untuk hari yang SUDAH LEWAT (bukan hari ini)
-                  const isCompleted = day < status.checkInCycle;
-                  const isCurrent = day === status.checkInCycle;
-                  const isSpecial = day === 7;
-                  
+            {/* Streak */}
+            <div className="flex items-center gap-4 rounded-lg border border-border bg-card p-4">
+              <div
+                className={cn(
+                  "flex h-14 w-14 shrink-0 items-center justify-center rounded-full",
+                  status.currentStreak > 0 ? "bg-orange-500/15 text-orange-500" : "bg-muted text-muted-foreground"
+                )}
+              >
+                <Flame className="h-7 w-7" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-2xl font-bold leading-none">
+                  {status.currentStreak} <span className="text-base font-semibold">hari</span>
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {status.currentStreak === 0
+                    ? "Mulai streak baru hari ini!"
+                    : checkedInToday
+                      ? "Streak aman untuk hari ini."
+                      : "Check-in hari ini agar streak tidak putus."}
+                </p>
+              </div>
+            </div>
+
+            {/* Siklus 7 hari */}
+            <div className="rounded-lg border border-border bg-card p-4">
+              <div className="mb-3 flex items-center justify-between text-sm">
+                <span className="font-medium">Siklus {cycleLength} hari</span>
+                <span className="text-muted-foreground">
+                  Hari ke-{Math.min(todayDay, cycleLength)}
+                </span>
+              </div>
+              <div className="grid grid-cols-7 gap-1.5">
+                {Array.from({ length: cycleLength }, (_, i) => i + 1).map((day) => {
+                  const done = day <= completedDays;
+                  const isToday = day === todayDay;
+                  const isBonus = day === cycleLength;
+                  const reward = dailyReward + (isBonus ? bonus : 0);
                   return (
                     <div
                       key={day}
-                      className={`
-                        relative aspect-square rounded-lg border-2 flex flex-col items-center justify-center
-                        ${isCompleted ? 'bg-green-50 border-green-500' : 'bg-muted border-muted'}
-                        ${isCurrent && status.canCheckIn ? 'ring-2 ring-orange-500 ring-offset-2' : ''}
-                      `}
+                      className={cn(
+                        "flex aspect-[3/4] flex-col items-center justify-center gap-0.5 rounded-md border text-xs transition-colors",
+                        done
+                          ? "border-primary/60 bg-primary/15 text-primary"
+                          : "border-border bg-muted/40 text-muted-foreground",
+                        isToday && !done && "border-orange-500 ring-2 ring-orange-500/40 text-foreground",
+                        isBonus && !done && "border-amber-500/60"
+                      )}
                     >
-                      <span className={`text-xs font-semibold ${isCompleted ? 'text-green-700' : 'text-muted-foreground'}`}>
-                        {day}
+                      {done ? <Check className="h-4 w-4" /> : isBonus ? <Gift className="h-4 w-4 text-amber-500" /> : <span className="font-semibold">{day}</span>}
+                      <span className={cn("text-[10px] font-semibold", isBonus && !done && "text-amber-500")}>
+                        +{reward}
                       </span>
-                      {isCompleted && (
-                        <CheckCircle2 className="h-4 w-4 text-green-600 absolute -top-1 -right-1" />
-                      )}
-                      {isSpecial && (
-                        <Gift className="h-3 w-3 text-orange-500 absolute -bottom-0.5" />
-                      )}
                     </div>
                   );
                 })}
               </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                Hari 1–{cycleLength - 1}: +{dailyReward} tiket · Hari {cycleLength}: +{dailyReward + bonus} tiket
+              </p>
             </div>
 
-            {/* Streak & Cycle Info */}
-            <div className="rounded-lg border bg-card p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-sm">
-                  <Flame className="h-4 w-4 text-orange-500" />
-                  <span className="text-muted-foreground">Streak saat ini:</span>
+            {/* Milestone berikutnya */}
+            {next && (
+              <div className="rounded-lg border border-border bg-card p-4 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-sm">
+                  <span className="font-medium">Milestone berikutnya: {next.badge}</span>
+                  <span className="shrink-0 font-semibold text-primary">+{next.reward} tiket</span>
                 </div>
-                <span className="text-lg font-bold">{status.currentStreak} hari</span>
+                <Progress value={Math.min(100, (status.currentStreak / next.days) * 100)} className="h-2" />
+                <p className="text-xs text-muted-foreground">
+                  {status.currentStreak}/{next.days} hari ·{" "}
+                  {!checkedInToday && next.remainingDays <= 1
+                    ? "check-in hari ini untuk meraihnya!"
+                    : `${next.remainingDays} hari lagi`}
+                </p>
               </div>
+            )}
 
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-sm">
-                  <Calendar className="h-4 w-4 text-blue-500" />
-                  <span className="text-muted-foreground">Siklus check-in:</span>
-                </div>
-                <span className="font-semibold">Hari ke-{status.checkInCycle}</span>
+            {/* Badge permanen */}
+            <div className="rounded-lg border border-border bg-card p-4">
+              <div className="mb-2 flex items-center gap-2 text-sm font-medium">
+                <Award className="h-4 w-4 text-amber-500" /> Badge kamu
               </div>
-
-              {status.claimedMilestones.length > 0 && (
-                <div className="pt-2 border-t">
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground mb-2">
-                    <Award className="h-4 w-4" />
-                    Milestone tercapai:
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {status.claimedMilestones.map((days) => (
-                      <Badge key={days} variant="secondary">
-                        {days} hari
-                      </Badge>
-                    ))}
-                  </div>
+              {badges.length > 0 ? (
+                <div className="flex flex-wrap gap-2">
+                  {badges.map((b) => (
+                    <span
+                      key={b.days}
+                      className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-500"
+                      title={`Streak ${b.days} hari`}
+                    >
+                      {b.badge}
+                    </span>
+                  ))}
                 </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  Belum ada. Check-in 3 hari berturut-turut untuk badge pertama.
+                </p>
               )}
-            </div>
-
-            {/* Info Box */}
-            <div className="rounded-lg bg-muted p-3 text-sm space-y-1">
-              <p className="font-medium">Hadiah check-in:</p>
-              <ul className="list-disc list-inside text-muted-foreground space-y-0.5">
-                <li>Hari 1-6: +1 tiket</li>
-                <li>Hari 7: +3 tiket (bonus!)</li>
-                <li>Milestone streak: hadiah tambahan</li>
-              </ul>
             </div>
           </div>
-        ) : null}
+        )}
 
-        <DialogFooter className="flex-col sm:flex-col gap-2">
-          {status?.canCheckIn ? (
-            // State: Bisa Check-in
+        <DialogFooter className="flex-col gap-2 sm:flex-col">
+          {status && !checkedInToday ? (
             <Button
               onClick={handleCheckIn}
-              disabled={isCheckingIn}
-              className="w-full bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-semibold"
+              disabled={checkIn.isPending}
+              className="w-full bg-gradient-to-r from-orange-500 to-red-500 font-semibold text-white hover:from-orange-600 hover:to-red-600"
             >
-              {isCheckingIn ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Memproses...
-                </>
+              {checkIn.isPending ? (
+                <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Memproses…</>
               ) : (
-                <>
-                  <Gift className="mr-2 h-4 w-4" />
-                  Check-in Sekarang
-                </>
+                <><Gift className="mr-2 h-4 w-4" /> Check-in Sekarang</>
               )}
             </Button>
-          ) : (
-            // State: Sudah Check-in
-            <div className="space-y-3">
-              <Button
-                disabled
-                className="w-full bg-green-100 text-green-700 cursor-not-allowed hover:bg-green-100"
-              >
-                <CheckCircle2 className="mr-2 h-4 w-4" />
-                Sudah Check-in Hari Ini
+          ) : status ? (
+            <>
+              <Button disabled className="w-full border border-primary/40 bg-primary/15 text-primary disabled:opacity-100">
+                <Check className="mr-2 h-4 w-4" /> Sudah check-in hari ini
               </Button>
-              {timeUntilReset && (
-                <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground bg-muted rounded-lg p-2">
-                  <Clock className="h-4 w-4" />
-                  <span>Check-in berikutnya dalam: <strong>{timeUntilReset}</strong></span>
-                </div>
-              )}
-            </div>
-          )}
+              <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
+                <Clock className="h-3.5 w-3.5" /> Check-in berikutnya dalam {countdown} (00.00 WIB)
+              </p>
+            </>
+          ) : null}
           <Button variant="ghost" onClick={() => onOpenChange(false)} className="w-full">
             Tutup
           </Button>

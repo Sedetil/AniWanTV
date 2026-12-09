@@ -5,7 +5,6 @@
 
 import { collection, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
-import { trackChapterRead } from "./missions";
 
 const COLLECTION = "comic_reading_progress";
 const LOCAL_PREFIX = "comic_progress_";
@@ -113,13 +112,6 @@ export async function saveComicProgress(input: SaveComicProgressInput): Promise<
   if (userId !== "guest" && db) {
     try {
       await setDoc(doc(db, COLLECTION, key), progress, { merge: true });
-
-      // Track untuk missions jika chapter completed
-      if (progress.isCompleted) {
-        trackChapterRead(input.chapterId).catch(() => {
-          // Tracking failure tidak mempengaruhi simpan progress
-        });
-      }
     } catch {
       // offline: salinan lokal tetap ada
     }

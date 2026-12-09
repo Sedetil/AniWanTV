@@ -18,6 +18,7 @@ import SearchBox from "./SearchBox";
 import AccountMenu from "./AccountMenu";
 import { APP_DOWNLOAD_URL } from "@/lib/constants";
 import { useAuth } from "@/contexts/AuthContext";
+import { useCheckInStatus } from "@/hooks/useRewards";
 
 interface NavItem {
   to: string;
@@ -65,6 +66,10 @@ const IconLink = ({ label, children }: { label: string; children: React.ReactNod
   </Tooltip>
 );
 
+const PendingDot = () => (
+  <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-background" aria-hidden />
+);
+
 const Header = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
@@ -72,6 +77,9 @@ const Header = () => {
   const [missionsOpen, setMissionsOpen] = useState(false);
   const { pathname } = useLocation();
   const { user } = useAuth(); // Check if user is logged in
+  // Titik merah di ikon check-in bila hari ini belum check-in.
+  const { data: checkInStatus } = useCheckInStatus();
+  const checkInPending = Boolean(user && checkInStatus?.canCheckIn);
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 50);
@@ -146,9 +154,10 @@ const Header = () => {
 
               <div className="flex items-center gap-1">
                 <SearchBox className="w-[220px] xl:w-[280px] mr-2" />
-                <IconLink label="Check-in Harian">
-                  <Button variant="ghost" size="icon" onClick={handleCheckInClick}>
+                <IconLink label={checkInPending ? "Check-in Harian (belum check-in hari ini)" : "Check-in Harian"}>
+                  <Button variant="ghost" size="icon" onClick={handleCheckInClick} className="relative">
                     <Calendar className="h-5 w-5" />
+                    {checkInPending && <PendingDot />}
                   </Button>
                 </IconLink>
                 <IconLink label="Misi Harian">
@@ -213,7 +222,11 @@ const Header = () => {
             )}
             <button onClick={handleCheckInClick}
               className={cn(linkClass(false), "flex items-center gap-2 text-left")}>
-              <Calendar className="h-4 w-4" /> Check-in Harian
+              <span className="relative">
+                <Calendar className="h-4 w-4" />
+                {checkInPending && <PendingDot />}
+              </span>
+              Check-in Harian
             </button>
             <button onClick={handleMissionsClick}
               className={cn(linkClass(false), "flex items-center gap-2 text-left")}>
