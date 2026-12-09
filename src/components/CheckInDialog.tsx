@@ -75,9 +75,16 @@ export function CheckInDialog({ open, onOpenChange }: CheckInDialogProps) {
   const cycleLength = status?.cycleLength ?? 7;
   const dailyReward = status?.rewards?.dailyReward ?? 1;
   const bonus = status?.rewards?.day7Bonus ?? 2;
-  // Klien lama backend: hitung dari checkInCycle (kotak < checkInCycle = selesai).
-  const completedDays = Math.min(cycleLength, status?.completedDays ?? Math.max(0, (status?.checkInCycle ?? 1) - 1));
-  const todayDay = status?.todayCycleDay ?? completedDays + 1;
+  // Backend lama (tanpa completedDays): checkInCycle = hari BERIKUTNYA yang
+  // akan diklaim, dan kembali ke 1 setelah hari ke-7.
+  const legacyCompleted = (() => {
+    if (!status) return 0;
+    const next = status.checkInCycle ?? 1;
+    if (next <= 1) return checkedInToday && status.currentStreak > 0 ? cycleLength : 0;
+    return next - 1;
+  })();
+  const completedDays = Math.min(cycleLength, status?.completedDays ?? legacyCompleted);
+  const todayDay = status?.todayCycleDay ?? (checkedInToday ? completedDays : completedDays + 1);
   const next = status?.nextMilestone;
   const badges = status?.badges ?? [];
 
