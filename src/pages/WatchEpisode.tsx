@@ -194,9 +194,21 @@ const WatchEpisode = () => {
   useEffect(() => setRangeStart(Math.floor(currentIndex / RANGE_SIZE) * RANGE_SIZE), [currentIndex]);
   const visibleEpisodes = episodes.slice(rangeStart, rangeStart + RANGE_SIZE);
 
+  // Buka halaman / ganti episode → mulai dari atas (pemutar), bukan posisi scroll halaman sebelumnya.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [current?.episodeId]);
+
+  // Episode aktif digulir ke tengah daftar episode saja. scrollIntoView() ikut
+  // menggulir seluruh halaman, sehingga di HP halaman turun ke daftar episode.
+  const episodeListRef = useRef<HTMLDivElement>(null);
   const activeItemRef = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
-    activeItemRef.current?.scrollIntoView({ block: "nearest" });
+    const list = episodeListRef.current;
+    const item = activeItemRef.current;
+    if (!list || !item) return;
+    const offset = item.getBoundingClientRect().top - list.getBoundingClientRect().top;
+    list.scrollTop += offset - (list.clientHeight - item.offsetHeight) / 2;
   }, [current?.episodeId, rangeStart]);
 
   // ─── Aksi ─────────────────────────────────────────────────────────────────
@@ -395,7 +407,7 @@ const WatchEpisode = () => {
                 </Select>
               )}
             </div>
-            <div className="max-h-[60vh] overflow-y-auto p-2 space-y-1">
+            <div ref={episodeListRef} className="max-h-[60vh] overflow-y-auto p-2 space-y-1">
               {visibleEpisodes.map((ep) => {
                 const isCurrent = ep.episodeId === current.episodeId;
                 const epLocked =
