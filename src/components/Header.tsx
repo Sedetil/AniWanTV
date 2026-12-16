@@ -59,6 +59,10 @@ const linkClass = (active: boolean) =>
     active ? "text-primary" : "text-foreground/80 hover:text-primary"
   );
 
+/** Link menu desktop di dalam pill: warna sama, ditambah sorotan bulat. */
+const pillLinkClass = (active: boolean) =>
+  cn(linkClass(active), "rounded-full px-3 py-1.5", active ? "bg-primary/10" : "hover:bg-muted/60");
+
 const IconLink = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <Tooltip>
     <TooltipTrigger asChild>{children}</TooltipTrigger>
@@ -110,14 +114,19 @@ const Header = () => {
   const groupActive = (group: NavGroup) => group.items.some((item) => isActive(item.to));
 
   return (
-    <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-background/95 ${
-        isScrolled ? "backdrop-blur-md shadow-md" : ""
-      }`}
-    >
-      {/* overflow-visible: .container global ber-overflow-x hidden (index.css) memotong dropdown pencarian. */}
-      <div className="container mx-auto px-4 md:px-6 !overflow-visible">
-        <div className="flex items-center justify-between h-16 md:h-20 gap-4">
+    // Floating pill: melayang dengan jarak dari tepi layar. Tinggi total (jarak atas +
+    // pill) tetap 64px / 80px seperti navbar lama, jadi jarak atas halaman tidak berubah.
+    // Area di sekitar pill tidak menangkap klik (pointer-events-none).
+    <header className="pointer-events-none fixed inset-x-0 top-0 z-50 px-3 pt-2 md:px-6 md:pt-3">
+      <div
+        className={cn(
+          "pointer-events-auto mx-auto max-w-7xl rounded-full border transition-all duration-300",
+          isScrolled || isOpen
+            ? "border-border bg-card/95 shadow-lg shadow-black/30 backdrop-blur-md"
+            : "border-border bg-card/80 shadow-md shadow-black/20 backdrop-blur-md"
+        )}
+      >
+        <div className="flex h-14 items-center justify-between gap-4 pl-5 pr-2 md:h-[4.25rem] md:pl-6 md:pr-3">
           <Link to="/" className="flex items-center space-x-2 shrink-0">
             <span className="text-2xl font-bold text-gradient">AniWanTV</span>
           </Link>
@@ -125,12 +134,12 @@ const Header = () => {
           {/* Desktop */}
           <TooltipProvider delayDuration={200}>
             <div className="hidden lg:flex flex-1 items-center justify-between gap-6 min-w-0">
-              <nav className="flex items-center gap-6 pl-4">
+              <nav className="flex items-center gap-1 pl-2">
                 {NAV.map((entry) =>
                   isGroup(entry) ? (
                     <DropdownMenu key={entry.label} modal={false}>
                       <DropdownMenuTrigger
-                        className={cn(linkClass(groupActive(entry)), "flex items-center gap-1 outline-none")}
+                        className={cn(pillLinkClass(groupActive(entry)), "flex items-center gap-1 outline-none")}
                       >
                         {entry.label}
                         <ChevronDown className="h-3.5 w-3.5 opacity-70" />
@@ -146,7 +155,7 @@ const Header = () => {
                       </DropdownMenuContent>
                     </DropdownMenu>
                   ) : (
-                    <Link key={entry.to} to={entry.to} className={linkClass(isActive(entry.to))}>
+                    <Link key={entry.to} to={entry.to} className={pillLinkClass(isActive(entry.to))}>
                       {entry.label}
                     </Link>
                   )
@@ -156,18 +165,18 @@ const Header = () => {
               <div className="flex items-center gap-1">
                 <SearchBox className="w-[220px] xl:w-[280px] mr-2" />
                 <IconLink label={checkInPending ? "Check-in Harian (belum check-in hari ini)" : "Check-in Harian"}>
-                  <Button variant="ghost" size="icon" onClick={handleCheckInClick} className="relative">
+                  <Button variant="ghost" size="icon" onClick={handleCheckInClick} className="relative rounded-full">
                     <Calendar className="h-5 w-5" />
                     {checkInPending && <PendingDot />}
                   </Button>
                 </IconLink>
                 <IconLink label="Misi Harian">
-                  <Button variant="ghost" size="icon" onClick={handleMissionsClick}>
+                  <Button variant="ghost" size="icon" onClick={handleMissionsClick} className="rounded-full">
                     <Target className="h-5 w-5" />
                   </Button>
                 </IconLink>
                 <IconLink label="Bookmark">
-                  <Button variant="ghost" size="icon" asChild>
+                  <Button variant="ghost" size="icon" asChild className="rounded-full">
                     <Link to="/bookmarks" aria-label="Bookmark"
                       className={cn(isActive("/bookmarks") && "text-primary")}>
                       <Bookmark className="h-5 w-5" />
@@ -175,7 +184,7 @@ const Header = () => {
                   </Button>
                 </IconLink>
                 <IconLink label="Unduh aplikasi Android">
-                  <Button variant="ghost" size="icon" asChild>
+                  <Button variant="ghost" size="icon" asChild className="rounded-full">
                     <a href={APP_DOWNLOAD_URL} aria-label="Unduh aplikasi Android">
                       <Smartphone className="h-5 w-5" />
                     </a>
@@ -190,7 +199,14 @@ const Header = () => {
           {/* Mobile */}
           <div className="flex items-center gap-1 lg:hidden">
             <AccountMenu />
-            <Button variant="ghost" size="icon" onClick={() => setIsOpen(!isOpen)} aria-label="Buka menu">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-full"
+              onClick={() => setIsOpen(!isOpen)}
+              aria-label={isOpen ? "Tutup menu" : "Buka menu"}
+              aria-expanded={isOpen}
+            >
               {isOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </Button>
           </div>
@@ -198,7 +214,7 @@ const Header = () => {
       </div>
 
       {isOpen && (
-        <div className="lg:hidden bg-card px-4 py-5 animate-fade-in max-h-[calc(100vh-4rem)] overflow-y-auto">
+        <div className="pointer-events-auto lg:hidden mx-auto mt-2 max-w-7xl rounded-3xl border border-border/70 bg-card/95 px-4 py-5 shadow-xl shadow-black/20 backdrop-blur-md animate-fade-in max-h-[calc(100dvh-6rem)] overflow-y-auto">
           <SearchBox className="mb-5" onNavigate={() => setIsOpen(false)} />
           <nav className="flex flex-col gap-5">
             {NAV.map((entry) =>

@@ -82,18 +82,18 @@ const SearchBox = ({ className, onNavigate }: { className?: string; onNavigate?:
         <Input
           type="search"
           placeholder="Cari anime, komik, donghua..."
-          className="pl-9 w-full h-9 bg-muted"
+          className="pl-9 w-full h-9 rounded-full bg-muted"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onFocus={() => setFocused(true)}
           // Jeda agar klik pada hasil sempat terproses.
           onBlur={() => setTimeout(() => setFocused(false), 250)}
         />
-        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
       </form>
 
       {focused && enabled && sections.length > 0 && (
-        <div className="absolute top-full mt-1 w-full min-w-[260px] bg-popover rounded-md shadow-lg overflow-hidden z-50">
+        <div className="absolute top-full mt-2 w-full min-w-[260px] bg-popover rounded-2xl border border-border/70 shadow-lg overflow-hidden z-50">
           <div className="max-h-[320px] overflow-y-auto py-1">
             {sections.map((section) => (
               <div key={section.label}>
