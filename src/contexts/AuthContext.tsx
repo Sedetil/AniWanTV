@@ -36,6 +36,7 @@ import {
   updateUserProfile,
 } from "@/api/animeApi";
 import { EmailNotVerifiedError, describeAuthError } from "@/lib/authErrors";
+import { syncAppFavorites } from "@/services/appFavorites";
 import { toast } from "sonner";
 
 /** Halaman tujuan setelah login Google mode redirect (state router hilang saat pindah halaman). */
@@ -163,6 +164,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
       // Sinkron ke database backend di latar (best-effort, FirestoreService.saveUser).
       void syncCurrentUser().catch(() => undefined);
+      // Favorit dari aplikasi → bookmark web (satu arah, best-effort).
+      void syncAppFavorites(nextUser.uid).catch(() => undefined);
       const isCurrent = () => sessionRef.current?.uid === nextUser.uid;
       const profileTask = loadProfile(nextUser).then((p) => {
         if (isCurrent()) setProfile(p);

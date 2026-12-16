@@ -24,6 +24,7 @@ import {
 import { Bookmark as BookmarkIcon, Trash2, Edit, Tv, Book, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
+import { BOOKMARKS_CHANGED_EVENT } from "@/services/appFavorites";
 
 const Bookmarks = () => {
   const [bookmarks, setBookmarks] = useState<BookmarkType[]>([]);
@@ -47,7 +48,12 @@ const Bookmarks = () => {
     };
     
     window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
+    // Favorit dari aplikasi selesai disinkronkan (services/appFavorites.ts)
+    window.addEventListener(BOOKMARKS_CHANGED_EVENT, handleStorageChange);
+    return () => {
+      window.removeEventListener("storage", handleStorageChange);
+      window.removeEventListener(BOOKMARKS_CHANGED_EVENT, handleStorageChange);
+    };
   }, []);
 
   useEffect(() => {
