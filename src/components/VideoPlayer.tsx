@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import Hls from "hls.js";
 import {
@@ -80,19 +81,99 @@ interface SubtitleSettings {
   fontSize: number; // 0.5 - 2.0 (slider)
   bgOpacity: number; // 0-1
   position: "bottom" | "top";
+  /** Jarak teks dari tepi bawah/atas video, % tinggi player (0 - 20). */
+  margin: number;
+  /** Ruang di dalam latar teks, dalam em (0 - 1). */
+  padding: number;
 }
 
 const DEFAULT_SUBTITLE_SETTINGS: SubtitleSettings = {
   fontSize: 1,
   bgOpacity: 0,
   position: "bottom",
+  margin: 5,
+  padding: 0.3,
 };
+
+/** Pengaturan tersimpan versi lama belum punya margin/padding. */
+const loadSubtitleSettings = (): SubtitleSettings => {
+  try {
+    const stored = localStorage.getItem(SUBTITLE_SETTINGS_KEY);
+    return stored ? { ...DEFAULT_SUBTITLE_SETTINGS, ...JSON.parse(stored) } : DEFAULT_SUBTITLE_SETTINGS;
+  } catch {
+    return DEFAULT_SUBTITLE_SETTINGS;
+  }
+};
+
+/**
+ * Ukuran font dasar mengikuti tinggi player (± seperti Netflix/YouTube): kecil di
+ * player HP, besar di layar penuh desktop. Lalu dikali slider "Ukuran Teks".
+ */
+const subtitleBasePx = (playerHeight: number) => Math.min(36, Math.max(13, playerHeight * 0.042));
+
+/** Slider berlabel untuk sub-menu gaya subtitle. */
+const SliderRow = ({
+  label,
+  valueLabel,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+}: {
+  label: string;
+  valueLabel: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (v: number) => void;
+}) => (
+  <div className="px-4 py-2.5">
+    <div className="mb-2 flex items-center justify-between">
+      <span className="text-sm text-white">{label}</span>
+      <span className="text-xs tabular-nums text-white/60">{valueLabel}</span>
+    </div>
+    <Slider value={[value]} onValueChange={(v) => onChange(v[0])} min={min} max={max} step={step} className="cursor-pointer" />
+  </div>
+);
+
+/** Pilihan kecil berjajar (chip) untuk opsi pendek. */
+const ChipRow = <T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { label: string; value: T }[];
+  value: T;
+  onChange: (v: T) => void;
+}) => (
+  <div className="px-4 py-2.5">
+    <p className="mb-2 text-sm text-white">{label}</p>
+    <div className="flex flex-wrap gap-1.5">
+      {options.map((o) => (
+        <button
+          key={String(o.value)}
+          onClick={() => onChange(o.value)}
+          className={cn(
+            "rounded-full border px-2.5 py-1 text-xs transition-colors",
+            o.value === value ? "border-white bg-white text-black" : "border-white/25 text-white hover:bg-white/10"
+          )}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  </div>
+);
 
 /** Jarak menu setting dari bawah player (px) = tepat di atas bar kontrol. */
 const SETTINGS_BOTTOM = 72;
 const SETTINGS_BOTTOM_FULLSCREEN = 96;
 
-type SettingsPage = "main" | "quality" | "subtitle" | "speed" | "subtitleBg" | "subtitlePosition";
+type SettingsPage = "main" | "quality" | "subtitle" | "speed" | "subtitleStyle";
 
 /** Baris menu utama: ikon, nama, nilai saat ini, panah (seperti YouTube). */
 const MenuRow = ({
@@ -146,6 +227,7 @@ const SettingsPanel = ({
   onSubtitleChange,
   subtitleSettings,
   onSubtitleSettingsChange,
+  onPageChange,
 }: {
   playbackSpeed: number;
   onSpeedChange: (speed: number) => void;
@@ -157,8 +239,14 @@ const SettingsPanel = ({
   onSubtitleChange: (lang: string) => void;
   subtitleSettings: SubtitleSettings;
   onSubtitleSettingsChange: (settings: Partial<SubtitleSettings>) => void;
+  /** Dipakai player untuk menampilkan contoh subtitle saat gaya diatur. */
+  onPageChange?: (page: SettingsPage) => void;
 }) => {
-  const [page, setPage] = useState<SettingsPage>("main");
+  const [page, setPageState] = useState<SettingsPage>("main");
+  const setPage = (next: SettingsPage) => {
+    setPageState(next);
+    onPageChange?.(next);
+  };
   const subtitleLabel =
     activeSubtitleLang === SUBTITLE_OFF
       ? "Mati"
@@ -169,8 +257,7 @@ const SettingsPanel = ({
       quality: "Kualitas", 
       subtitle: "Subtitle", 
       speed: "Kecepatan",
-      subtitleBg: "Latar Belakang", 
-      subtitlePosition: "Posisi"
+      subtitleStyle: "Gaya Subtitle",
     }[page];
     return (
       <div className="py-1">
@@ -200,49 +287,65 @@ const SettingsPanel = ({
                   onClick={() => onSubtitleChange(s.lang)}
                 />
               ))}
-              <div className="border-t border-white/10 my-2" />
-              
-              {/* Font Size Slider - Inline */}
-              <div className="px-4 py-3">
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-sm text-white">Ukuran Teks</span>
-                  <span className="text-xs text-white/60">{Math.round(subtitleSettings.fontSize * 100)}%</span>
-                </div>
-                <Slider
-                  value={[subtitleSettings.fontSize]}
-                  onValueChange={(val) => onSubtitleSettingsChange({ fontSize: val[0] })}
-                  min={0.5}
-                  max={2}
-                  step={0.1}
-                  className="cursor-pointer"
-                />
-              </div>
-              
-              <MenuRow icon={Settings} label="Latar Belakang" value={SUBTITLE_BG_OPACITY.find(b => b.value === subtitleSettings.bgOpacity)?.label || "Transparan"} onClick={() => setPage("subtitleBg")} />
-              <MenuRow icon={Settings} label="Posisi" value={subtitleSettings.position === "top" ? "Atas" : "Bawah"} onClick={() => setPage("subtitlePosition")} />
+              <div className="my-1 border-t border-white/10" />
+              <MenuRow
+                icon={Settings}
+                label="Gaya & posisi"
+                value={`${Math.round(subtitleSettings.fontSize * 100)}%`}
+                onClick={() => setPage("subtitleStyle")}
+              />
             </>
           )}
-          {page === "subtitleBg" &&
-            SUBTITLE_BG_OPACITY.map((bg) => (
-              <OptionRow
-                key={bg.value}
-                active={subtitleSettings.bgOpacity === bg.value}
-                label={bg.label}
-                onClick={() => onSubtitleSettingsChange({ bgOpacity: bg.value })}
-              />
-            ))}
-          {page === "subtitlePosition" && (
+          {page === "subtitleStyle" && (
             <>
-              <OptionRow
-                active={subtitleSettings.position === "bottom"}
-                label="Bawah"
-                onClick={() => onSubtitleSettingsChange({ position: "bottom" })}
+              <SliderRow
+                label="Ukuran Teks"
+                valueLabel={`${Math.round(subtitleSettings.fontSize * 100)}%`}
+                value={subtitleSettings.fontSize}
+                min={0.5}
+                max={2}
+                step={0.1}
+                onChange={(v) => onSubtitleSettingsChange({ fontSize: v })}
               />
-              <OptionRow
-                active={subtitleSettings.position === "top"}
-                label="Atas"
-                onClick={() => onSubtitleSettingsChange({ position: "top" })}
+              <ChipRow
+                label="Posisi"
+                value={subtitleSettings.position}
+                options={[
+                  { label: "Bawah", value: "bottom" },
+                  { label: "Atas", value: "top" },
+                ]}
+                onChange={(v) => onSubtitleSettingsChange({ position: v })}
               />
+              <SliderRow
+                label="Jarak dari tepi"
+                valueLabel={`${Math.round(subtitleSettings.margin)}%`}
+                value={subtitleSettings.margin}
+                min={0}
+                max={20}
+                step={1}
+                onChange={(v) => onSubtitleSettingsChange({ margin: v })}
+              />
+              <ChipRow
+                label="Latar belakang"
+                value={subtitleSettings.bgOpacity}
+                options={SUBTITLE_BG_OPACITY}
+                onChange={(v) => onSubtitleSettingsChange({ bgOpacity: v })}
+              />
+              <SliderRow
+                label="Padding latar"
+                valueLabel={`${Math.round(subtitleSettings.padding * 100)}%`}
+                value={subtitleSettings.padding}
+                min={0}
+                max={1}
+                step={0.05}
+                onChange={(v) => onSubtitleSettingsChange({ padding: v })}
+              />
+              <button
+                onClick={() => onSubtitleSettingsChange(DEFAULT_SUBTITLE_SETTINGS)}
+                className="mx-4 mb-2 mt-1 w-[calc(100%-2rem)] rounded-md border border-white/20 py-1.5 text-xs text-white/80 hover:bg-white/10"
+              >
+                Atur ulang ke bawaan
+              </button>
             </>
           )}
           {page === "speed" &&
@@ -332,6 +435,8 @@ const VideoPlayer = ({
   const [isRetrying, setIsRetrying] = useState(false);
   
   const isMobile = useIsMobile();
+  // Di HP selain layar penuh, menu setting tampil sebagai panel dari bawah layar.
+  const settingsAsSheet = isMobile && !isFullscreen;
 
   // ─── Subtitle: dirender sendiri seperti di aplikasi (posisi & gaya terkontrol) ──
   const [subtitleLang, setSubtitleLang] = useState<string>(() => {
@@ -342,14 +447,32 @@ const VideoPlayer = ({
     }
   });
   
-  const [subtitleSettings, setSubtitleSettings] = useState<SubtitleSettings>(() => {
-    try {
-      const stored = localStorage.getItem(SUBTITLE_SETTINGS_KEY);
-      return stored ? JSON.parse(stored) : DEFAULT_SUBTITLE_SETTINGS;
-    } catch {
-      return DEFAULT_SUBTITLE_SETTINGS;
-    }
-  });
+  const [subtitleSettings, setSubtitleSettings] = useState<SubtitleSettings>(loadSubtitleSettings);
+  // Contoh teks saat sub-menu "Gaya Subtitle" terbuka, agar perubahan langsung terlihat.
+  const [subtitlePreview, setSubtitlePreview] = useState(false);
+  // Ukuran player & bar kontrol: ukuran dan jarak subtitle dihitung dari sini,
+  // jadi pas di player kecil (HP), player halaman (desktop), maupun layar penuh.
+  const [playerHeight, setPlayerHeight] = useState(0);
+  const [controlsHeight, setControlsHeight] = useState(0);
+  const controlsObserverRef = useRef<ResizeObserver | null>(null);
+  const controlsRef = useCallback((el: HTMLDivElement | null) => {
+    controlsObserverRef.current?.disconnect();
+    if (!el) return;
+    const ro = new ResizeObserver(() => setControlsHeight(el.offsetHeight));
+    ro.observe(el);
+    controlsObserverRef.current = ro;
+  }, []);
+  // Menu ditutup → sub-menu kembali ke awal, contoh subtitle ikut hilang.
+  useEffect(() => {
+    if (!settingsMenuOpen) setSubtitlePreview(false);
+  }, [settingsMenuOpen]);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setPlayerHeight(el.clientHeight));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   
   const [cueText, setCueText] = useState("");
   // Pilihan user bila tersedia; bila belum pernah memilih → track pertama (Indonesia didahulukan oleh induk).
@@ -1143,46 +1266,45 @@ const VideoPlayer = ({
       >
       </video>
 
-      {/* Subtitle (gaya seperti aplikasi): teks putih + outline hitam, di atas bar kontrol saat tampil. */}
-      {cueText && (
-        <div
-          className="pointer-events-none absolute inset-x-0 z-10 flex justify-center px-6 transition-[bottom] duration-300 ease-in-out"
-          style={{
-            [subtitleSettings.position === "top" ? "top" : "bottom"]: 
-              subtitleSettings.position === "top"
-                ? showControls ? 20 : 48
-                : showControls
-                  ? isMobile ? (isFullscreen ? 88 : 72) : isFullscreen ? 120 : 96
-                  : isFullscreen ? 48 : 20,
-          }}
-        >
-          <p
-            className={cn(
-              "max-w-[92%] whitespace-pre-line text-center font-semibold leading-snug text-white px-3 py-1.5 rounded-md",
-              // Ukuran responsive: lebih kecil di landscape untuk web
-              isFullscreen 
-                ? isMobile 
-                  ? "text-xl" // Mobile fullscreen: tetap 
-                  : "text-2xl" // Web landscape: dikurangi dari 3xl jadi 2xl
-                : "text-sm sm:text-base" // Normal mode: lebih kecil
-            )}
-            style={{
-              fontSize: `calc(1em * ${subtitleSettings.fontSize})`,
-              backgroundColor: `rgba(0, 0, 0, ${subtitleSettings.bgOpacity})`,
-              textShadow: subtitleSettings.bgOpacity < 0.5
-                ? "2px 2px 3px rgba(0,0,0,0.9), -1px -1px 2px rgba(0,0,0,0.9), 1px -1px 2px rgba(0,0,0,0.9), -1px 1px 2px rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.8)"
-                : "none", // Kalau background dark, text shadow tidak perlu
-              WebkitTextStroke: subtitleSettings.bgOpacity < 0.5 ? "0.5px rgba(0,0,0,0.8)" : "none", // iOS support
-            }}
+      {/* Subtitle (gaya seperti aplikasi): teks putih + outline hitam. Ukuran & jarak
+          mengikuti tinggi player; saat bar kontrol tampil, teks bawah naik di atasnya. */}
+      {(cueText || (subtitlePreview && settingsMenuOpen)) && (() => {
+        const h = playerHeight || 360;
+        const edge = (subtitleSettings.margin / 100) * h;
+        // Gradien bar kontrol cukup tinggi; teks boleh menumpang di bagian atasnya.
+        // (di HP bagian atas bar kontrol hanya gradien pt-6, jadi boleh ditumpangi lebih banyak).
+        const controlsClearance = showControls ? Math.max(0, controlsHeight - (isMobile ? 30 : 12)) : 0;
+        const offset = subtitleSettings.position === "top" ? Math.max(edge, 8) : edge + controlsClearance;
+        const pad = subtitleSettings.padding;
+        return (
+          <div
+            className="pointer-events-none absolute inset-x-0 z-10 flex justify-center px-[3%] transition-[bottom,top] duration-300 ease-in-out"
+            style={{ [subtitleSettings.position === "top" ? "top" : "bottom"]: Math.round(offset) }}
           >
-            {cueText}
-          </p>
-        </div>
-      )}
+            <p
+              className="max-w-[90%] whitespace-pre-line rounded-md text-center font-semibold leading-snug text-white"
+              style={{
+                fontSize: `${(subtitleBasePx(h) * subtitleSettings.fontSize).toFixed(1)}px`,
+                padding: `${(pad * 0.5).toFixed(2)}em ${pad.toFixed(2)}em`,
+                backgroundColor: `rgba(0, 0, 0, ${subtitleSettings.bgOpacity})`,
+                textShadow:
+                  subtitleSettings.bgOpacity < 0.5
+                    ? "2px 2px 3px rgba(0,0,0,0.9), -1px -1px 2px rgba(0,0,0,0.9), 1px -1px 2px rgba(0,0,0,0.9), -1px 1px 2px rgba(0,0,0,0.9), 0 0 8px rgba(0,0,0,0.8)"
+                    : "none",
+                WebkitTextStroke: subtitleSettings.bgOpacity < 0.5 ? "0.5px rgba(0,0,0,0.8)" : "none",
+              }}
+            >
+              {cueText || "Contoh subtitle\nseperti ini tampilannya"}
+            </p>
+          </div>
+        );
+      })()}
 
       {/* Menu setting ala YouTube: menempel di kanan bawah player, tepat di atas bar kontrol.
-          Lapisan transparan menutup menu saat area video diklik (tanpa mem-pause video). */}
-      {settingsMenuOpen && (
+          Di HP (bukan layar penuh) player terlalu pendek, jadi menu tampil sebagai panel
+          dari bawah layar; video & contoh subtitle tetap terlihat di atasnya.
+          Lapisan transparan menutup menu saat area di luar menu diklik (tanpa mem-pause video). */}
+      {settingsMenuOpen && !settingsAsSheet && (
         <div
           data-settings-menu
           className="absolute inset-0 z-30"
@@ -1193,7 +1315,7 @@ const VideoPlayer = ({
         />
       )}
       <AnimatePresence>
-        {settingsMenuOpen && (
+        {settingsMenuOpen && !settingsAsSheet && (
           <motion.div
             data-settings-menu
             role="menu"
@@ -1208,21 +1330,66 @@ const VideoPlayer = ({
             transition={{ duration: 0.15, ease: "easeOut" }}
             onClick={(e) => e.stopPropagation()}
           >
-            <SettingsPanel
-              playbackSpeed={playbackSpeed}
-              onSpeedChange={handleSpeedChange}
-              qualities={qualities}
-              quality={quality}
-              onQualityChange={handleQualityChange}
-              subtitles={subtitles}
-              activeSubtitleLang={activeSubtitle?.lang ?? SUBTITLE_OFF}
-              onSubtitleChange={handleSubtitleChange}
-              subtitleSettings={subtitleSettings}
-              onSubtitleSettingsChange={handleSubtitleSettingsChange}
-            />
+          <SettingsPanel
+            playbackSpeed={playbackSpeed}
+            onSpeedChange={handleSpeedChange}
+            qualities={qualities}
+            quality={quality}
+            onQualityChange={handleQualityChange}
+            subtitles={subtitles}
+            activeSubtitleLang={activeSubtitle?.lang ?? SUBTITLE_OFF}
+            onSubtitleChange={handleSubtitleChange}
+            subtitleSettings={subtitleSettings}
+            onSubtitleSettingsChange={handleSubtitleSettingsChange}
+            onPageChange={(pg) => setSubtitlePreview(pg === "subtitleStyle")}
+          />
           </motion.div>
         )}
       </AnimatePresence>
+      {settingsAsSheet &&
+        createPortal(
+          <AnimatePresence>
+            {settingsMenuOpen && (
+              <div className="fixed inset-0 z-[10000]" data-settings-menu>
+                <motion.div
+                  className="absolute inset-0 bg-black/40"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setSettingsMenuOpen(false);
+                  }}
+                />
+                <motion.div
+                  role="menu"
+                  className="absolute inset-x-0 bottom-0 max-h-[55vh] overflow-y-auto rounded-t-2xl border-t border-white/10 bg-neutral-950 pb-[env(safe-area-inset-bottom)] shadow-2xl"
+                  initial={{ y: "100%" }}
+                  animate={{ y: 0 }}
+                  exit={{ y: "100%" }}
+                  transition={{ duration: 0.2, ease: "easeOut" }}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-white/25" />
+                <SettingsPanel
+                  playbackSpeed={playbackSpeed}
+                  onSpeedChange={handleSpeedChange}
+                  qualities={qualities}
+                  quality={quality}
+                  onQualityChange={handleQualityChange}
+                  subtitles={subtitles}
+                  activeSubtitleLang={activeSubtitle?.lang ?? SUBTITLE_OFF}
+                  onSubtitleChange={handleSubtitleChange}
+                  subtitleSettings={subtitleSettings}
+                  onSubtitleSettingsChange={handleSubtitleSettingsChange}
+                  onPageChange={(pg) => setSubtitlePreview(pg === "subtitleStyle")}
+                />
+                </motion.div>
+              </div>
+            )}
+          </AnimatePresence>,
+          document.body
+        )}
 
       {/* Loading indicator */}
       <AnimatePresence>
@@ -1345,6 +1512,7 @@ const VideoPlayer = ({
       <AnimatePresence>
         {showControls && (
           <motion.div
+            ref={controlsRef}
             className={cn(
               "absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black via-black/80 to-transparent z-20",
               isMobile ? "px-3 pt-6 pb-1" : "p-4"
