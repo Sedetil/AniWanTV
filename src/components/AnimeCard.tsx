@@ -13,7 +13,6 @@ interface AnimeCardProps {
   width?: number;
   height?: number;
   viewType?: "grid" | "list";
-  isDonghua?: boolean;
 }
 
 const AnimeCard = ({
@@ -23,7 +22,6 @@ const AnimeCard = ({
   width,
   height,
   viewType = "grid",
-  isDonghua = false,
 }: AnimeCardProps) => {
   const [imageError, setImageError] = useState(false);
   // Poster bisa datang belakangan (mis. halaman Jadwal), jadi status galat diulang.
@@ -154,7 +152,7 @@ const AnimeCard = ({
 
       {/* Full card is clickable, pass the title in navigation state */}
       <Link
-        to={isDonghua ? `/donghua${anime.url.replace("https://animexin.dev", "")}` : anime.url}
+        to={anime.url}
         state={{ animeTitle: anime.title }} // Pass the title in the navigation state
         className="absolute inset-0"
         aria-label={anime.title}

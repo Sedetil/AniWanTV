@@ -26,8 +26,6 @@ const ReadChapter = lazy(() => import("./pages/ReadChapter"));
 const Bookmarks = lazy(() => import("./pages/Bookmarks"));
 const Chat = lazy(() => import("./pages/Chat"));
 const Donghua = lazy(() => import("./pages/Donghua"));
-const DonghuaDetails = lazy(() => import("./pages/DonghuaDetails"));
-const WatchDonghuaEpisode = lazy(() => import("./pages/WatchDonghuaEpisode"));
 const Login = lazy(() => import("./pages/Login"));
 
 const PageFallback = () => (
@@ -43,6 +41,13 @@ const LegacyEpisodeRedirect = () => {
   const { "*": rest = "" } = useParams();
   const slug = rest.replace(/\/+$/, "").replace(/-episode-\d+$/i, "");
   return <Navigate to={slug ? `/anime/${slug}` : "/"} replace />;
+};
+
+/** Link donghua lama /donghua/<slug-seri> & /donghua-episode/<slug-episode> → /anime/donghua-<slug-seri>. */
+const LegacyDonghuaRedirect = () => {
+  const { "*": rest = "" } = useParams();
+  const slug = rest.split("/").filter(Boolean).pop()?.replace(/-episode-\d+.*$/i, "") ?? "";
+  return <Navigate to={slug ? `/anime/donghua-${slug}` : "/donghua"} replace />;
 };
 
 
@@ -114,8 +119,8 @@ const AppRoutes = () => {
             <Route path="/search" element={<PageWrapper><SearchResults /></PageWrapper>} />
             <Route path="/schedule" element={<PageWrapper><Schedule /></PageWrapper>} />
             <Route path="/donghua" element={<PageWrapper><Donghua /></PageWrapper>} />
-            <Route path="/donghua/*" element={<PageWrapper><DonghuaDetails /></PageWrapper>} />
-            <Route path="/donghua-episode/*" element={<PageWrapper><WatchDonghuaEpisode /></PageWrapper>} />
+            <Route path="/donghua/*" element={<LegacyDonghuaRedirect />} />
+            <Route path="/donghua-episode/*" element={<LegacyDonghuaRedirect />} />
             <Route path="/anime/:animeId" element={<PageWrapper><AnimeDetails /></PageWrapper>} />
             <Route path="/watch/:animeId" element={<PageWrapper><WatchEpisode /></PageWrapper>} />
             <Route path="/episode/*" element={<LegacyEpisodeRedirect />} />

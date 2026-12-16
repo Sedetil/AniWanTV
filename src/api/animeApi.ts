@@ -4,7 +4,7 @@
 //   types.ts    tipe data anime (kontrak backend AniWan)
 //   anime.ts    /api/v2/hianime/*
 //   comics.ts   /api/v2/comics/*
-//   donghua.ts  API lama (Railway) /animexin/*
+//   donghua.ts  daftar donghua /animexin/* (detail & nonton lewat anime.ts, ID "donghua-")
 //   account.ts  /api/v2/auth/*, /api/v2/tickets/*
 
 export * from "./client";

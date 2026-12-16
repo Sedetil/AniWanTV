@@ -9,6 +9,7 @@ import {
   fetchAnimeEpisodes,
   fetchEpisodeServers,
   fetchEpisodeStreamingLinks,
+  isDonghuaId,
   type AnimeEpisode,
   type EpisodeCategory,
   type Subtitle,
@@ -309,6 +310,19 @@ const WatchEpisode = () => {
               onProgress={handleProgress}
               onEnded={() => next && navigate(watchPath(animeId, next.episodeId))}
             />
+          ) : isDonghuaId(animeId) && sourcesQuery.data?.iframe?.startsWith("https://") ? (
+            // Server tanpa video langsung (mis. donghua Rumble/Dailymotion): pemutar embed-nya.
+            <div className="w-full aspect-video bg-black rounded-lg overflow-hidden">
+              <iframe
+                key={`${current.episodeId}|${activeServer}`}
+                src={sourcesQuery.data.iframe}
+                title={`${title} - Episode ${current.number}`}
+                className="w-full h-full border-0"
+                allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                allowFullScreen
+                referrerPolicy="origin"
+              />
+            </div>
           ) : (
             <div className="w-full aspect-video bg-black rounded-lg flex items-center justify-center text-center p-6">
               <p className="text-gray-400">

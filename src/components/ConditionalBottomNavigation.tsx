@@ -17,8 +17,6 @@ const ConditionalBottomNavigation = () => {
   const hideBottomNavigationPages = [
     '/read/',
     '/anime/',
-    '/donghua/',
-    '/donghua-episode/',
     '/series/',
     '/film/',
     '/episode/',

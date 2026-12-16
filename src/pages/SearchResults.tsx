@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { searchAnime, searchComics, searchDonghua } from "@/api/animeApi";
+import { searchAnime, searchComics, searchDonghua, donghuaToCard } from "@/api/animeApi";
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -31,7 +31,7 @@ const SearchResults = () => {
 
   const { data: donghuaData, isLoading: isLoadingDonghua } = useQuery({
     queryKey: ["searchDonghua", initialQuery],
-    queryFn: () => searchDonghua(initialQuery),
+    queryFn: () => searchDonghua(initialQuery).then((res) => res.animes),
     enabled: !!initialQuery,
   });
 
@@ -81,22 +81,7 @@ const SearchResults = () => {
       }))
     : [];
 
-  const transformedDonghuaResults = donghuaData
-    ? donghuaData.map((donghua) => ({
-        ...donghua,
-        // Pastikan field yang diperlukan ada
-        title: donghua.title,
-        url: donghua.url,
-        image_url: donghua.image, // AnimexinBasic menggunakan 'image' bukan 'image_url'
-        // Pertahankan rating asli jika ada, gunakan "N/A" hanya jika tidak ada
-        rating: donghua.rating || "N/A",
-        rank: donghua.rank || "N/A",
-        episode: donghua.episode || "N/A",
-        views: donghua.views || "N/A",
-        duration: donghua.duration || "N/A",
-        type: "donghua" as const,
-      }))
-    : [];
+  const transformedDonghuaResults = (donghuaData ?? []).map(donghuaToCard);
 
   const isLoading = isLoadingAnime || isLoadingComics || isLoadingDonghua;
   const hasResults = (animeData?.length || 0) + (comicData?.length || 0) + (donghuaData?.length || 0) > 0;
@@ -158,7 +143,6 @@ const SearchResults = () => {
                 loading={isLoadingDonghua}
                 aspectRatio="portrait"
                 viewType="grid"
-                isDonghua={true}
               />
             </div>
           )}

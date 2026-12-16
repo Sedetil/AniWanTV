@@ -22,7 +22,6 @@ interface AnimeGridProps {
   };
   aspectRatio?: "portrait" | "square" | "video";
   viewType?: "grid" | "list";
-  isDonghua?: boolean;
 }
 
 const AnimeGrid = ({
@@ -32,7 +31,6 @@ const AnimeGrid = ({
   pagination,
   aspectRatio = "portrait",
   viewType = "grid",
-  isDonghua = false,
 }: AnimeGridProps) => {
   const skeletonCount = 12;
   
@@ -118,9 +116,6 @@ const AnimeGrid = ({
               // Check if this is a comic
               const isComic = item.type === "comic";
               
-              // Check if this is a donghua (from animexin)
-              const isDonghua = item.url && item.url.includes('animexin.dev');
-              
               // Create unique key by combining URL with index to avoid duplicates across tabs
               const uniqueKey = `${item.url}-${index}`;
               
@@ -152,7 +147,6 @@ const AnimeGrid = ({
                     anime={item}
                     aspectRatio={aspectRatio}
                     viewType={viewType}
-                    isDonghua={isDonghua}
                   />
                 </motion.div>
               );

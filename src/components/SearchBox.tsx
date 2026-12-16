@@ -16,9 +16,6 @@ interface ResultItem {
   path: string;
 }
 
-/** URL animexin → route /donghua/... */
-const donghuaPath = (url: string) => `/donghua${url.replace(/^https?:\/\/[^/]+/, "")}`;
-
 /** Kotak pencarian dengan dropdown hasil (anime, komik, donghua). */
 const SearchBox = ({ className, onNavigate }: { className?: string; onNavigate?: () => void }) => {
   const navigate = useNavigate();
@@ -41,7 +38,7 @@ const SearchBox = ({ className, onNavigate }: { className?: string; onNavigate?:
   });
   const donghua = useQuery({
     queryKey: ["searchDonghua", debounced],
-    queryFn: () => searchDonghua(debounced),
+    queryFn: () => searchDonghua(debounced).then((res) => res.animes),
     enabled,
   });
 
@@ -56,7 +53,7 @@ const SearchBox = ({ className, onNavigate }: { className?: string; onNavigate?:
     },
     {
       label: "Donghua",
-      items: (donghua.data ?? []).map((d) => ({ key: d.url, title: d.title, image: d.image, path: donghuaPath(d.url) })),
+      items: (donghua.data ?? []).map((d) => ({ key: d.id, title: d.name, image: d.poster, path: `/anime/${d.id}` })),
     },
   ].filter((s) => s.items.length > 0);
 

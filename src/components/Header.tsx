@@ -32,7 +32,6 @@ interface NavGroup {
 }
 
 // Menu utama dikelompokkan supaya header tidak memuat 8 link sejajar.
-// Donghua disembunyikan sementara: API lama (Railway) sedang mati.
 const NAV: (NavItem | NavGroup)[] = [
   { to: "/", label: "Beranda" },
   {
@@ -50,6 +49,7 @@ const NAV: (NavItem | NavGroup)[] = [
       { to: "/comics/popular", label: "Populer" },
     ],
   },
+  { to: "/donghua", label: "Donghua" },
 ];
 
 const isGroup = (entry: NavItem | NavGroup): entry is NavGroup => "items" in entry;
