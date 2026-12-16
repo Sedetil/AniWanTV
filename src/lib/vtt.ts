@@ -89,3 +89,25 @@ export function loadVtt(url: string): Promise<SubtitleCue[]> {
   }
   return pending;
 }
+
+const formatTimestamp = (seconds: number): string => {
+  const ms = Math.max(0, Math.round(seconds * 1000));
+  const h = Math.floor(ms / 3_600_000);
+  const m = Math.floor((ms % 3_600_000) / 60_000);
+  const sec = Math.floor((ms % 60_000) / 1000);
+  const pad = (n: number, w = 2) => String(n).padStart(w, "0");
+  return `${pad(h)}:${pad(m)}:${pad(sec)}.${pad(ms % 1000, 3)}`;
+};
+
+/**
+ * Cue → file WebVTT. Dipakai untuk <track> pemutar bawaan iPhone (fullscreen iOS
+ * hanya menampilkan text track milik <video>, bukan subtitle yang digambar sendiri).
+ * Teks sudah bersih dari tag, jadi "<", ">" dan "&" di-escape lagi.
+ */
+export function cuesToVtt(cues: SubtitleCue[]): string {
+  const escape = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const body = cues
+    .map((c) => `${formatTimestamp(c.start)} --> ${formatTimestamp(c.end)}\n${escape(c.text).replace(/\n{2,}/g, "\n")}`)
+    .join("\n\n");
+  return `WEBVTT\n\n${body}\n`;
+}

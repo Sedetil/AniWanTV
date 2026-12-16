@@ -35,7 +35,7 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { cueTextAt, loadVtt, type SubtitleCue } from "@/lib/vtt";
+import { cueTextAt, cuesToVtt, loadVtt, type SubtitleCue } from "@/lib/vtt";
 
 export interface VideoSubtitle {
   url: string;
@@ -502,14 +502,70 @@ const VideoPlayer = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subtitleKey]);
 
+  // ─── Subtitle di pemutar bawaan iPhone ───────────────────────────────────────
+  // iPhone tidak mendukung fullscreen elemen: tombol fullscreen membuka pemutar
+  // bawaan iOS, yang hanya menampilkan text track milik <video>. Cue yang sama
+  // dijadikan <track> (file blob, satu origin → aman dengan crossOrigin) dan hanya
+  // ditampilkan selama pemutar bawaan terbuka; di luar itu subtitle tetap digambar sendiri.
+  const [trackCues, setTrackCues] = useState<SubtitleCue[] | null>(null);
+  const [iosTrackUrl, setIosTrackUrl] = useState<string | null>(null);
+  const iosTrackRef = useRef<HTMLTrackElement>(null);
+  const nativeFullscreenRef = useRef(false);
+
+  useEffect(() => {
+    if (!trackCues?.length) {
+      setIosTrackUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([cuesToVtt(trackCues)], { type: "text/vtt" }));
+    setIosTrackUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [trackCues]);
+
+  const syncIosTrackMode = useCallback(() => {
+    const track = iosTrackRef.current?.track;
+    if (track) track.mode = nativeFullscreenRef.current ? "showing" : "hidden";
+  }, []);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const onBegin = () => {
+      nativeFullscreenRef.current = true;
+      syncIosTrackMode();
+    };
+    const onEnd = () => {
+      nativeFullscreenRef.current = false;
+      syncIosTrackMode();
+    };
+    video.addEventListener("webkitbeginfullscreen", onBegin);
+    video.addEventListener("webkitendfullscreen", onEnd);
+    return () => {
+      video.removeEventListener("webkitbeginfullscreen", onBegin);
+      video.removeEventListener("webkitendfullscreen", onEnd);
+    };
+  }, [syncIosTrackMode]);
+
+  // Track baru (ganti bahasa / episode): atur mode sesuai status fullscreen saat ini.
+  useEffect(() => {
+    const el = iosTrackRef.current;
+    if (!el) return;
+    syncIosTrackMode();
+    el.addEventListener("load", syncIosTrackMode);
+    return () => el.removeEventListener("load", syncIosTrackMode);
+  }, [iosTrackUrl, syncIosTrackMode]);
+
   useEffect(() => {
     const video = videoRef.current;
     setCueText("");
+    setTrackCues(null);
     if (!video) return;
 
     // Track bawaan (mis. dari hls.js) dimatikan agar browser tidak ikut merender.
+    // Kecuali track milik kita untuk pemutar bawaan iPhone (diatur efek terpisah).
     const disableNativeTracks = () => {
-      for (const t of Array.from(video.textTracks)) t.mode = "disabled";
+      const own = iosTrackRef.current?.track;
+      for (const t of Array.from(video.textTracks)) if (t !== own) t.mode = "disabled";
     };
     disableNativeTracks();
     video.textTracks.addEventListener?.("addtrack", disableNativeTracks);
@@ -556,6 +612,7 @@ const VideoPlayer = ({
       .then((parsed) => {
         if (cancelled) return;
         cues = parsed;
+        setTrackCues(parsed);
         console.log(`[Subtitle] Loaded ${cues.length} cues from ${activeSubtitleUrl}`);
         update();
         if (!video.paused) startLoop();
@@ -572,6 +629,7 @@ const VideoPlayer = ({
                 cues = nativeCues
                   .map((c: any) => ({ start: c.startTime, end: c.endTime, text: String(c.text ?? "") }))
                   .sort((x, y) => x.start - y.start);
+                setTrackCues(cues);
                 console.log(`[Subtitle] Fallback to native track: ${cues.length} cues`);
                 update();
                 if (!video.paused) startLoop();
@@ -1276,6 +1334,16 @@ const VideoPlayer = ({
           aspectRatio: isFullscreen ? "16/9" : "auto"
         }}
       >
+        {iosTrackUrl && (
+          <track
+            key={iosTrackUrl}
+            ref={iosTrackRef}
+            kind="subtitles"
+            src={iosTrackUrl}
+            srcLang={activeSubtitle?.lang || "id"}
+            label={activeSubtitle?.label || "Subtitle"}
+          />
+        )}
       </video>
 
       {/* Subtitle (gaya seperti aplikasi): teks putih + outline hitam. Ukuran & jarak
