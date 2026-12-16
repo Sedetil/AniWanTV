@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from "react";
+import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { BookOpen, ChevronLeft, ChevronRight, Play } from "lucide-react";
 import { Button } from "./button";
+import { getCoverColor, rgb, toBackdrop, type RGB } from "@/lib/coverColor";
 import { TopAnime, LatestAnime, LatestComic, PopularComic } from "@/api/animeApi";
 import { comicPath } from "@/lib/comicRoutes";
 
@@ -20,8 +22,24 @@ const Carousel3D: React.FC<Carousel3DProps> = ({
 }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [direction, setDirection] = useState(0);
+  // Warna latar mengikuti warna dominan cover yang sedang tampil.
+  const [tint, setTint] = useState<RGB>(FALLBACK_TINT);
 
-  // Auto-slide functionality
+  useEffect(() => {
+    let alive = true;
+    const url = items[currentIndex]?.image_url;
+    getCoverColor(url && url !== "N/A" ? url : "").then((c) => {
+      if (alive) setTint(c ? toBackdrop(c) : FALLBACK_TINT);
+    });
+    // Siapkan warna slide berikutnya supaya transisinya langsung.
+    const next = items[(currentIndex + 1) % items.length]?.image_url;
+    if (next && next !== "N/A") void getCoverColor(next);
+    return () => {
+      alive = false;
+    };
+  }, [currentIndex, items]);
+
+  // Auto-slide: timer diulang tiap kali slide berganti (termasuk klik manual)
   useEffect(() => {
     if (!autoSlide || items.length <= 1) return;
 
@@ -31,7 +49,7 @@ const Carousel3D: React.FC<Carousel3DProps> = ({
     }, autoSlideInterval);
 
     return () => clearInterval(interval);
-  }, [autoSlide, autoSlideInterval, items.length]);
+  }, [autoSlide, autoSlideInterval, items.length, currentIndex]);
 
   const handlePrevious = () => {
     setDirection(-1);
@@ -267,228 +285,192 @@ const Carousel3D: React.FC<Carousel3DProps> = ({
     return metadata;
   };
 
-  const slideVariants = {
-    hiddenNext: {
-      x: "100%",
-      opacity: 0,
-      scale: 0.9,
-    },
-    hiddenPrev: {
-      x: "-100%",
-      opacity: 0,
-      scale: 0.9,
-    },
-    visible: {
-      x: 0,
-      opacity: 1,
-      scale: 1,
-      transition: {
-        duration: 0.5,
-        ease: [0.25, 0.46, 0.45, 0.94],
-      },
-    },
-    exitNext: {
-      x: "-100%",
-      opacity: 0,
-      scale: 0.9,
-      transition: {
-        duration: 0.5,
-        ease: [0.25, 0.46, 0.45, 0.94],
-      },
-    },
-    exitPrev: {
-      x: "100%",
-      opacity: 0,
-      scale: 0.9,
-      transition: {
-        duration: 0.5,
-        ease: [0.25, 0.46, 0.45, 0.94],
-      },
-    },
-  };
-
   if (items.length === 0) {
     return null;
   }
 
+  const item = items[currentIndex];
+  const image = getItemImage(item) && getItemImage(item) !== "N/A" ? getItemImage(item) : "";
+  const isComic = getItemType(item) === "comic";
+  const badge = getItemBadge(item);
+  const metadata = getItemMetadata(item);
+  const colorTransition = { transition: "background-color 900ms ease" };
+
   return (
-    <div className={`relative w-full h-[70vh] overflow-hidden overflow-x-hidden ${className}`}>
-      {/* Carousel Container */}
-      <div className="relative w-full h-full">
-        <AnimatePresence initial={false} custom={direction}>
-          <motion.div
-            key={currentIndex}
-            custom={direction}
-            variants={slideVariants}
-            initial={direction > 0 ? "hiddenNext" : "hiddenPrev"}
-            animate="visible"
-            exit={direction > 0 ? "exitNext" : "exitPrev"}
-            className="absolute w-full h-full"
-          >
-            <div className="relative w-full h-full">
-              {/* Background Image with Overlay */}
-              <div
-                className="absolute inset-0 bg-cover bg-center bg-no-repeat"
-                style={{
-                  backgroundImage: `linear-gradient(to bottom, rgba(0,0,0,0.3), rgba(0,0,0,0.7)), url("${
-                    getItemImage(items[currentIndex]) && getItemImage(items[currentIndex]) !== "N/A"
-                      ? getItemImage(items[currentIndex])
-                      : "https://via.placeholder.com/1920x1080?text=Banner"
-                  }")`,
-                }}
-              />
-
-              {/* Content Container */}
-              <div className="relative z-10 container mx-auto px-4 pb-16 md:pb-24 mt-auto h-full flex items-end">
-                <div className="max-w-4xl w-full">
-                  {/* Badge */}
-                  {getItemBadge(items[currentIndex]) && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ delay: 0.2 }}
-                      className="mb-4"
-                    >
-                      <span className={`inline-block px-3 py-1 rounded-full text-sm text-white ${getItemBadge(items[currentIndex])?.className}`}>
-                        {getItemBadge(items[currentIndex])?.text}
-                      </span>
-                    </motion.div>
-                  )}
-
-                  {/* Title */}
-                  <motion.h1
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.3 }}
-                    className="text-3xl md:text-5xl font-bold mb-4 text-white dark:text-white"
-                  >
-                    {getItemTitle(items[currentIndex])}
-                  </motion.h1>
-
-                  {/* Metadata */}
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.4 }}
-                    className="flex flex-wrap gap-3 mb-6"
-                  >
-                    {getItemMetadata(items[currentIndex]).map((meta, index) => (
-                      <div
-                        key={index}
-                        className="flex items-center text-sm bg-black/50 dark:bg-black/50 text-white dark:text-white px-3 py-1 rounded-full backdrop-blur-sm"
-                      >
-                        {meta.icon && <span className="mr-1">{meta.icon}</span>}
-                        <span>{meta.text}</span>
-                      </div>
-                    ))}
-                  </motion.div>
-
-                  {/* CTA Button */}
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.5 }}
-                  >
-                    <Button
-                      size="lg"
-                      className="gap-2 bg-white/10 backdrop-blur-md border border-white/20 hover:bg-white/20 text-white"
-                      asChild
-                    >
-                      <a href={getItemUrl(items[currentIndex])}>
-                        {getItemType(items[currentIndex]) === "comic" ? (
-                          <>
-                            <svg
-                              className="w-5 h-5"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                              xmlns="http://www.w3.org/2000/svg"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
-                              />
-                            </svg>
-                            <span>Read Now</span>
-                          </>
-                        ) : (
-                          <>
-                            <svg
-                              className="w-5 h-5"
-                              fill="none"
-                              stroke="currentColor"
-                              viewBox="0 0 24 24"
-                              xmlns="http://www.w3.org/2000/svg"
-                            >
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"
-                              />
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                              />
-                            </svg>
-                            <span>Watch Now</span>
-                          </>
-                        )}
-                      </a>
-                    </Button>
-                  </motion.div>
-                </div>
-              </div>
-            </div>
-          </motion.div>
+    <div className={`relative ${className}`}>
+      {/* Latar seluruh halaman: cover yang sama diburamkan, diam di tempat saat di-scroll,
+          dan ikut berganti bersama slide. -z-10 → selalu di belakang konten halaman. */}
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+        style={{ ...colorTransition, backgroundColor: rgb(tint) }}
+      >
+        <AnimatePresence initial={false}>
+          {image && (
+            <motion.img
+              key={`bg-${currentIndex}`}
+              src={image}
+              alt=""
+              className="absolute inset-0 h-full w-full scale-110 object-cover object-[center_22%] blur-3xl saturate-150"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { duration: 1.1, ease: "easeOut" } }}
+              exit={{ opacity: 0, transition: { duration: 1.1, ease: "easeIn" } }}
+            />
+          )}
         </AnimatePresence>
+        {/* Diredupkan supaya kartu & teks di atasnya tetap terbaca (terang: lebih pucat) */}
+        <div className="absolute inset-0 bg-background/80 dark:bg-black/60" />
       </div>
 
-      {/* Navigation Buttons */}
-      {items.length > 1 && (
-        <>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="absolute left-4 top-1/2 -translate-y-1/2 z-20 bg-black/20 backdrop-blur-sm text-white hover:bg-black/40 rounded-full"
-            onClick={handlePrevious}
-          >
-            <ChevronLeft className="h-6 w-6" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="absolute right-4 top-1/2 -translate-y-1/2 z-20 bg-black/20 backdrop-blur-sm text-white hover:bg-black/40 rounded-full"
-            onClick={handleNext}
-          >
-            <ChevronRight className="h-6 w-6" />
-          </Button>
-        </>
-      )}
+      <div className="relative h-[78vh] min-h-[480px] w-full overflow-hidden md:h-[86vh]">
+        {/* Pudar dipasang di pembungkus yang TIDAK di-zoom, jadi selalu transparan penuh tepat
+            di tepi bawah hero → menyatu mulus dengan latar blur halaman, tanpa garis batas. */}
 
-      {/* Dot Indicators */}
-      {items.length > 1 && (
-        <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20 flex gap-2">
-          {items.map((_, index) => (
-            <button
-              key={index}
-              onClick={() => handleDotClick(index)}
-              className={`h-2 rounded-full transition-all ${
-                currentIndex === index
-                  ? "w-8 bg-white"
-                  : "w-2 bg-white/50 hover:bg-white/70"
-              }`}
-              aria-label={`Go to slide ${index + 1}`}
-            />
-          ))}
+        {/* 1) Versi blur cover (sama seperti latar halaman), memudar ke latar halaman */}
+        <div
+          className="absolute inset-0"
+          style={{ maskImage: "linear-gradient(to bottom, black 50%, rgba(0,0,0,0.5) 75%, transparent 100%)", WebkitMaskImage: "linear-gradient(to bottom, black 50%, rgba(0,0,0,0.5) 75%, transparent 100%)" }}
+        >
+          <AnimatePresence initial={false}>
+            {image && (
+              <motion.img
+                key={`blur-${currentIndex}`}
+                src={image}
+                alt=""
+                aria-hidden
+                className="absolute inset-0 h-full w-full scale-110 object-cover object-[center_22%] blur-3xl saturate-150"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1, transition: { duration: 0.8, ease: "easeOut" } }}
+                exit={{ opacity: 0, transition: { duration: 0.6, ease: "easeIn" } }}
+              />
+            )}
+          </AnimatePresence>
+          <div className="absolute inset-0 bg-background/80 dark:bg-black/60" />
         </div>
-      )}
+
+        {/* 2) Cover tajam penuh, memudar ke versi blur-nya */}
+        <div
+          className="absolute inset-0"
+          style={{ maskImage: "linear-gradient(to bottom, black 40%, rgba(0,0,0,0.75) 55%, rgba(0,0,0,0.3) 72%, transparent 88%)", WebkitMaskImage: "linear-gradient(to bottom, black 40%, rgba(0,0,0,0.75) 55%, rgba(0,0,0,0.3) 72%, transparent 88%)" }}
+        >
+          <AnimatePresence initial={false}>
+            <motion.div
+              key={currentIndex}
+              className="absolute inset-0"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: { duration: 0.8, ease: "easeOut" } }}
+              exit={{ opacity: 0, transition: { duration: 0.6, ease: "easeIn" } }}
+            >
+              {image && (
+                <motion.img
+                  src={image}
+                  alt={getItemTitle(item)}
+                  initial={{ scale: 1.08 }}
+                  animate={{ scale: 1, transition: { duration: 6, ease: "easeOut" } }}
+                  className="absolute inset-0 h-full w-full object-cover object-[center_22%]"
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {/* 3) Bayangan untuk teks (kiri & atas), ikut memudar ke bawah */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(to right, rgba(0,0,0,0.6) 0%, rgba(0,0,0,0.25) 40%, transparent 65%), linear-gradient(to bottom, rgba(0,0,0,0.35), transparent 20%)",
+            maskImage: "linear-gradient(to bottom, black 60%, transparent 100%)",
+            WebkitMaskImage: "linear-gradient(to bottom, black 60%, transparent 100%)",
+          }}
+        />
+
+        {/* Konten */}
+        <div className="relative z-10 container mx-auto flex h-full items-end px-4 pb-20 md:px-6 md:pb-28">
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={currentIndex}
+              className="max-w-xl text-white [text-shadow:0_1px_10px_rgba(0,0,0,0.55)]"
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0, transition: { duration: 0.45, delay: 0.15 } }}
+              exit={{ opacity: 0, y: -8, transition: { duration: 0.2 } }}
+            >
+              {badge && (
+                <span className="mb-3 inline-block rounded-full bg-primary/90 px-3 py-1 text-xs font-semibold">{badge.text}</span>
+              )}
+              <h1 className="mb-3 line-clamp-3 text-3xl font-extrabold leading-tight drop-shadow-lg md:text-5xl">
+                {getItemTitle(item)}
+              </h1>
+
+              {metadata.length > 0 && (
+                <div className="mb-6 flex flex-wrap items-center gap-y-1 text-sm font-semibold text-white/85 md:text-base">
+                  {metadata.map((meta, index) => (
+                    <span key={index} className="flex items-center">
+                      {index > 0 && <span className="mx-3 h-4 w-px bg-white/35" aria-hidden />}
+                      {meta.icon && <span className="mr-1.5">{meta.icon}</span>}
+                      {meta.text}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex items-center gap-3">
+                <Link
+                  to={getItemUrl(item)}
+                  className="inline-flex h-12 items-center gap-2 rounded-full bg-white [text-shadow:none] px-6 text-sm font-bold text-black shadow-lg transition-transform hover:scale-[1.03] md:h-14 md:px-7 md:text-base"
+                >
+                  {isComic ? <BookOpen className="h-5 w-5" /> : <Play className="h-5 w-5 fill-current" />}
+                  {isComic ? "Baca sekarang" : "Tonton sekarang"}
+                </Link>
+                <span className="rounded-full border border-white/25 bg-black/25 px-3 py-1 text-xs font-medium text-white/80 backdrop-blur-sm">
+                  {isComic ? "Komik" : "Anime"}
+                </span>
+              </div>
+            </motion.div>
+          </AnimatePresence>
+        </div>
+
+        {/* Navigasi: panah (desktop) + indikator garis di kanan bawah */}
+        {items.length > 1 && (
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Slide sebelumnya"
+              className="absolute left-3 top-1/2 z-20 hidden -translate-y-1/2 rounded-full bg-black/25 text-white backdrop-blur-sm hover:bg-black/45 hover:text-white md:inline-flex"
+              onClick={handlePrevious}
+            >
+              <ChevronLeft className="h-6 w-6" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Slide berikutnya"
+              className="absolute right-3 top-1/2 z-20 hidden -translate-y-1/2 rounded-full bg-black/25 text-white backdrop-blur-sm hover:bg-black/45 hover:text-white md:inline-flex"
+              onClick={handleNext}
+            >
+              <ChevronRight className="h-6 w-6" />
+            </Button>
+            <div className="absolute bottom-8 right-4 z-20 flex gap-1.5 md:bottom-12 md:right-8">
+              {items.map((_, index) => (
+                <button
+                  key={index}
+                  onClick={() => handleDotClick(index)}
+                  className={`h-1 rounded-full transition-all duration-300 ${
+                    currentIndex === index ? "w-8 bg-white" : "w-4 bg-white/40 hover:bg-white/70"
+                  }`}
+                  aria-label={`Go to slide ${index + 1}`}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 };
+
+/** Warna cadangan bila warna cover tidak bisa dibaca (gelap kemerahan, senada tema). */
+const FALLBACK_TINT: RGB = [48, 22, 24];
 
 export default Carousel3D;
