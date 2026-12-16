@@ -85,21 +85,33 @@ interface SubtitleSettings {
   margin: number;
   /** Ruang di dalam latar teks, dalam em (0 - 1). */
   padding: number;
+  /** Versi skema; dipakai untuk memperbarui nilai bawaan lama. */
+  v?: number;
 }
+
+const SUBTITLE_SETTINGS_VERSION = 2;
 
 const DEFAULT_SUBTITLE_SETTINGS: SubtitleSettings = {
   fontSize: 1,
   bgOpacity: 0,
   position: "bottom",
-  margin: 5,
+  // Saat kontrol tersembunyi: ±8% tinggi video dari bawah, seperti situs streaming umumnya.
+  margin: 8,
   padding: 0.3,
+  v: SUBTITLE_SETTINGS_VERSION,
 };
 
 /** Pengaturan tersimpan versi lama belum punya margin/padding. */
 const loadSubtitleSettings = (): SubtitleSettings => {
   try {
     const stored = localStorage.getItem(SUBTITLE_SETTINGS_KEY);
-    return stored ? { ...DEFAULT_SUBTITLE_SETTINGS, ...JSON.parse(stored) } : DEFAULT_SUBTITLE_SETTINGS;
+    if (!stored) return DEFAULT_SUBTITLE_SETTINGS;
+    const parsed = JSON.parse(stored) as Partial<SubtitleSettings>;
+    // Versi 1 menyimpan jarak bawaan lama (5%), yang terlalu rendah: pakai bawaan baru.
+    if ((parsed.v ?? 1) < SUBTITLE_SETTINGS_VERSION && (parsed.margin === undefined || parsed.margin === 5)) {
+      delete parsed.margin;
+    }
+    return { ...DEFAULT_SUBTITLE_SETTINGS, ...parsed, v: SUBTITLE_SETTINGS_VERSION };
   } catch {
     return DEFAULT_SUBTITLE_SETTINGS;
   }

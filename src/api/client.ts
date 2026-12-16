@@ -83,7 +83,15 @@ export async function apiRequest<T = unknown>(
     else if (auth === "required") throw new ApiError("Silakan login terlebih dahulu.", 401);
   }
 
-  const response = await fetch(`${baseUrl}${path}`, {
+  // Cache di depan backend menyimpan respons GET berdasarkan URL saja (tanpa melihat
+  // header Authorization), sehingga jawaban "tamu" bisa diberikan ke user yang login.
+  // Respons per akun selalu diminta dengan URL unik.
+  let url = `${baseUrl}${path}`;
+  if (headers.Authorization && method === "GET") {
+    url += `${path.includes("?") ? "&" : "?"}_t=${Date.now()}`;
+  }
+
+  const response = await fetch(url, {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
