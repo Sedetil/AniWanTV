@@ -4,9 +4,10 @@
 // (halaman /anime/:id dan /watch/:id yang sama). Daftar donghua:
 //   GET /api/v2/animexin/home            → bentuk AnimeHomePage
 //   GET /api/v2/animexin/search?q=&page= → bentuk SearchResponse
+//   GET /api/v2/animexin/category/<recently-updated|most-popular>?page= → bentuk CategoryResponse
 
 import { apiRequest, unwrapData } from "./client";
-import type { AnimeBasic, AnimeHomePage, SearchResponse } from "./types";
+import type { AnimeBasic, AnimeHomePage, CategoryResponse, SearchResponse } from "./types";
 
 const DONGHUA_PATH = "/api/v2/animexin";
 
@@ -32,6 +33,22 @@ export const fetchDonghuaHome = async (): Promise<AnimeHomePage> => {
     return { ...emptyHome(), ...unwrapData<Partial<AnimeHomePage>>(await apiRequest(`${DONGHUA_PATH}/home`)) };
   } catch {
     return emptyHome();
+  }
+};
+
+export type DonghuaCategory = "recently-updated" | "most-popular";
+
+/** Daftar donghua berhalaman (30 seri per halaman). Gagal → kosong. */
+export const fetchDonghuaCategory = async (category: DonghuaCategory, page = 1): Promise<CategoryResponse> => {
+  const empty: CategoryResponse = { animes: [], currentPage: page, totalPages: 0, hasNextPage: false };
+  try {
+    const params = new URLSearchParams({ page: String(page) });
+    return {
+      ...empty,
+      ...unwrapData<Partial<CategoryResponse>>(await apiRequest(`${DONGHUA_PATH}/category/${category}?${params}`)),
+    };
+  } catch {
+    return empty;
   }
 };
 
