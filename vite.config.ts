@@ -12,16 +12,10 @@ export default defineConfig(({ mode }) => {
       host: "::",
       port: 8080,
       proxy: {
-        // Semua endpoint backend AniWan (hianime, comics, auth, tickets) lewat proxy
+        // Semua endpoint backend AniWan (hianime, comics, donghua, auth, tickets) lewat proxy
         // saat dev, supaya tidak terkena CORS.
         "/api/v2": {
           target: proxyTarget,
-          changeOrigin: true,
-          secure: true,
-        },
-        // API lama (Railway) untuk Donghua.
-        "/animexin": {
-          target: env.VITE_LEGACY_API_BASE_URL || "https://web-production-273d.up.railway.app",
           changeOrigin: true,
           secure: true,
         },

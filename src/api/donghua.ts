@@ -1,8 +1,30 @@
-// ─── Donghua: API lama (Railway) /animexin/* ──────────────────────────────────
-// Backend AniWan belum punya Donghua, jadi bagian ini tetap memakai API lama
-// (VITE_LEGACY_API_BASE_URL). Envelope: { success, data: { <key>: ... }, error? }
+// ─── Donghua: backend AniWan /api/v2/animexin/* ──────────────────────────────
+// Scraper Animexin di backend (api-aniwatch-aniwan/src/donghua/animexin.ts),
+// menggantikan API lama di Railway dengan kontrak yang sama.
+// Envelope: { success, data: { <key>: ... }, error? }
 
-import { ApiError, apiRequest, handleApiError, LEGACY_API_BASE_URL } from "./client";
+import { API_BASE_URL, ApiError, apiRequest, handleApiError } from "./client";
+
+const DONGHUA_PATH = "/api/v2/animexin";
+
+/** Cover animexin diblokir bila di-hotlink → lewat proxy gambar backend. */
+export const donghuaImageUrl = (url: string | undefined): string => {
+  if (!url || !/^https:\/\/(www\.)?animexin\.dev\//i.test(url)) return url ?? "";
+  return `${API_BASE_URL}${DONGHUA_PATH}/image?url=${encodeURIComponent(url)}`;
+};
+
+/** Ganti semua field `image` (termasuk di dalam list/objek bertingkat) ke URL proxy. */
+function proxyImages<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(proxyImages) as T;
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, v] of Object.entries(value)) {
+      out[key] = key === "image" && typeof v === "string" ? donghuaImageUrl(v) : proxyImages(v);
+    }
+    return out as T;
+  }
+  return value;
+}
 
 export interface AnimexinBasic {
   title: string;
@@ -96,11 +118,10 @@ export interface AnimexinEpisodeDetails {
 async function getAnimexin<T>(path: string, key: string): Promise<T> {
   try {
     const json = await apiRequest<{ success: boolean; data: Record<string, T>; error?: string }>(
-      `/animexin${path}`,
-      { baseUrl: LEGACY_API_BASE_URL }
+      `${DONGHUA_PATH}${path}`
     );
     if (!json.success) throw new ApiError(json.error || "Gagal memuat donghua", 200, json);
-    return json.data[key];
+    return proxyImages(json.data[key]);
   } catch (error) {
     return handleApiError(error);
   }
@@ -126,10 +147,9 @@ export const searchDonghua = async (query: string): Promise<AnimexinBasic[]> => 
   if (!query.trim()) return [];
   try {
     const json = await apiRequest<{ success: boolean; data: { search_results?: AnimexinBasic[] } }>(
-      `/animexin/search?query=${encodeURIComponent(query)}`,
-      { baseUrl: LEGACY_API_BASE_URL }
+      `${DONGHUA_PATH}/search?query=${encodeURIComponent(query)}`
     );
-    return json.success ? json.data.search_results ?? [] : [];
+    return json.success ? proxyImages(json.data.search_results ?? []) : [];
   } catch (error) {
     return [];
   }

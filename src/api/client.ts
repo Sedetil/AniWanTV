@@ -15,16 +15,6 @@ export const API_BASE_URL = trimSlash(
   import.meta.env.DEV ? "" : import.meta.env.VITE_API_BASE_URL || "https://ani-me.web.id"
 );
 
-/**
- * API lama (Railway) — hanya dipakai untuk Donghua, yang belum ada di backend AniWan.
- * Dev: kosong → lewat proxy Vite (/animexin). Produksi: VITE_LEGACY_API_BASE_URL.
- */
-export const LEGACY_API_BASE_URL = trimSlash(
-  import.meta.env.DEV
-    ? ""
-    : import.meta.env.VITE_LEGACY_API_BASE_URL || "https://web-production-273d.up.railway.app"
-);
-
 // ─── Token login (Firebase ID token) ─────────────────────────────────────────
 // Diisi oleh AuthProvider; client tidak bergantung langsung pada Firebase.
 
@@ -62,7 +52,7 @@ export interface RequestOptions {
   body?: unknown;
   /** "required": wajib login; "optional": kirim token bila ada; false: tanpa token. */
   auth?: "required" | "optional" | false;
-  /** Base URL lain (mis. LEGACY_API_BASE_URL). */
+  /** Base URL lain (default: backend AniWan). */
   baseUrl?: string;
   signal?: AbortSignal;
   /** Tetap terkirim walau halaman sedang ditutup (mis. status offline). */

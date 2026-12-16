@@ -4,7 +4,6 @@ interface ImportMetaEnv {
   /** Base URL backend AniWan untuk build produksi. Default: https://ani-me.web.id */
   readonly VITE_API_BASE_URL?: string;
   /** API lama (Railway) untuk Donghua. */
-  readonly VITE_LEGACY_API_BASE_URL?: string;
   /** Target proxy Vite saat `npm run dev`. Default: https://ani-me.web.id */
   readonly VITE_DEV_PROXY_TARGET?: string;
 
