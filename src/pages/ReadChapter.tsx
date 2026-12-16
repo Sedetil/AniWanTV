@@ -77,6 +77,11 @@ const ReadChapter = () => {
   const [showHint, setShowHint] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [scrollY, setScrollY] = useState(0);
+  // Rasio tinggi/lebar tiap gambar (mode horizontal: halaman biasa vs strip webtoon).
+  const [pageAspect, setPageAspect] = useState<Record<number, number>>({});
+  const horizontalRef = useRef(false);
+  horizontalRef.current = readingMode === "horizontal";
+  const scrollerRef = useRef<HTMLDivElement | null>(null);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["chapterImages", chapterUrl],
@@ -129,32 +134,50 @@ const ReadChapter = () => {
 
   // Tampil/sembunyi kontrol: arah gulir + ketuk layar.
   useEffect(() => {
-    let lastY = window.scrollY;
-    const handleScroll = () => {
-      const y = window.scrollY;
+    // Mode vertikal menggulir window; mode horizontal menggulir tiap slide sendiri.
+    let lastY = 0;
+    let lastSource: EventTarget | null = null;
+    const handleScroll = (event: Event) => {
+      const el =
+        event.target instanceof HTMLElement && event.target.dataset.slide !== undefined ? event.target : null;
+      if (!el && event.target !== document) return;
+      const y = el ? el.scrollTop : window.scrollY;
+      const max = el ? el.scrollHeight - el.clientHeight : document.documentElement.scrollHeight - window.innerHeight;
+      if (event.target !== lastSource) {
+        lastSource = event.target;
+        lastY = y;
+        return;
+      }
       const delta = y - lastY;
-      const nearEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 160;
+      const nearEnd = y >= max - 160;
       if (nearEnd || y < 80) setIsUIVisible(true);
       else if (delta > 12) setIsUIVisible(false);
       else if (delta < -12) setIsUIVisible(true);
       if (Math.abs(delta) > 12 || nearEnd) lastY = y;
     };
 
-    // Ketukan pada halaman komik (bukan pada kontrol/dialog) → toggle kontrol.
+    // Ketukan pada halaman komik (bukan pada kontrol/dialog):
+    // mode horizontal → kiri/kanan pindah halaman, tengah toggle kontrol.
     const handleTap = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       if (!target || target.closest("[data-reader-ui], button, a, input, [role=menu], [role=dialog]")) return;
       if (!target.closest("[data-reader-content]")) return;
+      if (horizontalRef.current) {
+        const x = event.clientX / window.innerWidth;
+        if (x < 0.3) return goToPage.current(-1);
+        if (x > 0.7) return goToPage.current(1);
+      }
       setIsUIVisible((v) => !v);
     };
 
-    window.addEventListener("scroll", handleScroll, { passive: true });
+    document.addEventListener("scroll", handleScroll, { passive: true, capture: true });
     document.addEventListener("click", handleTap);
     return () => {
-      window.removeEventListener("scroll", handleScroll);
+      document.removeEventListener("scroll", handleScroll, { capture: true });
       document.removeEventListener("click", handleTap);
     };
   }, []);
+
 
   // Update progress when chapter loads
   useEffect(() => {
@@ -188,6 +211,16 @@ const ReadChapter = () => {
   const progressComicId = data?.navigation?.chapter_list ? normalizeComicSlug(data.navigation.chapter_list) : "";
   const progressChapterId = data?.title ? normalizeChapterNum(chapterNumberOf(data.title, chapterUrl)) : "";
   const totalPages = data?.images?.length ?? 0;
+  // Pindah halaman di mode horizontal (step: -1 / +1).
+  const goToPage = useRef<(step: number) => void>(() => {});
+  goToPage.current = (step: number) => {
+    const target = Math.min(Math.max(currentPage + step, 1), totalPages || 1);
+    if (target === currentPage) return;
+    const el = document.querySelector<HTMLElement>(`[data-page="${target}"]`);
+    const scroller = scrollerRef.current;
+    if (el && scroller) scroller.scrollTo({ left: el.offsetLeft, behavior: "smooth" });
+  };
+
   const currentPageRef = useRef(1);
   const savedPageRef = useRef(0);
   const resumeTargetRef = useRef<number | null>(null);
@@ -264,8 +297,11 @@ const ReadChapter = () => {
         timer = setTimeout(() => persistReadProgress.current(), 1500);
       },
       // Garis tengah layar: halaman komik bisa jauh lebih tinggi dari viewport,
-      // jadi threshold berbasis rasio tidak pernah tercapai.
-      { rootMargin: "-50% 0px -50% 0px", threshold: 0 }
+      // jadi threshold berbasis rasio tidak pernah tercapai. Mode horizontal memakai
+      // garis tengah vertikal di dalam penggulir slide.
+      readingMode === "horizontal"
+        ? { root: scrollerRef.current, rootMargin: "0px -50% 0px -50%", threshold: 0 }
+        : { rootMargin: "-50% 0px -50% 0px", threshold: 0 }
     );
     document.querySelectorAll("[data-page]").forEach((el) => observer.observe(el));
     const flush = () => persistReadProgress.current();
@@ -278,17 +314,20 @@ const ReadChapter = () => {
     };
   }, [totalPages, chapterUrl, readingMode]);
 
+  // Mode horizontal: panah pindah halaman dulu, baru chapter di halaman pertama/terakhir.
   useHotkeys("left", () => {
+    if (readingMode === "horizontal" && currentPage > 1) return goToPage.current(-1);
     if (data?.navigation?.prev_chapter) {
       navigate(chapterRoute(data.navigation.prev_chapter));
     }
-  }, [data?.navigation?.prev_chapter]);
+  }, [data?.navigation?.prev_chapter, readingMode, currentPage]);
 
   useHotkeys("right", () => {
+    if (readingMode === "horizontal" && currentPage < totalPages) return goToPage.current(1);
     if (data?.navigation?.next_chapter) {
       navigate(chapterRoute(data.navigation.next_chapter));
     }
-  }, [data?.navigation?.next_chapter]);
+  }, [data?.navigation?.next_chapter, readingMode, currentPage, totalPages]);
 
   useHotkeys("esc", () => {
     if (data?.navigation?.chapter_list) {
@@ -348,6 +387,7 @@ const ReadChapter = () => {
     setRetryCount({});
     setImageLoadStatus({});
     setImageErrorStatus({});
+    setPageAspect({});
     setPreloadedImages(new Set());
     return () => retryTimersRef.current.forEach(clearTimeout);
   }, [chapterUrl]);
@@ -484,6 +524,7 @@ const ReadChapter = () => {
     Object.keys(imageLoadStatus).length === data.images.length &&
     Object.values(imageLoadStatus).every(Boolean);
 
+  const horizontal = readingMode === "horizontal";
   const chapterNum = chapterNumberOf(data.title || "", chapterUrl);
   const chapterLabel = chapterNum ? `Chapter ${chapterNum}` : data.title;
   const readPercent =
@@ -555,8 +596,8 @@ const ReadChapter = () => {
                 <div>
                   <p className="mb-2 text-sm font-medium">Keyboard Shortcuts</p>
                   <div className="text-sm text-muted-foreground space-y-1">
-                    <p>← Left Arrow: Previous Chapter</p>
-                    <p>→ Right Arrow: Next Chapter</p>
+                    <p>← Left Arrow: Previous Chapter (horizontal: previous page)</p>
+                    <p>→ Right Arrow: Next Chapter (horizontal: next page)</p>
                     <p>ESC: Return to Chapter List</p>
                     <p>F: Toggle Full Screen</p>
                   </div>
@@ -685,15 +726,44 @@ const ReadChapter = () => {
             </div>
           )}
           
-          <div data-reader-content className={`${readingMode === "horizontal" ? "flex overflow-x-auto snap-x snap-mandatory gap-2 sm:gap-4 pb-4 sm:pb-6" : "space-y-2 sm:space-y-4"}`}>
+          {/* Mode horizontal: penggulir layar penuh; tiap slide setinggi layar dengan
+              gulir vertikal sendiri, jadi setiap halaman dimulai dari atas. */}
+          <div
+            data-reader-content
+            ref={scrollerRef}
+            className={
+              horizontal
+                ? "fixed inset-0 z-0 flex overflow-x-auto overflow-y-hidden snap-x snap-mandatory bg-background [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                : "space-y-2 sm:space-y-4"
+            }
+          >
             {data.images && data.images.length > 0 ? (
-              data.images.map((image, index) => (
+              data.images.map((image, index) => {
+                // Halaman biasa (rasio ≤ 2.2) dimuat utuh setinggi layar; strip webtoon
+                // dibuat selebar layar dan digulir ke bawah di dalam slidenya.
+                const fitPage = horizontal && (pageAspect[index] ?? 0) > 0 && pageAspect[index] <= 2.2;
+                return (
                 <div
                   key={index}
                   data-page={index + 1}
-                  className={`flex justify-center ${readingMode === "horizontal" ? "snap-center min-w-full flex-shrink-0" : ""}`}
+                  {...(horizontal ? { "data-slide": "" } : {})}
+                  className={
+                    horizontal
+                      ? cn(
+                          "h-full w-full shrink-0 snap-center snap-always overflow-y-auto overscroll-contain px-2 sm:px-6",
+                          isFullScreen ? "py-0" : "pt-[4.5rem] sm:pt-20 pb-24",
+                          fitPage ? "flex items-center justify-center" : "flex justify-center"
+                        )
+                      : "flex justify-center"
+                  }
                 >
-                  <div className="relative w-full max-w-[800px] group">
+                  <div
+                    className={cn(
+                      "relative group",
+                      fitPage ? "flex h-full w-full items-center justify-center" : "w-full max-w-[800px]",
+                      horizontal && !fitPage && "h-fit"
+                    )}
+                  >
                     {/* Loading skeleton with retry indicator */}
                     {!imageLoadStatus[index] && !imageErrorStatus[index] && (
                       <div className="relative">
@@ -740,11 +810,18 @@ const ReadChapter = () => {
                       id={`chapter-img-${index}`}
                       src={imageSrc(image.url, index)}
                       alt={image.alt || `Page ${index + 1}`}
-                      className={`w-full h-auto object-contain rounded-md sm:rounded-lg transition-opacity duration-300 ${
+                      className={cn(
+                        "object-contain rounded-md sm:rounded-lg transition-opacity duration-300",
+                        fitPage ? "max-h-full max-w-full w-auto h-auto" : "w-full h-auto",
                         imageLoadStatus[index] ? "opacity-100" : "opacity-0 absolute inset-0"
-                      }`}
+                      )}
                       loading={connectionSpeed === 'slow' ? 'lazy' : 'eager'}
-                      onLoad={() => {
+                      onLoad={(e) => {
+                        const img = e.currentTarget;
+                        if (img.naturalWidth) {
+                          const ratio = img.naturalHeight / img.naturalWidth;
+                          setPageAspect((prev) => (prev[index] === ratio ? prev : { ...prev, [index]: ratio }));
+                        }
                         handleImageLoad(index);
                       }}
                       onError={(e) => {
@@ -758,7 +835,8 @@ const ReadChapter = () => {
                     
                   </div>
                 </div>
-              ))
+                );
+              })
             ) : (
               <div className="text-center text-muted-foreground bg-muted/30 p-6 sm:p-8 rounded-lg">
                 <p>No images available for this chapter.</p>
@@ -791,7 +869,9 @@ const ReadChapter = () => {
                     exit={{ opacity: 0, y: -6 }}
                   >
                     <p className="rounded-full border border-border bg-card/95 px-4 py-1.5 text-xs text-muted-foreground shadow-lg backdrop-blur-md">
-                      Ketuk halaman untuk menampilkan / menyembunyikan kontrol
+                      {horizontal
+                        ? "Ketuk kiri/kanan untuk pindah halaman, tengah untuk kontrol"
+                        : "Ketuk halaman untuk menampilkan / menyembunyikan kontrol"}
                     </p>
                   </motion.div>
                 )}
