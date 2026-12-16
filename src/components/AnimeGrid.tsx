@@ -1,11 +1,12 @@
 
 import React, { useState } from "react";
-import { ChevronLeft, ChevronRight, BookOpen, Star } from "lucide-react";
+import { BookOpen, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
 import AnimeCard from "./AnimeCard";
 import AnimeCardSkeleton from "./AnimeCardSkeleton";
+import PageNumbers from "./PageNumbers";
 import { TopAnime, LatestAnime } from "@/api/animeApi";
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
@@ -66,35 +67,7 @@ const AnimeGrid = ({
   
   return (
     <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <div className="text-2xl font-bold text-foreground">{title}</div>
-        
-        {pagination && pagination.totalPages > 1 && (
-          <div className="flex space-x-2">
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => pagination.onPageChange(pagination.currentPage - 1)}
-              disabled={pagination.currentPage <= 1 || loading}
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </Button>
-            <div className="flex items-center space-x-1 px-2 text-sm">
-              <span className="font-medium">{pagination.currentPage}</span>
-              <span className="text-muted-foreground">/</span>
-              <span className="text-muted-foreground">{pagination.totalPages}</span>
-            </div>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => pagination.onPageChange(pagination.currentPage + 1)}
-              disabled={pagination.currentPage >= pagination.totalPages || loading}
-            >
-              <ChevronRight className="h-4 w-4" />
-            </Button>
-          </div>
-        )}
-      </div>
+      <div className="text-2xl font-bold text-foreground">{title}</div>
       
       <motion.div
         className={cn(
@@ -153,6 +126,15 @@ const AnimeGrid = ({
             })}
       </motion.div>
       
+      {pagination && (
+        <PageNumbers
+          currentPage={pagination.currentPage}
+          totalPages={pagination.totalPages}
+          onPageChange={pagination.onPageChange}
+          disabled={loading}
+        />
+      )}
+
       {!loading && animeList.length === 0 && (
         <div className="py-12 text-center">
           <p className="text-muted-foreground">No content found</p>
