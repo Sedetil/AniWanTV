@@ -27,6 +27,7 @@ import koreaFlag from "@/assets/images/korea-flag.png";
 import chinaFlag from "@/assets/images/china-flag.png";
 import { comicPath } from "@/lib/comicRoutes";
 import ComicServerToggle from "@/components/ComicServerToggle";
+import ChatPreview from "@/components/ChatPreview";
 import { useComicProvider } from "@/hooks/useComicProvider";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -158,6 +159,9 @@ const Index = () => {
             />
           </motion.section>
           
+          {/* Obrolan komunitas (pratinjau chat, sama dengan Beranda aplikasi) */}
+          <ChatPreview />
+
           {/* Latest Releases Section */}
           <motion.section
             initial="hidden"

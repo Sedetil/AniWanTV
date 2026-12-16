@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Bookmark, Calendar, ChevronDown, Menu, Smartphone, Target, X } from "lucide-react";
+import { Bookmark, Calendar, ChevronDown, Heart, Menu, MessageCircle, Smartphone, Target, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CheckInDialog } from "./CheckInDialog";
 import { MissionsDialog } from "./MissionsDialog";
@@ -16,9 +16,10 @@ import { toast } from "sonner";
 import ThemeToggle from "./ThemeToggle";
 import SearchBox from "./SearchBox";
 import AccountMenu from "./AccountMenu";
-import { APP_DOWNLOAD_URL } from "@/lib/constants";
+import { APP_DOWNLOAD_URL, DONATE_URL } from "@/lib/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCheckInStatus } from "@/hooks/useRewards";
+import { useChatMentions } from "@/hooks/useChatMentions";
 
 interface NavItem {
   to: string;
@@ -84,6 +85,8 @@ const Header = () => {
   // Titik merah di ikon check-in bila hari ini belum check-in.
   const { data: checkInStatus } = useCheckInStatus();
   const checkInPending = Boolean(user && checkInStatus?.canCheckIn);
+  // Titik merah di ikon chat bila ada yang me-mention kamu.
+  const chatMentions = useChatMentions();
 
   useEffect(() => {
     const handleScroll = () => setIsScrolled(window.scrollY > 50);
@@ -175,6 +178,15 @@ const Header = () => {
                     <Target className="h-5 w-5" />
                   </Button>
                 </IconLink>
+                <IconLink label={chatMentions ? "Chat Komunitas (ada yang me-mention kamu)" : "Chat Komunitas"}>
+                  <Button variant="ghost" size="icon" asChild className="relative rounded-full">
+                    <Link to="/chat" aria-label="Chat Komunitas"
+                      className={cn(isActive("/chat") && "text-primary")}>
+                      <MessageCircle className="h-5 w-5" />
+                      {chatMentions > 0 && <PendingDot />}
+                    </Link>
+                  </Button>
+                </IconLink>
                 <IconLink label="Bookmark">
                   <Button variant="ghost" size="icon" asChild className="rounded-full">
                     <Link to="/bookmarks" aria-label="Bookmark"
@@ -249,9 +261,21 @@ const Header = () => {
               className={cn(linkClass(false), "flex items-center gap-2 text-left")}>
               <Target className="h-4 w-4" /> Misi Harian
             </button>
+            <Link to="/chat" className={cn(linkClass(isActive("/chat")), "flex items-center gap-2")}>
+              <span className="relative">
+                <MessageCircle className="h-4 w-4" />
+                {chatMentions > 0 && <PendingDot />}
+              </span>
+              Chat Komunitas
+            </Link>
             <Link to="/bookmarks" className={cn(linkClass(isActive("/bookmarks")), "flex items-center gap-2")}>
               <Bookmark className="h-4 w-4" /> Bookmark
             </Link>
+            {/* Donasi dipindah ke sini; slotnya di bottom navigation dipakai Chat. */}
+            <a href={DONATE_URL} target="_blank" rel="noopener noreferrer"
+              className={cn(linkClass(false), "flex items-center gap-2")}>
+              <Heart className="h-4 w-4" /> Donasi
+            </a>
             <div className="flex items-center justify-between pt-4 border-t border-border">
               <a href={APP_DOWNLOAD_URL}
                 className="flex items-center gap-2 text-sm font-medium text-foreground/80 hover:text-primary">

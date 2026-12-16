@@ -6,9 +6,10 @@ import {
   Tv2,
   BookOpen,
   Bookmark,
-  Heart,
+  MessageCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useChatMentions } from "@/hooks/useChatMentions";
 
 interface NavItem {
   id: string;
@@ -20,6 +21,7 @@ interface NavItem {
 
 const BottomNavigation = () => {
   const location = useLocation();
+  const chatMentions = useChatMentions();
   const [activeTab, setActiveTab] = useState(location.pathname);
 
   useEffect(() => {
@@ -51,11 +53,13 @@ const BottomNavigation = () => {
       icon: Bookmark,
       path: "/bookmarks",
     },
+    // Donasi dipindah ke menu ☰ di header.
     {
-      id: "donate",
-      label: "Donate",
-      icon: Heart,
-      path: "https://saweria.co/Alwanpriyanto",
+      id: "chat",
+      label: "Chat",
+      icon: MessageCircle,
+      path: "/chat",
+      badge: chatMentions,
     },
   ];
 
@@ -108,7 +112,7 @@ const BottomNavigation = () => {
                 />
 
                 {/* Notification Badge */}
-                {item.badge && item.badge > 0 && (
+                {!!item.badge && item.badge > 0 && (
                   <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground ring-2 ring-background">
                     {item.badge > 9 ? "9+" : item.badge}
                   </span>
