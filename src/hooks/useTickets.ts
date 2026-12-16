@@ -41,9 +41,30 @@ export const useUnlockEpisode = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: unlockEpisode,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tickets"] });
-      queryClient.invalidateQueries({ queryKey: ["episodeSources"] });
+    onSuccess: async (result, vars) => {
+      if (!result.success) return;
+      await queryClient.cancelQueries({ queryKey: ["tickets"] });
+      // Langsung tandai episode terbuka, jadi video mulai dimuat tanpa menunggu
+      // status tiket diambil ulang dari server.
+      const expiresAt = result.expiresAt ?? new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+      queryClient.setQueriesData<TicketStatus>({ queryKey: ["tickets"] }, (old) => {
+        if (!old) return old;
+        const has = old.activeUnlocks.some((u) => u.episodeId === vars.episodeId);
+        return {
+          ...old,
+          isPremium: old.isPremium || result.isPremium === true,
+          tickets: result.remainingTickets ?? old.tickets,
+          activeUnlocks: has
+            ? old.activeUnlocks
+            : [...old.activeUnlocks, { episodeId: vars.episodeId, animeId: vars.animeId, episodeNumber: vars.episodeNumber, expiresAt }],
+        };
+      });
+      // Buang hasil 403 ("terkunci") lama untuk episode ini lalu muat videonya.
+      void queryClient.resetQueries({
+        queryKey: ["episodeSources"],
+        predicate: (q) => q.queryKey.includes(vars.episodeId),
+      });
+      void queryClient.invalidateQueries({ queryKey: ["tickets"] });
     },
   });
 };
