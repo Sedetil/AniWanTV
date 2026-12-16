@@ -17,8 +17,20 @@ import {
   Music,
   Home,
   Book,
-  Search
+  Search,
+  ArrowLeft,
+  MoreVertical,
+  Rows3,
+  Columns3,
 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useHotkeys } from "react-hotkeys-hook";
 import { Card, CardContent } from "@/components/ui/card";
@@ -59,10 +71,12 @@ const ReadChapter = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [showChapterSearch, setShowChapterSearch] = useState(false);
   
-  // State untuk UI visibility
-  const [isUIVisible, setIsUIVisible] = useState(false); // Start with hidden UI
-  const [lastInteractionTime, setLastInteractionTime] = useState(Date.now());
-  const idleTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  // Kontrol tampil saat dibuka; sembunyi saat gulir ke bawah, muncul lagi saat
+  // gulir ke atas, mendekati akhir chapter, atau saat layar diketuk.
+  const [isUIVisible, setIsUIVisible] = useState(true);
+  const [showHint, setShowHint] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [scrollY, setScrollY] = useState(0);
 
   const { data, isLoading, error, refetch } = useQuery({
     queryKey: ["chapterImages", chapterUrl],
@@ -99,92 +113,46 @@ const ReadChapter = () => {
       }
     }
     
-    // Show hint for first-time users
-    const hasSeenHint = localStorage.getItem('readingModeHintSeen');
-    if (!hasSeenHint) {
-      // Show UI briefly to indicate it's hidden
-      setIsUIVisible(true);
-      setTimeout(() => {
-        setIsUIVisible(false);
+    setIsUIVisible(true);
+    setCurrentPage(1);
+
+    // Petunjuk sekali untuk pembaca baru.
+    if (!localStorage.getItem('readingModeHintSeen')) {
+      setShowHint(true);
+      const t = setTimeout(() => {
+        setShowHint(false);
         localStorage.setItem('readingModeHintSeen', 'true');
-      }, 2000);
+      }, 3500);
+      return () => clearTimeout(t);
     }
   }, [chapterUrl]);
 
-  // Auto-hide UI after idle
+  // Tampil/sembunyi kontrol: arah gulir + ketuk layar.
   useEffect(() => {
-    const showUI = () => {
-      setLastInteractionTime(Date.now());
-      setIsUIVisible(true);
-      
-      // Clear existing timeout
-      if (idleTimeoutRef.current) {
-        clearTimeout(idleTimeoutRef.current);
-      }
-      
-      // Set new timeout to hide UI after 3 seconds of inactivity
-      idleTimeoutRef.current = setTimeout(() => {
-        setIsUIVisible(false);
-      }, 3000);
-    };
-
-    // Handle scroll events - only reset timer, don't show UI
+    let lastY = window.scrollY;
     const handleScroll = () => {
-      // Clear existing timeout
-      if (idleTimeoutRef.current) {
-        clearTimeout(idleTimeoutRef.current);
-      }
-      
-      // Set new timeout to hide UI after 3 seconds of inactivity
-      idleTimeoutRef.current = setTimeout(() => {
-        setIsUIVisible(false);
-      }, 3000);
+      const y = window.scrollY;
+      const delta = y - lastY;
+      const nearEnd = window.innerHeight + y >= document.documentElement.scrollHeight - 160;
+      if (nearEnd || y < 80) setIsUIVisible(true);
+      else if (delta > 12) setIsUIVisible(false);
+      else if (delta < -12) setIsUIVisible(true);
+      if (Math.abs(delta) > 12 || nearEnd) lastY = y;
     };
 
-    // Handle double tap for UI toggle
-    let lastTapTime = 0;
-    let tapTimeout: NodeJS.Timeout | null = null;
-    
-    const handleTap = (event: MouseEvent | TouchEvent) => {
-      const currentTime = Date.now();
-      
-      // Check if this is a double tap (within 300ms)
-      if (currentTime - lastTapTime < 300) {
-        // This is a double tap - show UI
-        if (tapTimeout) {
-          clearTimeout(tapTimeout);
-          tapTimeout = null;
-        }
-        showUI();
-        lastTapTime = currentTime;
-        return;
-      }
-      
-      lastTapTime = currentTime;
-      
-      // Set a timeout to handle single tap if no second tap occurs
-      tapTimeout = setTimeout(() => {
-        // Single tap now does nothing - only double tap shows UI
-        tapTimeout = null;
-      }, 300);
+    // Ketukan pada halaman komik (bukan pada kontrol/dialog) → toggle kontrol.
+    const handleTap = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (!target || target.closest("[data-reader-ui], button, a, input, [role=menu], [role=dialog]")) return;
+      if (!target.closest("[data-reader-content]")) return;
+      setIsUIVisible((v) => !v);
     };
 
-    // Add event listeners
-    window.addEventListener('scroll', handleScroll);
-    document.addEventListener('click', handleTap);
-    document.addEventListener('touchstart', handleTap);
-
-    // Cleanup
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    document.addEventListener("click", handleTap);
     return () => {
-      window.removeEventListener('scroll', handleScroll);
-      document.removeEventListener('click', handleTap);
-      document.removeEventListener('touchstart', handleTap);
-      if (idleTimeoutRef.current) {
-        clearTimeout(idleTimeoutRef.current);
-      }
-      if (tapTimeout) {
-        clearTimeout(tapTimeout);
-      }
+      window.removeEventListener("scroll", handleScroll);
+      document.removeEventListener("click", handleTap);
     };
   }, []);
 
@@ -286,10 +254,11 @@ const ReadChapter = () => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (!resumeDoneRef.current) return;
         const visible = entries.filter((e) => e.isIntersecting);
         if (!visible.length) return;
         const page = Math.max(...visible.map((e) => Number((e.target as HTMLElement).dataset.page) || 1));
+        setCurrentPage(page);
+        if (!resumeDoneRef.current) return;
         currentPageRef.current = page;
         if (timer) clearTimeout(timer);
         timer = setTimeout(() => persistReadProgress.current(), 1500);
@@ -335,8 +304,8 @@ const ReadChapter = () => {
     const handleScroll = () => {
       const scrollTop = window.scrollY;
       const docHeight = document.documentElement.scrollHeight - window.innerHeight;
-      const scrollProgress = (scrollTop / docHeight) * 100;
-      setScrollProgress(scrollProgress);
+      setScrollProgress(docHeight > 0 ? Math.min(100, (scrollTop / docHeight) * 100) : 0);
+      setScrollY(scrollTop);
     };
 
     window.addEventListener("scroll", handleScroll);
@@ -515,6 +484,16 @@ const ReadChapter = () => {
     Object.keys(imageLoadStatus).length === data.images.length &&
     Object.values(imageLoadStatus).every(Boolean);
 
+  const chapterNum = chapterNumberOf(data.title || "", chapterUrl);
+  const chapterLabel = chapterNum ? `Chapter ${chapterNum}` : data.title;
+  const readPercent =
+    readingMode === "horizontal" && totalPages ? (currentPage / totalPages) * 100 : scrollProgress;
+  const atEnd = totalPages > 0 && (readPercent >= 98 || currentPage >= totalPages);
+  const goBack = () => {
+    if (data.navigation?.chapter_list) navigate(comicPath(data.navigation.chapter_list));
+    else navigate(-1);
+  };
+
   const filteredChapters = comicData?.chapters?.filter((chapter) =>
     chapter.title.toLowerCase().includes(searchQuery.toLowerCase())
   );
@@ -522,25 +501,29 @@ const ReadChapter = () => {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {!isFullScreen && (
-        <div className="fixed top-0 left-0 right-0 z-40 bg-background/80 backdrop-blur-sm py-1">
-          <div className="container mx-auto px-4 sm:px-6">
-            <div className="w-full bg-muted rounded-full h-2">
-              <div
-                className="bg-primary h-2 rounded-full transition-all duration-300 ease-out"
-                style={{ width: `${scrollProgress}%` }}
-              ></div>
-            </div>
-          </div>
-        </div>
+        <ReaderTopBar
+          visible={isUIVisible}
+          comicTitle={comicData?.title || (isLoadingComic ? "" : data.title)}
+          chapterLabel={chapterLabel}
+          currentPage={currentPage}
+          totalPages={totalPages}
+          readPercent={readPercent}
+          loadedPercent={allImagesLoaded ? 100 : calculateProgress()}
+          onBack={goBack}
+          onFullscreen={() => setIsFullScreen(true)}
+          onMusic={openLoFiPlaylist}
+          onSettings={() => setShowSettings(true)}
+        />
       )}
-      <main className={`flex-1 ${!isFullScreen ? "pt-16 sm:pt-20 md:pt-24" : "pt-0"} relative`}>
+      <main className={`flex-1 ${!isFullScreen ? "pt-[4.5rem] sm:pt-20 pb-32" : "pt-0"} relative`}>
         {showSettings && (
           <div
-            className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 sm:p-6"
+            data-reader-ui
+            className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4 sm:p-6"
             onClick={() => setShowSettings(false)}
           >
             <div
-              className="bg-background rounded-lg shadow-lg p-4 sm:p-6 max-w-sm sm:max-w-md w-full"
+              className="bg-card border border-border rounded-2xl shadow-xl p-4 sm:p-6 max-w-sm sm:max-w-md w-full"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex justify-between items-center mb-4">
@@ -585,11 +568,12 @@ const ReadChapter = () => {
 
         {showChapterList && comicData && (
           <div
-            className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 sm:p-6"
+            data-reader-ui
+            className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4 sm:p-6"
             onClick={() => setShowChapterList(false)}
           >
             <div
-              className="bg-background rounded-lg shadow-lg p-4 sm:p-6 max-w-sm sm:max-w-md w-full"
+              className="bg-card border border-border rounded-2xl shadow-xl p-4 sm:p-6 max-w-sm sm:max-w-md w-full"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex justify-between items-center mb-4">
@@ -605,7 +589,7 @@ const ReadChapter = () => {
                 <input
                   type="text"
                   placeholder="Search chapters..."
-                  className="w-full p-2 border border-muted rounded-md"
+                  className="w-full rounded-full border border-border bg-muted/50 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -644,137 +628,7 @@ const ReadChapter = () => {
             </div>
           </div>
         )}
-        {!allImagesLoaded && data.images && data.images.length > 0 && !isFullScreen && (
-          <div className="fixed top-0 left-0 right-0 z-40 bg-background/80 backdrop-blur-sm py-1">
-            <div className="container mx-auto px-4 sm:px-6">
-              <div className="w-full bg-muted rounded-full h-2">
-                <div
-                  className="bg-primary h-2 rounded-full transition-all duration-300 ease-out"
-                  style={{ width: `${calculateProgress()}%` }}
-                ></div>
-              </div>
-            </div>
-          </div>
-        )}
         <div className={`container mx-auto px-2 sm:px-4 md:px-6 ${isFullScreen ? "max-w-full px-0" : "py-4 sm:py-6 md:py-8"}`}>
-          {!isFullScreen && (
-            <AnimatePresence>
-              {isUIVisible && (
-                <motion.div
-                  className={`flex flex-wrap justify-between items-center mb-4 sm:mb-6 sticky top-0 bg-background/95 backdrop-blur-sm z-30 py-2 sm:py-3 gap-2 px-2 sm:px-4 rounded-lg shadow-sm`}
-                  initial={{ opacity: 0, y: -10 }}
-                  animate={{
-                    opacity: 1,
-                    y: 0,
-                    transition: { duration: 0.3, ease: "easeOut" }
-                  }}
-                  exit={{
-                    opacity: 0,
-                    y: -10,
-                    transition: { duration: 0.2, ease: "easeIn" }
-                  }}
-                >
-              <div className="flex items-center gap-2 min-w-0 flex-shrink-0">
-                <h1 className="text-lg sm:text-xl md:text-2xl font-bold truncate max-w-[120px] sm:max-w-[200px] md:max-w-[300px]">
-                  {data.title}
-                </h1>
-              </div>
-              <div className="flex gap-1 sm:gap-2 items-center flex-wrap flex-grow justify-end">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 sm:h-8 sm:w-8"
-                  onClick={() => setIsFullScreen(true)}
-                  title="Enter Full Screen"
-                >
-                  <Maximize2 className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 sm:h-8 sm:w-8"
-                  onClick={openLoFiPlaylist}
-                  title="Play Lo-Fi Music"
-                >
-                  <Music className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 sm:h-8 sm:w-8"
-                  onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-                  title="Scroll to Top"
-                >
-                  <ArrowUp className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 sm:h-8 sm:w-8"
-                  onClick={() => setShowSettings(true)}
-                  title="Settings"
-                >
-                  <Settings className="h-4 w-4" />
-                </Button>
-                {data.navigation?.prev_chapter && (
-                  <Link
-                    to={chapterRoute(data.navigation.prev_chapter)}
-                    onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-                  >
-                    <Button variant="outline" size="sm" className="h-7 sm:h-8 text-xs">
-                      <ChevronLeft className="h-4 w-4 sm:mr-1" />
-                      <span className="hidden sm:inline">Previous</span>
-                    </Button>
-                  </Link>
-                )}
-                {data.navigation?.chapter_list && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="h-7 sm:h-8 text-xs"
-                    onClick={() => setShowChapterList(true)}
-                  >
-                    <List className="h-4 w-4 sm:mr-1" />
-                    <span className="hidden sm:inline">Chapters</span>
-                  </Button>
-                )}
-                {data.navigation?.next_chapter && (
-                  <Link
-                    to={chapterRoute(data.navigation.next_chapter)}
-                    onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-                  >
-                    <Button variant="default" size="sm" className="h-7 sm:h-8 text-xs">
-                      <span className="hidden sm:inline">Next</span>
-                      <ChevronRight className="h-4 w-4 sm:ml-1" />
-                    </Button>
-                  </Link>
-                )}
-                <Link to="/">
-                  <Button variant="outline" size="sm" className="h-7 sm:h-8 text-xs">
-                    <Home className="h-4 w-4 sm:mr-1" />
-                    <span className="hidden sm:inline">Home</span>
-                  </Button>
-                </Link>
-              </div>
-              {/* Show hint for first-time users */}
-              {!localStorage.getItem('readingModeHintSeen') && (
-                <motion.div
-                  className="absolute -bottom-8 left-0 right-0 text-center"
-                  initial={{ opacity: 0, y: 5 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: 5 }}
-                  transition={{ duration: 0.3, delay: 0.5 }}
-                >
-                  <p className="text-xs text-muted-foreground bg-background/80 backdrop-blur-sm rounded-full px-3 py-1 inline-block shadow-sm">
-                    Double-click: Show/Hide UI
-                  </p>
-                </motion.div>
-              )}
-                </motion.div>
-              )}
-            </AnimatePresence>
-          )}
-          
           {/* Chapter Search Bar */}
           {showChapterSearch && !isFullScreen && (
             <div className="mb-4 sm:mb-6 bg-muted/30 p-3 sm:p-4 rounded-lg">
@@ -831,7 +685,7 @@ const ReadChapter = () => {
             </div>
           )}
           
-          <div className={`${readingMode === "horizontal" ? "flex overflow-x-auto snap-x snap-mandatory gap-2 sm:gap-4 pb-4 sm:pb-6" : "space-y-2 sm:space-y-4"}`}>
+          <div data-reader-content className={`${readingMode === "horizontal" ? "flex overflow-x-auto snap-x snap-mandatory gap-2 sm:gap-4 pb-4 sm:pb-6" : "space-y-2 sm:space-y-4"}`}>
             {data.images && data.images.length > 0 ? (
               data.images.map((image, index) => (
                 <div
@@ -912,113 +766,44 @@ const ReadChapter = () => {
             )}
           </div>
           {!isFullScreen && (
-            <AnimatePresence>
-              {isUIVisible && (
-                <motion.div
-                  className={`fixed bottom-2 sm:bottom-4 left-2 right-2 sm:left-4 sm:right-4 bg-background/95 backdrop-blur-sm z-50 py-2 sm:py-3 px-3 sm:px-4 rounded-lg shadow-lg`}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{
-                    opacity: 1,
-                    y: 0,
-                    transition: { duration: 0.3, ease: "easeOut" }
-                  }}
-                  exit={{
-                    opacity: 0,
-                    y: 10,
-                    transition: { duration: 0.2, ease: "easeIn" }
-                  }}
-                >
-              <div className="flex justify-between items-center max-w-4xl mx-auto">
-                <div>
-                  {data.navigation?.prev_chapter ? (
-                    <Link
-                      to={chapterRoute(data.navigation.prev_chapter)}
-                      onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-                    >
-                      <Button variant="outline" size="sm" className="h-8 sm:h-9 text-xs sm:text-sm">
-                        <ChevronLeft className="h-4 w-4 mr-1" />
-                        <span className="hidden sm:inline">Previous</span>
-                      </Button>
-                    </Link>
-                  ) : (
-                    <div className="w-16 sm:w-20"></div>
-                  )}
-                </div>
-                <div className="flex gap-1 sm:gap-2">
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    className="h-8 w-8 sm:h-9 sm:w-9"
-                    onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-                    title="Scroll to Top"
+            <>
+              <ReaderDock
+                visible={isUIVisible}
+                prevTo={data.navigation?.prev_chapter ? chapterRoute(data.navigation.prev_chapter) : null}
+                nextTo={data.navigation?.next_chapter ? chapterRoute(data.navigation.next_chapter) : null}
+                atEnd={atEnd}
+                hasChapterList={!!data.navigation?.chapter_list}
+                readingMode={readingMode}
+                currentPage={currentPage}
+                totalPages={totalPages}
+                onChapters={() => setShowChapterList(true)}
+                onToggleMode={() => setReadingMode((m) => (m === "vertical" ? "horizontal" : "vertical"))}
+                onFullscreen={() => setIsFullScreen(true)}
+              />
+              <ReaderRail visible={isUIVisible} showTop={scrollY > 600} />
+              <AnimatePresence>
+                {showHint && (
+                  <motion.div
+                    data-reader-ui
+                    className="pointer-events-none fixed inset-x-0 top-24 z-50 flex justify-center px-4"
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
                   >
-                    <ArrowUp className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    className="h-8 w-8 sm:h-9 sm:w-9"
-                    onClick={() => setIsFullScreen(true)}
-                    title="Enter Full Screen"
-                  >
-                    <Maximize2 className="h-4 w-4" />
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="icon"
-                    className="h-8 w-8 sm:h-9 sm:w-9"
-                    onClick={openLoFiPlaylist}
-                    title="Play Lo-Fi Music"
-                  >
-                    <Music className="h-4 w-4" />
-                  </Button>
-                  {data.navigation?.chapter_list && (
-                    <Button
-                      variant="secondary"
-                      size="icon"
-                      className="h-8 w-8 sm:h-9 sm:w-9"
-                      title="Chapter List"
-                      onClick={() => setShowChapterList(true)}
-                    >
-                      <Menu className="h-4 w-4" />
-                    </Button>
-                  )}
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 sm:h-9 sm:w-9"
-                    onClick={() => setShowSettings(true)}
-                    title="Settings"
-                  >
-                    <Settings className="h-4 w-4" />
-                  </Button>
-                </div>
-                <div>
-                  {data.navigation?.next_chapter ? (
-                    <Link
-                      to={chapterRoute(data.navigation.next_chapter)}
-                      onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
-                    >
-                      <Button variant="default" size="sm" className="h-8 sm:h-9 text-xs sm:text-sm">
-                        <span className="hidden sm:inline">Next</span>
-                        <ChevronRight className="h-4 w-4 ml-1" />
-                      </Button>
-                    </Link>
-                  ) : (
-                    <div className="w-16 sm:w-20"></div>
-                  )}
-                </div>
-              </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                    <p className="rounded-full border border-border bg-card/95 px-4 py-1.5 text-xs text-muted-foreground shadow-lg backdrop-blur-md">
+                      Ketuk halaman untuk menampilkan / menyembunyikan kontrol
+                    </p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </>
           )}
           {isFullScreen && (
-            <div className="fixed top-2 sm:top-4 right-2 sm:right-4 z-50">
+            <div data-reader-ui className="fixed top-2 sm:top-4 right-2 sm:right-4 z-50">
               <Button
                 variant="secondary"
                 size="icon"
-                className="h-8 w-8 sm:h-10 sm:w-10 bg-background/95 backdrop-blur-sm"
+                className="h-9 w-9 sm:h-10 sm:w-10 rounded-full border border-border bg-card/90 backdrop-blur-md"
                 onClick={() => setIsFullScreen(false)}
                 title="Exit Full Screen"
               >
@@ -1029,6 +814,285 @@ const ReadChapter = () => {
         </div>
       </main>
     </div>
+  );
+};
+
+/* ───────────────────────── Kontrol pembaca ───────────────────────── */
+
+const slide = (from: "top" | "bottom" | "right") => ({
+  initial: { opacity: 0, ...(from === "right" ? { x: 16 } : { y: from === "top" ? -16 : 16 }) },
+  animate: { opacity: 1, x: 0, y: 0, transition: { duration: 0.25, ease: "easeOut" } },
+  exit: {
+    opacity: 0,
+    ...(from === "right" ? { x: 16 } : { y: from === "top" ? -16 : 16 }),
+    transition: { duration: 0.18, ease: "easeIn" },
+  },
+});
+
+/** Bar atas: kembali, judul + chapter, halaman, menu lainnya, dan garis progres. */
+const ReaderTopBar = ({
+  visible,
+  comicTitle,
+  chapterLabel,
+  currentPage,
+  totalPages,
+  readPercent,
+  loadedPercent,
+  onBack,
+  onFullscreen,
+  onMusic,
+  onSettings,
+}: {
+  visible: boolean;
+  comicTitle: string;
+  chapterLabel: string;
+  currentPage: number;
+  totalPages: number;
+  readPercent: number;
+  loadedPercent: number;
+  onBack: () => void;
+  onFullscreen: () => void;
+  onMusic: () => void;
+  onSettings: () => void;
+}) => (
+  <div data-reader-ui className="fixed inset-x-0 top-0 z-50">
+    <AnimatePresence initial={false}>
+      {visible && (
+        <motion.div
+          {...slide("top")}
+          className="border-b border-border/60 bg-gradient-to-b from-background via-background/95 to-background/80 backdrop-blur-md"
+        >
+          <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-3 sm:h-[4.5rem] sm:px-5">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onBack}
+              aria-label="Kembali ke detail komik"
+              className="h-10 w-10 shrink-0 rounded-xl bg-muted/60 text-primary hover:bg-muted"
+            >
+              <ArrowLeft className="h-5 w-5" />
+            </Button>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold sm:text-base">{comicTitle || chapterLabel}</p>
+              {comicTitle && <p className="truncate text-xs text-muted-foreground sm:text-sm">{chapterLabel}</p>}
+            </div>
+            {totalPages > 0 && (
+              <span className="hidden shrink-0 rounded-full border border-border bg-muted/50 px-3 py-1 text-xs font-medium tabular-nums text-muted-foreground sm:inline">
+                Hal. <span className="text-foreground">{currentPage}</span> / {totalPages}
+              </span>
+            )}
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label="Menu lainnya"
+                  className="h-10 w-10 shrink-0 rounded-xl bg-muted/60 hover:bg-muted"
+                >
+                  <MoreVertical className="h-5 w-5" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-[200px] rounded-xl">
+                <DropdownMenuItem onClick={onFullscreen}>
+                  <Maximize2 className="mr-2 h-4 w-4" /> Layar penuh
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onMusic}>
+                  <Music className="mr-2 h-4 w-4" /> Musik Lo-Fi
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onSettings}>
+                  <Settings className="mr-2 h-4 w-4" /> Pengaturan baca
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/">
+                    <Home className="mr-2 h-4 w-4" /> Beranda
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+    {/* Garis progres selalu terlihat: tipis = gambar termuat, tebal = posisi baca. */}
+    <div className="relative h-[3px] w-full bg-muted/40">
+      <div
+        className="absolute inset-y-0 left-0 bg-primary/25 transition-[width] duration-500"
+        style={{ width: `${loadedPercent}%` }}
+      />
+      <div
+        className="absolute inset-y-0 left-0 bg-primary shadow-[0_0_8px_hsl(var(--primary))] transition-[width] duration-200"
+        style={{ width: `${readPercent}%` }}
+      />
+    </div>
+  </div>
+);
+
+/** Cincin progres halaman di tengah dock. */
+const PageRing = ({ current, total }: { current: number; total: number }) => {
+  const r = 17;
+  const c = 2 * Math.PI * r;
+  const pct = total ? Math.min(1, current / total) : 0;
+  return (
+    <div className="relative grid h-12 w-12 shrink-0 place-items-center" title={`Halaman ${current} dari ${total}`}>
+      <svg viewBox="0 0 40 40" className="absolute inset-0 h-full w-full -rotate-90">
+        <circle cx="20" cy="20" r={r} fill="none" strokeWidth="3" className="stroke-muted" />
+        <circle
+          cx="20"
+          cy="20"
+          r={r}
+          fill="none"
+          strokeWidth="3"
+          strokeLinecap="round"
+          className="stroke-primary transition-[stroke-dashoffset] duration-300"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - pct)}
+        />
+      </svg>
+      <span className="text-[11px] font-semibold leading-none tabular-nums">
+        {current}
+        <span className="block text-center text-[9px] font-normal text-muted-foreground">/{total}</span>
+      </span>
+    </div>
+  );
+};
+
+const DockAction = ({
+  icon: Icon,
+  label,
+  onClick,
+  active,
+}: {
+  icon: React.ElementType;
+  label: string;
+  onClick: () => void;
+  active?: boolean;
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    className={cn(
+      "flex min-w-[46px] flex-col items-center gap-1 rounded-2xl px-1 py-1.5 sm:px-2 text-[11px] font-medium transition-colors sm:min-w-[64px] sm:text-xs",
+      active ? "text-primary" : "text-foreground/80 hover:bg-muted/60 hover:text-foreground"
+    )}
+  >
+    <Icon className="h-5 w-5" />
+    {label}
+  </button>
+);
+
+/** Dock bawah berbentuk pill: navigasi chapter + aksi baca. */
+const ReaderDock = ({
+  visible,
+  prevTo,
+  nextTo,
+  atEnd,
+  hasChapterList,
+  readingMode,
+  currentPage,
+  totalPages,
+  onChapters,
+  onToggleMode,
+  onFullscreen,
+}: {
+  visible: boolean;
+  prevTo: string | null;
+  nextTo: string | null;
+  atEnd: boolean;
+  hasChapterList: boolean;
+  readingMode: "vertical" | "horizontal";
+  currentPage: number;
+  totalPages: number;
+  onChapters: () => void;
+  onToggleMode: () => void;
+  onFullscreen: () => void;
+}) => {
+  const toTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
+  const navBtn = "grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors";
+  return (
+    <AnimatePresence initial={false}>
+      {visible && (
+        <motion.div
+          data-reader-ui
+          {...slide("bottom")}
+          className="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 flex justify-center px-3"
+        >
+          <div className="flex items-center gap-1 rounded-full border border-border bg-card/90 p-1.5 shadow-2xl shadow-black/40 backdrop-blur-xl">
+            {prevTo ? (
+              <Link to={prevTo} onClick={toTop} aria-label="Chapter sebelumnya" className={cn(navBtn, "hover:bg-muted")}>
+                <ChevronLeft className="h-5 w-5" />
+              </Link>
+            ) : (
+              <span aria-hidden className={cn(navBtn, "text-muted-foreground/40")}>
+                <ChevronLeft className="h-5 w-5" />
+              </span>
+            )}
+            <span className="mx-0.5 h-8 w-px bg-border" />
+            {hasChapterList && <DockAction icon={List} label="Chapter" onClick={onChapters} />}
+            <DockAction
+              icon={readingMode === "vertical" ? Rows3 : Columns3}
+              label={readingMode === "vertical" ? "Vertikal" : "Horizontal"}
+              onClick={onToggleMode}
+            />
+            {totalPages > 0 && (
+              <div className="hidden px-0.5 min-[370px]:block">
+                <PageRing current={currentPage} total={totalPages} />
+              </div>
+            )}
+            <DockAction icon={Maximize2} label="Penuh" onClick={onFullscreen} />
+            <span className="mx-0.5 h-8 w-px bg-border" />
+            {nextTo ? (
+              <Link
+                to={nextTo}
+                onClick={toTop}
+                aria-label="Chapter berikutnya"
+                className={cn(
+                  "flex h-11 shrink-0 items-center justify-center gap-1 rounded-full bg-primary text-primary-foreground transition-all duration-300 hover:bg-primary/90",
+                  atEnd ? "px-4 shadow-[0_0_18px_hsl(var(--primary)/0.55)]" : "w-11"
+                )}
+              >
+                {atEnd && <span className="whitespace-nowrap text-xs font-semibold">Lanjut</span>}
+                <ChevronRight className="h-5 w-5" />
+              </Link>
+            ) : (
+              <span aria-hidden className={cn(navBtn, "text-muted-foreground/40")}>
+                <ChevronRight className="h-5 w-5" />
+              </span>
+            )}
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
+/** Tombol melayang di kanan: beranda + kembali ke atas. */
+const ReaderRail = ({ visible, showTop }: { visible: boolean; showTop: boolean }) => {
+  const btn =
+    "grid h-12 w-12 place-items-center rounded-full border border-border bg-card/90 text-foreground shadow-xl shadow-black/30 backdrop-blur-xl transition-colors hover:text-primary";
+  return (
+    <AnimatePresence initial={false}>
+      {visible && (
+        // Posisi di wrapper statis: transform framer-motion menimpa kelas translate Tailwind.
+        <div data-reader-ui className="fixed bottom-24 right-3 z-50 sm:bottom-auto sm:right-5 sm:top-1/2 sm:-translate-y-1/2">
+        <motion.div {...slide("right")} className="flex flex-col gap-3">
+          <Link to="/" aria-label="Beranda" className={btn}>
+            <Home className="h-5 w-5" />
+          </Link>
+          {showTop && (
+            <button
+              type="button"
+              aria-label="Kembali ke atas"
+              onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+              className={btn}
+            >
+              <ArrowUp className="h-5 w-5" />
+            </button>
+          )}
+        </motion.div>
+        </div>
+      )}
+    </AnimatePresence>
   );
 };
 
