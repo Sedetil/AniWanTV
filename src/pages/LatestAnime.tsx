@@ -28,8 +28,8 @@ const LatestAnime = () => {
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
-      <main className="flex-1 pt-24">
-        <div className="container mx-auto px-4 py-8">
+      <main className="flex-1 pt-16 sm:pt-20 md:pt-24">
+        <div className="container mx-auto px-3 sm:px-4 py-4 sm:py-6 md:py-8">
           <AnimeGrid
             title="Latest Anime Releases"
             animeList={data?.anime_list || []}
