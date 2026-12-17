@@ -50,6 +50,7 @@ const POPUP_UNAVAILABLE = new Set([
 
 /** Query yang isinya berbeda per akun; dibuang setiap kali akun berganti. */
 const USER_SCOPED_QUERIES = new Set([
+  "cosmeticsMe",
   "tickets",
   "episodeSources",
   "watchProgress",

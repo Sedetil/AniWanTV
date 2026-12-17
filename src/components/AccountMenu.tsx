@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { Crown, Flame, LogOut, Ticket, User as UserIcon, UserCircle } from "lucide-react";
+import { Crown, Flame, LogOut, Sparkles, Ticket, User as UserIcon, UserCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -75,6 +75,11 @@ const AccountMenu = () => {
         <DropdownMenuItem asChild>
           <Link to="/profile">
             <UserCircle className="mr-2 h-4 w-4" /> Profil saya
+          </Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <Link to="/koleksi">
+            <Sparkles className="mr-2 h-4 w-4" /> Level & Koleksi
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem

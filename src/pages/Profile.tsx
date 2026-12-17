@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Camera, CalendarCheck, Crown, Flame, ImagePlus, Loader2, LogOut, Medal, Pencil, Target, Ticket } from "lucide-react";
+import { Camera, CalendarCheck, ChevronRight, Crown, Flame, ImagePlus, Loader2, LogOut, Medal, Pencil, Sparkles, Target, Ticket } from "lucide-react";
 import { toast } from "sonner";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -16,6 +16,8 @@ import { ContinueCard } from "@/components/ContinueRow";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsPremium, useTicketStatus } from "@/hooks/useTickets";
 import { useCheckInStatus } from "@/hooks/useRewards";
+import { useMyProgress } from "@/hooks/useCosmetics";
+import { LevelBadge } from "@/components/cosmetics/Cosmetics";
 import { getContinueList } from "@/services/continueList";
 import { PhotoError, uploadProfileImage, type PhotoKind } from "@/services/profilePhoto";
 import { ApiError } from "@/api/client";
@@ -178,6 +180,8 @@ const Profile = () => {
         <input ref={coverInput} type="file" accept="image/*" className="hidden" onChange={(e) => handleFile("cover", e)} />
       </section>
 
+      <LevelLink />
+
       {/* ─── Status akun ───────────────────────────────────────────────── */}
       <section className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatCard
@@ -300,6 +304,38 @@ const Shell = ({ children }: { children: React.ReactNode }) => (
     <Footer />
   </div>
 );
+
+/** Ringkasan level → halaman Level & Koleksi. */
+const LevelLink = () => {
+  const { data } = useMyProgress();
+  const span = data ? data.nextLevelXp - data.levelXp : 0;
+  const pct = data && span > 0 ? Math.min(100, ((data.xp - data.levelXp) / span) * 100) : 0;
+  const ready = data?.week.challenges.filter((c) => !c.claimed && c.progress >= c.target).length ?? 0;
+  return (
+    <Link
+      to="/koleksi"
+      className="mt-6 flex items-center gap-4 rounded-xl border border-border bg-card p-4 transition-colors hover:border-primary/60"
+    >
+      <Sparkles className="h-6 w-6 shrink-0 text-primary" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <span className="font-semibold">Level & Koleksi</span>
+          {data && <LevelBadge level={data.level} className="px-1.5 text-xs" />}
+          {ready > 0 && (
+            <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-500">{ready} hadiah siap diklaim</span>
+          )}
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
+          <div className="h-full rounded-full bg-gradient-to-r from-primary to-orange-400" style={{ width: `${pct}%` }} />
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          {data ? `${data.xp - data.levelXp}/${span} XP ke Lv.${data.level + 1} · tantangan mingguan & item kosmetik` : "Tantangan mingguan & item kosmetik"}
+        </p>
+      </div>
+      <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" />
+    </Link>
+  );
+};
 
 const StatCard = ({
   icon,

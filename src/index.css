@@ -180,3 +180,19 @@
     }
   }
 }
+
+/* ─── Kosmetik (components/cosmetics) ─── */
+@keyframes cos-shift { from { background-position: 0% 50%; } to { background-position: 200% 50%; } }
+@keyframes cos-spin { to { transform: rotate(360deg); } }
+@keyframes cos-pulse { 0%, 100% { box-shadow: 0 0 6px var(--cos-glow); } 50% { box-shadow: 0 0 18px var(--cos-glow); } }
+@keyframes cos-aurora {
+  0%, 100% { transform: translate(0, 0) scale(1); }
+  50% { transform: translate(25%, 10%) scale(1.25); }
+}
+.cos-shift { animation: cos-shift 4s linear infinite; }
+.cos-spin { animation: cos-spin 4s linear infinite; }
+.cos-pulse { animation: cos-pulse 2.4s ease-in-out infinite; }
+.cos-aurora { animation: cos-aurora 12s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .cos-motion { animation: none !important; }
+}

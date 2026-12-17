@@ -7,6 +7,8 @@ import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
+import { usePublicCosmetics } from "@/hooks/useCosmetics";
+import { AvatarFrame, CoverEffect, LevelBadge, StyledName, TitleBadge } from "@/components/cosmetics/Cosmetics";
 import {
   fetchPublicFavorites,
   fetchPublicProfile,
@@ -54,6 +56,9 @@ const UserProfile = () => {
     enabled: enabled && Boolean(profile.data),
     staleTime: 60_000,
   });
+  const cosmeticsMap = usePublicCosmetics(uid ? [uid] : []);
+  const cosmetics = cosmeticsMap[uid];
+  const equipped = cosmetics?.equipped ?? {};
 
   // Rules Firestore: data users/{uid} hanya untuk yang login (sama dengan aplikasi).
   if (!loading && !user) {
@@ -110,14 +115,24 @@ const UserProfile = () => {
     <Shell>
       <section className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="relative h-36 md:h-56 bg-gradient-to-br from-primary/40 via-primary/10 to-background">
-          {p.coverUrl && <img src={p.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+          {equipped.cover ? (
+            <CoverEffect item={equipped.cover} />
+          ) : (
+            p.coverUrl && <img src={p.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+          )}
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
         </div>
         <div className="px-4 pb-5 md:px-6 flex flex-col sm:flex-row sm:items-end gap-4 -mt-12 md:-mt-14 relative">
-          <ProfilePhoto name={p.username} photo={p.photoUrl} />
+          <AvatarFrame item={equipped.frame} thickness={3} className="self-start">
+            <ProfilePhoto name={p.username} photo={p.photoUrl} />
+          </AvatarFrame>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate text-2xl md:text-3xl font-bold">{p.username}</h1>
+              <h1 className="truncate text-2xl md:text-3xl font-bold">
+                <StyledName item={equipped.name_color}>{p.username}</StyledName>
+              </h1>
+              <LevelBadge level={cosmetics?.level} className="px-1.5 text-xs" />
+              <TitleBadge item={equipped.title} />
               {p.role && p.role !== "user" && (
                 <span className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${roleClass(p.role)}`}>{p.role}</span>
               )}

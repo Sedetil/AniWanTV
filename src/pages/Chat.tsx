@@ -2,6 +2,10 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { publicProfilePath } from "@/services/publicProfile";
+import type { PublicCosmetics } from "@/api/cosmetics";
+import { usePublicCosmetics } from "@/hooks/useCosmetics";
+import { AvatarFrame, LevelBadge, StyledName, TitleBadge } from "@/components/cosmetics/Cosmetics";
+import { bubbleStyle } from "@/components/cosmetics/style";
 import { ArrowDown, ArrowLeft, AtSign, BadgeCheck, Copy, CornerUpLeft, Loader2, LogIn, MessageCircle, Send, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import Header from "@/components/Header";
@@ -231,6 +235,9 @@ const RoomView = ({ room, onBack }: { room: ChatRoom; onBack?: () => void }) => 
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
   };
 
+  const senderIds = useMemo(() => (messages ?? []).map((m) => m.userId), [messages]);
+  const cosmetics = usePublicCosmetics(senderIds);
+
   const members = useMemo(() => {
     const seen = new Map<string, ChatMention>();
     [...(messages || [])].reverse().forEach((m) => {
@@ -319,6 +326,7 @@ const RoomView = ({ room, onBack }: { room: ChatRoom; onBack?: () => void }) => 
                 <MessageBubble
                   msg={msg}
                   profile={profiles[msg.userId]}
+                  cosmetics={msg.userId ? cosmetics[msg.userId] : undefined}
                   isMe={msg.userId === user?.uid}
                   uid={user?.uid}
                   grouped={Boolean(grouped)}
@@ -444,6 +452,7 @@ const MessageText = ({ content, mentions, isMe }: { content: string; mentions: C
 const MessageBubble = ({
   msg,
   profile,
+  cosmetics,
   isMe,
   uid,
   grouped,
@@ -455,6 +464,7 @@ const MessageBubble = ({
 }: {
   msg: ChatMessage;
   profile?: ChatUserProfile;
+  cosmetics?: PublicCosmetics;
   isMe: boolean;
   uid?: string;
   grouped: boolean;
@@ -470,6 +480,10 @@ const MessageBubble = ({
   const role = profile?.role ?? msg.role;
   const mentionsMe = Boolean(uid && msg.mentions.some((m) => m.userId === uid));
   const reactions = Object.entries(msg.reactions);
+  const equipped = cosmetics?.equipped ?? {};
+  const bubble = bubbleStyle(equipped.bubble);
+  // Teks terang di atas bubble berwarna (milik sendiri atau bubble kosmetik).
+  const light = isMe || Boolean(bubble);
 
   return (
     <div className={cn("flex items-end gap-2", isMe ? "justify-end" : "justify-start", grouped ? "mt-1" : "mt-3")}>
@@ -478,7 +492,9 @@ const MessageBubble = ({
           <span className="w-8 shrink-0" />
         ) : msg.userId ? (
           <Link to={publicProfilePath(msg.userId)} className="mb-5 shrink-0 rounded-full" aria-label={`Profil ${name}`}>
-            <Avatar name={name} photo={photo} className="h-8 w-8" />
+            <AvatarFrame item={equipped.frame}>
+              <Avatar name={name} photo={photo} className="h-8 w-8" />
+            </AvatarFrame>
           </Link>
         ) : (
           <Avatar name={name} photo={photo} className="mb-5 h-8 w-8 shrink-0" />
@@ -490,9 +506,11 @@ const MessageBubble = ({
           tabIndex={0}
           onClick={onSelect}
           onKeyDown={(e) => e.key === "Enter" && onSelect()}
+          style={bubble?.style}
           className={cn(
             "cursor-pointer rounded-2xl px-3.5 py-2 text-sm shadow-sm transition-[box-shadow] [overflow-wrap:anywhere]",
-            isMe ? "rounded-br-md bg-primary text-primary-foreground" : "rounded-bl-md border border-border/60 bg-card",
+            isMe ? "rounded-br-md" : "rounded-bl-md",
+            bubble ? cn("border", bubble.className) : isMe ? "bg-primary text-primary-foreground" : "border border-border/60 bg-card",
             mentionsMe && !isMe && "ring-1 ring-primary/60",
             selected && "ring-2 ring-primary/70"
           )}
@@ -500,13 +518,14 @@ const MessageBubble = ({
           {!grouped && (
             <div className={cn("mb-0.5 flex items-center gap-1.5", isMe && "flex-row-reverse")}>
               {role && <span className={cn("rounded px-1.5 py-px text-[9px] font-bold uppercase", roleClass(role))}>{role}</span>}
+              <LevelBadge level={cosmetics?.level} />
               {!isMe && msg.userId ? (
                 <Link
                   to={publicProfilePath(msg.userId)}
                   onClick={(e) => e.stopPropagation()}
-                  className={cn("text-xs font-bold hover:underline", premium ? "text-yellow-400" : "text-sky-300")}
+                  className={cn("text-xs font-bold hover:opacity-80", premium ? "text-yellow-400" : light ? "text-white" : "text-sky-300")}
                 >
-                  {name}
+                  <StyledName item={equipped.name_color}>{name}</StyledName>
                 </Link>
               ) : (
                 <span className={cn("text-xs font-bold", isMe ? "text-primary-foreground/90" : premium ? "text-yellow-400" : "text-sky-300")}>
@@ -514,18 +533,19 @@ const MessageBubble = ({
                 </span>
               )}
               {premium && !isMe && <BadgeCheck className="h-3.5 w-3.5 text-sky-400" aria-label="Premium" />}
+              <TitleBadge item={equipped.title} />
             </div>
           )}
           {msg.replyTo && (
-            <div className={cn("mb-1.5 rounded-lg border-l-2 px-2 py-1 text-xs", isMe ? "border-white/70 bg-black/15" : "border-primary bg-muted/60")}>
+            <div className={cn("mb-1.5 rounded-lg border-l-2 px-2 py-1 text-xs", light ? "border-white/70 bg-black/15" : "border-primary bg-muted/60")}>
               <p className="font-semibold">{msg.replyTo.username}</p>
               <p className="line-clamp-2 opacity-80">{msg.replyTo.content}</p>
             </div>
           )}
           <p className="whitespace-pre-wrap leading-relaxed">
-            <MessageText content={msg.content} mentions={msg.mentions} isMe={isMe} />
+            <MessageText content={msg.content} mentions={msg.mentions} isMe={light} />
           </p>
-          <p className={cn("mt-1 text-[10px]", isMe ? "text-primary-foreground/70" : "text-muted-foreground")}>{timeAgo(msg.timestamp)}</p>
+          <p className={cn("mt-1 text-[10px]", light ? "opacity-70" : "text-muted-foreground")}>{timeAgo(msg.timestamp)}</p>
         </div>
 
         {reactions.length > 0 && (
