@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { publicProfilePath } from "@/services/publicProfile";
 import { ArrowDown, ArrowLeft, AtSign, BadgeCheck, Copy, CornerUpLeft, Loader2, LogIn, MessageCircle, Send, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import Header from "@/components/Header";
@@ -412,14 +413,26 @@ const Avatar = ({ name, photo, className }: { name: string; photo: string | null
 const MessageText = ({ content, mentions, isMe }: { content: string; mentions: ChatMention[]; isMe: boolean }) => {
   if (!mentions.length) return <>{content}</>;
   const names = [...new Set(mentions.map((m) => `@${m.username}`))].sort((a, b) => b.length - a.length);
+  const userIdByName = new Map(mentions.map((m) => [`@${m.username}`, m.userId]));
   const pattern = new RegExp(`(${names.map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "g");
   return (
     <>
       {content.split(pattern).map((part, i) =>
         names.includes(part) ? (
-          <span key={i} className={cn("rounded px-0.5 font-semibold", isMe ? "bg-white/20 text-white" : "bg-primary/15 text-primary")}>
-            {part}
-          </span>
+          userIdByName.get(part) ? (
+            <Link
+              key={i}
+              to={publicProfilePath(userIdByName.get(part)!)}
+              onClick={(e) => e.stopPropagation()}
+              className={cn("rounded px-0.5 font-semibold hover:underline", isMe ? "bg-white/20 text-white" : "bg-primary/15 text-primary")}
+            >
+              {part}
+            </Link>
+          ) : (
+            <span key={i} className={cn("rounded px-0.5 font-semibold", isMe ? "bg-white/20 text-white" : "bg-primary/15 text-primary")}>
+              {part}
+            </span>
+          )
         ) : (
           <Fragment key={i}>{part}</Fragment>
         )
@@ -460,7 +473,16 @@ const MessageBubble = ({
 
   return (
     <div className={cn("flex items-end gap-2", isMe ? "justify-end" : "justify-start", grouped ? "mt-1" : "mt-3")}>
-      {!isMe && (grouped ? <span className="w-8 shrink-0" /> : <Avatar name={name} photo={photo} className="mb-5 h-8 w-8 shrink-0" />)}
+      {!isMe &&
+        (grouped ? (
+          <span className="w-8 shrink-0" />
+        ) : msg.userId ? (
+          <Link to={publicProfilePath(msg.userId)} className="mb-5 shrink-0 rounded-full" aria-label={`Profil ${name}`}>
+            <Avatar name={name} photo={photo} className="h-8 w-8" />
+          </Link>
+        ) : (
+          <Avatar name={name} photo={photo} className="mb-5 h-8 w-8 shrink-0" />
+        ))}
       <div className={cn("flex max-w-[80%] flex-col sm:max-w-[70%]", isMe ? "items-end" : "items-start")}>
         <div
           data-bubble
@@ -478,9 +500,19 @@ const MessageBubble = ({
           {!grouped && (
             <div className={cn("mb-0.5 flex items-center gap-1.5", isMe && "flex-row-reverse")}>
               {role && <span className={cn("rounded px-1.5 py-px text-[9px] font-bold uppercase", roleClass(role))}>{role}</span>}
-              <span className={cn("text-xs font-bold", isMe ? "text-primary-foreground/90" : premium ? "text-yellow-400" : "text-sky-300")}>
-                {isMe ? "Anda" : name}
-              </span>
+              {!isMe && msg.userId ? (
+                <Link
+                  to={publicProfilePath(msg.userId)}
+                  onClick={(e) => e.stopPropagation()}
+                  className={cn("text-xs font-bold hover:underline", premium ? "text-yellow-400" : "text-sky-300")}
+                >
+                  {name}
+                </Link>
+              ) : (
+                <span className={cn("text-xs font-bold", isMe ? "text-primary-foreground/90" : premium ? "text-yellow-400" : "text-sky-300")}>
+                  {isMe ? "Anda" : name}
+                </span>
+              )}
               {premium && !isMe && <BadgeCheck className="h-3.5 w-3.5 text-sky-400" aria-label="Premium" />}
             </div>
           )}
