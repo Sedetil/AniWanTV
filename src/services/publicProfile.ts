@@ -15,7 +15,17 @@ import {
   type Timestamp,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { toBookmarkId } from "@/services/appFavorites";
+import { comicSlugFromUrl } from "@/lib/comicRoutes";
+
+/** `url` favorit aplikasi → ID route web (/anime/:id, /comic/:slug). */
+const toBookmarkId = (url: string, type: string): string => {
+  const raw = url.trim();
+  if (!raw) return "";
+  if (type === "comic") return comicSlugFromUrl(raw).trim().toLowerCase();
+  // Anime: aplikasi menyimpan animeId backend; bila berupa URL/path ambil segmen terakhir.
+  const id = raw.replace(/^https?:\/\/[^/]+/, "").replace(/\?.*$/, "").replace(/\/+$/, "");
+  return (id.split("/").pop() || "").trim().toLowerCase();
+};
 
 export interface PublicProfile {
   uid: string;

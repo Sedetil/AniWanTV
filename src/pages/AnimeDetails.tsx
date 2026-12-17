@@ -29,7 +29,15 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { addBookmark, removeBookmark, getBookmark, updateCategory, updateProgress } from "@/utils/bookmarkUtils";
+import {
+  bookmarkErrorMessage,
+  recordBookmarkProgress,
+  removeBookmark,
+  saveBookmark,
+  setBookmarkCategory,
+  useBookmark,
+} from "@/services/bookmarks";
+import BookmarkAccountGate from "@/components/BookmarkAccountGate";
 import { Bookmark as BookmarkType } from "@/types/bookmark";
 import { getEpisodeAccess, useIsPremium, useTicketStatus } from "@/hooks/useTickets";
 import { watchPath } from "@/lib/routes";
@@ -85,7 +93,8 @@ const splitRanges = (episodes: AnimeEpisode[]) => {
 const AnimeDetails = () => {
   const { animeId = "" } = useParams();
   const [activeTab, setActiveTab] = useState("overview");
-  const [bookmark, setBookmark] = useState<BookmarkType | null>(null);
+  const bookmark = useBookmark(animeId);
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<BookmarkType["category"]>("Ingin Ditonton");
   const [episodeQuery, setEpisodeQuery] = useState("");
   const [rangeIndex, setRangeIndex] = useState(0);
@@ -108,11 +117,14 @@ const AnimeDetails = () => {
   const accessKnown = isPremium || ticketsQuery.isFetched;
 
   useEffect(() => {
-    const existing = animeId ? getBookmark(animeId) : null;
-    setBookmark(existing);
-    if (existing) setSelectedCategory(existing.category);
     setEpisodeQuery("");
   }, [animeId]);
+
+  // Kategori terpilih mengikuti bookmark akun (termuat setelah login).
+  const savedCategory = bookmark?.category;
+  useEffect(() => {
+    setSelectedCategory(savedCategory ?? "Ingin Ditonton");
+  }, [animeId, savedCategory]);
 
   // Buka rentang yang berisi episode terakhir ditonton.
   const loadedEpisodes = episodesQuery.data?.episodes;
@@ -182,42 +194,33 @@ const AnimeDetails = () => {
     ? infoQuery.data.relatedAnimes
     : infoQuery.data.recommendedAnimes;
 
-  const saveBookmark = (category: BookmarkType["category"], lastProgress?: number) => {
-    const next = {
-      ...(getBookmark(animeId) ?? { lastProgress: 0 }),
-      id: animeId,
-      title,
-      type: "anime" as const,
-      category,
-      imageUrl: poster,
-      ...(lastProgress !== undefined ? { lastProgress } : {}),
-    };
-    addBookmark(next);
-    setBookmark(getBookmark(animeId));
+  const runBookmark = async (action: () => Promise<unknown>, success: string) => {
+    setBookmarkBusy(true);
+    try {
+      await action();
+      toast.success(success);
+    } catch (error) {
+      toast.error(bookmarkErrorMessage(error));
+    } finally {
+      setBookmarkBusy(false);
+    }
   };
 
-  const handleAddBookmark = () => {
-    const existed = Boolean(bookmark);
-    saveBookmark(selectedCategory);
-    toast.success(existed ? "Bookmark diperbarui" : "Ditambahkan ke bookmark");
-  };
+  const handleAddBookmark = () =>
+    runBookmark(
+      () => saveBookmark({ id: animeId, title, type: "anime", category: selectedCategory, imageUrl: poster }),
+      "Ditambahkan ke bookmark"
+    );
 
-  const handleRemoveBookmark = () => {
-    removeBookmark(animeId);
-    setBookmark(null);
-    toast.success("Dihapus dari bookmark");
-  };
+  const handleRemoveBookmark = () => runBookmark(() => removeBookmark(animeId), "Dihapus dari bookmark");
 
-  const handleUpdateCategory = (category: BookmarkType["category"]) => {
-    updateCategory(animeId, category);
-    setBookmark(getBookmark(animeId));
-    setSelectedCategory(category);
-  };
+  const handleUpdateCategory = (category: BookmarkType["category"]) =>
+    runBookmark(() => setBookmarkCategory(animeId, category), `Dipindah ke "${category}"`);
 
   // Bookmark = daftar rencana yang diisi user; riwayat otomatis ada di "Lanjutkan".
   // Bookmark yang sudah ada tetap diperbarui progres & kategorinya.
   const handleEpisodeClick = (episode: AnimeEpisode) => {
-    updateProgress(animeId, episode.number);
+    recordBookmarkProgress(animeId, episode.number);
   };
 
   const rating = info.stats.rating && info.stats.rating !== "N/A" ? info.stats.rating : moreInfo.malscore;
@@ -287,6 +290,7 @@ const AnimeDetails = () => {
               </div>
 
               <div className="space-y-3">
+                <BookmarkAccountGate from={`/anime/${animeId}`}>
                 {bookmark ? (
                   <>
                     <div className="flex items-center justify-between">
@@ -294,7 +298,7 @@ const AnimeDetails = () => {
                         <BookmarkCheck className="h-5 w-5 text-primary" />
                         <span className="text-sm font-medium">Di-bookmark</span>
                       </div>
-                      <Button variant="outline" size="sm" onClick={handleRemoveBookmark}
+                      <Button variant="outline" size="sm" onClick={handleRemoveBookmark} disabled={bookmarkBusy}
                         className="text-destructive hover:bg-destructive/10">
                         Hapus
                       </Button>
@@ -307,11 +311,13 @@ const AnimeDetails = () => {
                 ) : (
                   <>
                     <CategorySelect value={selectedCategory} onChange={setSelectedCategory} />
-                    <Button variant="outline" className="w-full gap-2" onClick={handleAddBookmark}>
+                    <Button variant="outline" className="w-full gap-2" onClick={handleAddBookmark}
+                      disabled={bookmarkBusy}>
                       <BookmarkIcon className="h-4 w-4" /> Tambah ke bookmark
                     </Button>
                   </>
                 )}
+                </BookmarkAccountGate>
               </div>
             </div>
 

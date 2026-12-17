@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { APP_DOWNLOAD_URL } from "@/lib/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { getEpisodeAccess, useIsPremium, useTicketStatus, useUnlockEpisode } from "@/hooks/useTickets";
-import { updateProgress } from "@/utils/bookmarkUtils";
+import { recordBookmarkProgress } from "@/services/bookmarks";
 import { watchPath } from "@/lib/routes";
 import { getWatchProgress, saveWatchProgress } from "@/services/watchHistory";
 
@@ -176,7 +176,7 @@ const WatchEpisode = () => {
   // riwayat tonton otomatis ada di baris "Lanjutkan").
   useEffect(() => {
     if (!current) return;
-    updateProgress(animeId, current.number);
+    recordBookmarkProgress(animeId, current.number);
   }, [animeId, current]);
 
   // ─── Daftar episode (dikelompokkan per 100) ──────────────────────────────

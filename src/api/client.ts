@@ -48,7 +48,7 @@ export class ApiError extends Error {
 // ─── Request ─────────────────────────────────────────────────────────────────
 
 export interface RequestOptions {
-  method?: "GET" | "POST" | "PATCH";
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   /** "required": wajib login; "optional": kirim token bila ada; false: tanpa token. */
   auth?: "required" | "optional" | false;

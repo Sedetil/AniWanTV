@@ -3,7 +3,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
-import { Suspense, lazy, useEffect } from "react";
+import { Suspense, lazy } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Loader2 } from "lucide-react";
 import { ThemeProvider } from "next-themes";
@@ -36,7 +36,6 @@ const PageFallback = () => (
   </div>
 );
 import { AuthProvider } from "@/contexts/AuthContext";
-import { cleanupDuplicateBookmarks } from "@/utils/bookmarkUtils";
 
 /** Link lama /episode/<slug>-episode-<n> → halaman anime <slug>. */
 const LegacyEpisodeRedirect = () => {
@@ -102,11 +101,6 @@ const AppWithTransitions = () => {
 
 const AppRoutes = () => {
   const location = useLocation();
-  
-  // Clean up duplicate bookmarks on app initialization
-  useEffect(() => {
-    cleanupDuplicateBookmarks();
-  }, []);
   
   return (
     <>

@@ -20,20 +20,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { extractChapterNumber } from "@/utils/bookmarkUtils";
 import {
-  addBookmark,
+  bookmarkErrorMessage,
+  recordBookmarkProgress,
   removeBookmark,
-  isBookmarked,
-  getBookmark,
-  updateCategory,
-  updateProgress,
-  extractChapterNumber,
-} from "@/utils/bookmarkUtils";
+  saveBookmark,
+  setBookmarkCategory,
+  useBookmark,
+} from "@/services/bookmarks";
+import BookmarkAccountGate from "@/components/BookmarkAccountGate";
 import { Bookmark as BookmarkType } from "@/types/bookmark";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { chapterPath, comicApiUrl, comicPath, isShinigami, providerOf } from "@/lib/comicRoutes";
 import { extractChapterNumber as chapterNumberOf, getComicChapterProgress, normalizeChapterNum, normalizeComicSlug } from "@/services/comicProgress";
+
+const COMIC_CATEGORIES: BookmarkType["category"][] = ["Ingin Dibaca", "Sedang Dibaca", "Favorit", "Selesai"];
 
 const ComicDetails = () => {
   const location = useLocation();
@@ -46,13 +49,12 @@ const ComicDetails = () => {
   const progressComicId = normalizeComicSlug(isShinigami(comicSlug) ? comicSlug : `/komik/${comicSlug}/`);
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
-  const [isBookmarkedState, setIsBookmarkedState] = useState(false);
-  const [bookmarkData, setBookmarkData] = useState<BookmarkType | null>(null);
-  const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<BookmarkType["category"]>("Ingin Dibaca");
-  
+  const [bookmarkBusy, setBookmarkBusy] = useState(false);
+
   // Normalize slug for consistent bookmark ID
   const normalizedSlug = comicSlug.trim().toLowerCase();
+  const bookmarkData = useBookmark(normalizedSlug);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ["comicDetails", comicUrl],
@@ -67,66 +69,48 @@ const ComicDetails = () => {
     staleTime: 0,
   });
 
-  // Check if comic is bookmarked
+  // Kategori terpilih mengikuti bookmark akun (termuat setelah login).
+  const savedCategory = bookmarkData?.category;
   useEffect(() => {
-    if (normalizedSlug) {
-      const bookmarked = isBookmarked(normalizedSlug);
-      setIsBookmarkedState(bookmarked);
-      
-      if (bookmarked) {
-        const bookmark = getBookmark(normalizedSlug);
-        setBookmarkData(bookmark);
-        setSelectedCategory(bookmark?.category || "Ingin Dibaca");
-      }
+    setSelectedCategory(savedCategory ?? "Ingin Dibaca");
+  }, [normalizedSlug, savedCategory]);
+
+  const runBookmark = async (action: () => Promise<unknown>, success: string) => {
+    setBookmarkBusy(true);
+    try {
+      await action();
+      toast.success(success);
+    } catch (error) {
+      toast.error(bookmarkErrorMessage(error));
+    } finally {
+      setBookmarkBusy(false);
     }
-  }, [normalizedSlug]);
+  };
 
   const handleAddBookmark = () => {
     if (!data || !normalizedSlug) return;
-    
-    const bookmark = {
-      id: normalizedSlug,
-      title: data.title,
-      type: "komik" as const,
-      lastProgress: 0,
-      category: selectedCategory,
-      imageUrl: data.image_url,
-    };
-    
-    addBookmark(bookmark);
-    setIsBookmarkedState(true);
-    setBookmarkData(getBookmark(normalizedSlug));
-    setShowBookmarkDialog(false);
-    toast.success("Comic added to bookmarks!");
+    return runBookmark(
+      () =>
+        saveBookmark({
+          id: normalizedSlug,
+          title: data.title,
+          type: "komik",
+          category: selectedCategory,
+          imageUrl: data.image_url,
+        }),
+      "Ditambahkan ke bookmark"
+    );
   };
 
-  const handleRemoveBookmark = () => {
-    if (!normalizedSlug) return;
-    
-    removeBookmark(normalizedSlug);
-    setIsBookmarkedState(false);
-    setBookmarkData(null);
-    toast.success("Comic removed from bookmarks!");
-  };
+  const handleRemoveBookmark = () =>
+    normalizedSlug && runBookmark(() => removeBookmark(normalizedSlug), "Dihapus dari bookmark");
 
-  const handleUpdateCategory = (category: BookmarkType["category"]) => {
-    if (!normalizedSlug) return;
-    
-    updateCategory(normalizedSlug, category);
-    const updated = getBookmark(normalizedSlug);
-    setBookmarkData(updated);
-    setSelectedCategory(category);
-    toast.success("Bookmark category updated!");
-  };
+  const handleUpdateCategory = (category: BookmarkType["category"]) =>
+    normalizedSlug && runBookmark(() => setBookmarkCategory(normalizedSlug, category), `Dipindah ke "${category}"`);
 
-  const handleChapterClick = (chapter: any) => {
-    // Bookmark = daftar rencana yang diisi user; riwayat otomatis ada di "Lanjutkan".
-    // Bookmark yang sudah ada tetap diperbarui progres & kategorinya.
-    if (normalizedSlug && isBookmarked(normalizedSlug)) {
-      const chapterNumber = extractChapterNumber(chapter.title);
-      updateProgress(normalizedSlug, chapterNumber);
-      setBookmarkData(getBookmark(normalizedSlug));
-    }
+  const handleChapterClick = (chapter: { title: string }) => {
+    // Hanya bookmark yang sudah disimpan user yang diperbarui; riwayat ada di "Lanjutkan".
+    if (normalizedSlug) recordBookmarkProgress(normalizedSlug, extractChapterNumber(chapter.title));
   };
 
   if (isLoading) {
@@ -313,25 +297,22 @@ const ComicDetails = () => {
                 {/* Bookmark Section */}
                 <Card className="border border-muted/40 shadow-sm overflow-hidden">
                   <CardContent className="p-4">
-                    {isBookmarkedState ? (
+                    <BookmarkAccountGate from={location.pathname}>
+                    {bookmarkData ? (
                       <div className="space-y-3">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
                             <BookmarkCheck className="h-5 w-5 text-primary" />
-                            <span className="text-sm font-medium">Bookmarked</span>
-                            {bookmarkData && (
-                              <Badge variant="secondary" className="text-xs">
-                                {bookmarkData.category}
-                              </Badge>
-                            )}
+                            <span className="text-sm font-medium">Di-bookmark</span>
                           </div>
                           <Button
                             variant="outline"
                             size="sm"
                             onClick={handleRemoveBookmark}
+                            disabled={bookmarkBusy}
                             className="text-destructive hover:bg-destructive/10"
                           >
-                            Remove
+                            Hapus
                           </Button>
                         </div>
                         
@@ -345,18 +326,16 @@ const ComicDetails = () => {
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="Sedang Dibaca">Sedang Dibaca</SelectItem>
-                              <SelectItem value="Favorit">Favorit</SelectItem>
-                              <SelectItem value="Selesai">Selesai</SelectItem>
-                              <SelectItem value="Ingin Ditonton">Ingin Ditonton</SelectItem>
-                              <SelectItem value="Ingin Dibaca">Ingin Dibaca</SelectItem>
+                              {COMIC_CATEGORIES.map((c) => (
+                                <SelectItem key={c} value={c}>{c}</SelectItem>
+                              ))}
                             </SelectContent>
                           </Select>
                         </div>
                         
-                        {bookmarkData && bookmarkData.lastProgress > 0 && (
+                        {bookmarkData.lastProgress > 0 && (
                           <div className="text-xs text-muted-foreground">
-                            Last read: Chapter {bookmarkData.lastProgress}
+                            Terakhir dibaca: Chapter {bookmarkData.lastProgress}
                           </div>
                         )}
                       </div>
@@ -372,11 +351,9 @@ const ComicDetails = () => {
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              <SelectItem value="Sedang Dibaca">Sedang Dibaca</SelectItem>
-                              <SelectItem value="Favorit">Favorit</SelectItem>
-                              <SelectItem value="Selesai">Selesai</SelectItem>
-                              <SelectItem value="Ingin Ditonton">Ingin Ditonton</SelectItem>
-                              <SelectItem value="Ingin Dibaca">Ingin Dibaca</SelectItem>
+                              {COMIC_CATEGORIES.map((c) => (
+                                <SelectItem key={c} value={c}>{c}</SelectItem>
+                              ))}
                             </SelectContent>
                           </Select>
                         </div>
@@ -384,12 +361,14 @@ const ComicDetails = () => {
                           variant="outline"
                           className="w-full gap-2"
                           onClick={handleAddBookmark}
+                          disabled={bookmarkBusy}
                         >
                           <BookmarkIcon className="h-4 w-4" />
-                          Add to Bookmarks
+                          Tambah ke bookmark
                         </Button>
                       </div>
                     )}
+                    </BookmarkAccountGate>
                   </CardContent>
                 </Card>
               </motion.div>

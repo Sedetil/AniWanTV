@@ -35,7 +35,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useHotkeys } from "react-hotkeys-hook";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { updateProgress, extractChapterNumber } from "@/utils/bookmarkUtils";
+import { extractChapterNumber } from "@/utils/bookmarkUtils";
+import { recordBookmarkProgress } from "@/services/bookmarks";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import { chapterApiUrl, chapterImageSrc, chapterPath as chapterRoute, chapterSlugFromUrl, comicPath, comicSlugFromUrl, providerOf } from "@/lib/comicRoutes";
@@ -189,7 +190,7 @@ const ReadChapter = () => {
         
         // Hanya bookmark yang sudah disimpan user yang diperbarui (tidak dibuat otomatis).
         const chapterNumber = extractChapterNumber(data.title);
-        updateProgress(normalizedSlug, chapterNumber);
+        recordBookmarkProgress(normalizedSlug, chapterNumber);
       }
     }
   }, [data?.title, comicData?.title]);

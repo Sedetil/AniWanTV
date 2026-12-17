@@ -1,13 +1,13 @@
-import { useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Bookmark as BookmarkType } from "@/types/bookmark";
 import {
-  getBookmarks,
-  getBookmarksByType,
-  getBookmarksByCategory,
+  bookmarkErrorMessage,
+  reloadBookmarks,
   removeBookmark,
-  updateCategory,
-} from "@/utils/bookmarkUtils";
+  setBookmarkCategory,
+  useBookmarkState,
+} from "@/services/bookmarks";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -21,67 +21,40 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Bookmark as BookmarkIcon, Trash2, Edit, Tv, Book, ChevronRight } from "lucide-react";
+import { Bookmark as BookmarkIcon, Trash2, Edit, Tv, Book, ChevronRight, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
-import { BOOKMARKS_CHANGED_EVENT } from "@/services/appFavorites";
 
 const Bookmarks = () => {
-  const [bookmarks, setBookmarks] = useState<BookmarkType[]>([]);
+  const { status, items: bookmarks } = useBookmarkState();
   const [activeTab, setActiveTab] = useState("all");
-  const [filteredBookmarks, setFilteredBookmarks] = useState<BookmarkType[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>("");
 
-  useEffect(() => {
-    const loadBookmarks = () => {
-      const allBookmarks = getBookmarks();
-      setBookmarks(allBookmarks);
-      setFilteredBookmarks(allBookmarks);
-    };
-
-    loadBookmarks();
-    
-    // Listen for storage changes to sync across tabs
-    const handleStorageChange = () => {
-      loadBookmarks();
-    };
-    
-    window.addEventListener("storage", handleStorageChange);
-    // Favorit dari aplikasi selesai disinkronkan (services/appFavorites.ts)
-    window.addEventListener(BOOKMARKS_CHANGED_EVENT, handleStorageChange);
-    return () => {
-      window.removeEventListener("storage", handleStorageChange);
-      window.removeEventListener(BOOKMARKS_CHANGED_EVENT, handleStorageChange);
-    };
-  }, []);
-
-  useEffect(() => {
-    let filtered = bookmarks;
-
-    if (activeTab === "anime") {
-      filtered = getBookmarksByType("anime");
-    } else if (activeTab === "komik") {
-      filtered = getBookmarksByType("komik");
-    } else if (activeTab !== "all") {
-      filtered = getBookmarksByCategory(activeTab as BookmarkType["category"]);
-    }
-
-    setFilteredBookmarks(filtered);
+  const filteredBookmarks = useMemo(() => {
+    if (activeTab === "all") return bookmarks;
+    if (activeTab === "anime" || activeTab === "komik") return bookmarks.filter((b) => b.type === activeTab);
+    return bookmarks.filter((b) => b.category === activeTab);
   }, [bookmarks, activeTab]);
 
-  const handleRemoveBookmark = (id: string) => {
-    const updatedBookmarks = removeBookmark(id);
-    setBookmarks(updatedBookmarks);
-    toast.success("Bookmark removed successfully");
+  const handleRemoveBookmark = async (id: string) => {
+    try {
+      await removeBookmark(id);
+      toast.success("Bookmark dihapus");
+    } catch (error) {
+      toast.error(bookmarkErrorMessage(error));
+    }
   };
 
-  const handleUpdateCategory = (id: string, category: BookmarkType["category"]) => {
-    const updatedBookmarks = updateCategory(id, category);
-    setBookmarks(updatedBookmarks);
+  const handleUpdateCategory = async (id: string, category: BookmarkType["category"]) => {
     setEditingId(null);
     setSelectedCategory("");
-    toast.success("Category updated successfully");
+    try {
+      await setBookmarkCategory(id, category);
+      toast.success(`Dipindah ke "${category}"`);
+    } catch (error) {
+      toast.error(bookmarkErrorMessage(error));
+    }
   };
 
   const getCategoryColor = (category: BookmarkType["category"]) => {
@@ -144,12 +117,39 @@ const Bookmarks = () => {
               <BookmarkIcon className="h-6 w-6 text-primary" />
               <h1 className="text-2xl md:text-3xl font-bold">My Bookmarks</h1>
             </div>
-            <Badge variant="secondary" className="text-sm">
-              {bookmarks.length} items
-            </Badge>
+            {status === "ready" && (
+              <Badge variant="secondary" className="text-sm">
+                {bookmarks.length} items
+              </Badge>
+            )}
           </div>
 
-          {bookmarks.length === 0 ? (
+          {status === "guest" ? (
+            <div className="text-center py-16">
+              <BookmarkIcon className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
+              <h2 className="text-xl font-semibold mb-2">Masuk untuk melihat bookmark</h2>
+              <p className="text-muted-foreground mb-6">
+                Bookmark disimpan di akunmu, jadi sama di web dan di aplikasi mana pun kamu masuk.
+              </p>
+              <Button asChild>
+                <Link to="/login" state={{ from: "/bookmarks" }}>Masuk</Link>
+              </Button>
+            </div>
+          ) : status === "loading" ? (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4" role="status" aria-label="Memuat bookmark">
+              {Array.from({ length: 8 }, (_, i) => (
+                <div key={i} className="h-40 rounded-lg bg-muted animate-pulse" />
+              ))}
+            </div>
+          ) : status === "error" ? (
+            <div className="text-center py-16">
+              <h2 className="text-xl font-semibold mb-2">Gagal memuat bookmark</h2>
+              <p className="text-muted-foreground mb-6">Periksa koneksi lalu coba lagi.</p>
+              <Button onClick={() => void reloadBookmarks()} className="gap-2">
+                <RotateCw className="h-4 w-4" /> Coba lagi
+              </Button>
+            </div>
+          ) : bookmarks.length === 0 ? (
             <div className="text-center py-16">
               <BookmarkIcon className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
               <h2 className="text-xl font-semibold mb-2">No bookmarks yet</h2>
@@ -163,7 +163,7 @@ const Bookmarks = () => {
           ) : (
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
               {/* HP: satu baris yang bisa digeser; tinggi h-10 bawaan membuat grid 2 kolom menimpa kartu. */}
-              <TabsList className="flex w-full justify-start overflow-x-auto scrollbar-hide mb-6 lg:grid lg:grid-cols-8">
+              <TabsList className="flex w-full justify-start overflow-x-auto scrollbar-hide mb-6 lg:grid lg:grid-cols-9">
                 <TabsTrigger value="all">All</TabsTrigger>
                 <TabsTrigger value="anime">Anime</TabsTrigger>
                 <TabsTrigger value="komik">Comics</TabsTrigger>
@@ -171,6 +171,7 @@ const Bookmarks = () => {
                 <TabsTrigger value="Sedang Ditonton">Watching</TabsTrigger>
                 <TabsTrigger value="Favorit">Favorites</TabsTrigger>
                 <TabsTrigger value="Selesai">Completed</TabsTrigger>
+                <TabsTrigger value="Ingin Ditonton">Want to Watch</TabsTrigger>
                 <TabsTrigger value="Ingin Dibaca">Want to Read</TabsTrigger>
               </TabsList>
 
