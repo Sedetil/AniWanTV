@@ -25,6 +25,7 @@ const ComicDetails = lazy(() => import("./pages/ComicDetails"));
 const ReadChapter = lazy(() => import("./pages/ReadChapter"));
 const Bookmarks = lazy(() => import("./pages/Bookmarks"));
 const Chat = lazy(() => import("./pages/Chat"));
+const Profile = lazy(() => import("./pages/Profile"));
 const Donghua = lazy(() => import("./pages/Donghua"));
 const Login = lazy(() => import("./pages/Login"));
 
@@ -132,6 +133,7 @@ const AppRoutes = () => {
             <Route path="/read/*" element={<PageWrapper><ReadChapter /></PageWrapper>} />
             <Route path="/bookmarks" element={<PageWrapper><Bookmarks /></PageWrapper>} />
             <Route path="/chat" element={<PageWrapper><Chat /></PageWrapper>} />
+            <Route path="/profile" element={<PageWrapper><Profile /></PageWrapper>} />
             <Route path="*" element={<PageWrapper><NotFound /></PageWrapper>} />
           </Routes>
         </AnimatePresence>

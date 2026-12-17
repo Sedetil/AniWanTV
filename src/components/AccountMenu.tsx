@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { Crown, Flame, LogOut, Ticket, User as UserIcon } from "lucide-react";
+import { Crown, Flame, LogOut, Ticket, User as UserIcon, UserCircle } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -72,6 +72,11 @@ const AccountMenu = () => {
           </div>
         )}
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/profile">
+            <UserCircle className="mr-2 h-4 w-4" /> Profil saya
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem
           onClick={async () => {
             await signOut();

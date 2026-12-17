@@ -79,7 +79,14 @@ const HEARTBEAT_INTERVAL_MS = 60_000;
 export interface UserProfile {
   username: string;
   photoUrl: string | null;
+  coverUrl: string | null;
   isPremium: boolean;
+}
+
+export interface ProfileChanges {
+  username?: string;
+  photoUrl?: string;
+  coverUrl?: string;
 }
 
 interface AuthContextValue {
@@ -97,6 +104,8 @@ interface AuthContextValue {
   resendVerification: (email: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Ubah username/foto/sampul (PATCH /auth/profile → Firestore users/{uid}). */
+  saveProfile: (changes: ProfileChanges) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -114,6 +123,7 @@ async function loadProfile(user: User): Promise<UserProfile> {
   const fallback: UserProfile = {
     username: user.displayName || (user.email ? usernameFromEmail(user.email) : "User"),
     photoUrl: user.photoURL,
+    coverUrl: null,
     isPremium: false,
   };
   if (!db) return fallback;
@@ -124,6 +134,7 @@ async function loadProfile(user: User): Promise<UserProfile> {
     return {
       username: (d.username as string) || fallback.username,
       photoUrl: (d.photo_url as string) || fallback.photoUrl,
+      coverUrl: (d.cover_url as string) || null,
       isPremium: d.is_premium === true,
     };
   } catch {
@@ -289,6 +300,33 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await firebaseSignOut(auth);
   }, []);
 
+  const saveProfile = useCallback(async (changes: ProfileChanges) => {
+    const current = auth?.currentUser;
+    if (!current) throw new Error("Belum login");
+    await updateUserProfile({
+      ...(changes.username !== undefined ? { username: changes.username } : {}),
+      ...(changes.photoUrl !== undefined ? { photo_url: changes.photoUrl } : {}),
+      ...(changes.coverUrl !== undefined ? { cover_url: changes.coverUrl } : {}),
+    });
+    // Backend juga memperbarui Firebase Auth; di sini cukup salinan lokalnya.
+    if (changes.username !== undefined || changes.photoUrl !== undefined) {
+      await updateProfile(current, {
+        ...(changes.username !== undefined ? { displayName: changes.username } : {}),
+        ...(changes.photoUrl !== undefined ? { photoURL: changes.photoUrl } : {}),
+      }).catch(() => undefined);
+    }
+    setProfile((prev) =>
+      prev && sessionRef.current?.uid === current.uid
+        ? {
+            ...prev,
+            ...(changes.username !== undefined ? { username: changes.username } : {}),
+            ...(changes.photoUrl !== undefined ? { photoUrl: changes.photoUrl } : {}),
+            ...(changes.coverUrl !== undefined ? { coverUrl: changes.coverUrl } : {}),
+          }
+        : prev
+    );
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -302,8 +340,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       resendVerification,
       resetPassword,
       signOut,
+      saveProfile,
     }),
-    [user, profile, loading, readyUid, signInWithGoogle, signInWithEmail, registerWithEmail, resendVerification, resetPassword, signOut]
+    [user, profile, loading, readyUid, signInWithGoogle, signInWithEmail, registerWithEmail, resendVerification, resetPassword, signOut, saveProfile]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

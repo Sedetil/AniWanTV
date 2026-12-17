@@ -141,13 +141,20 @@ const ArrowButton = ({
   </button>
 );
 
-const ContinueCard = ({ item }: { item: ContinueItem }) => {
+/** Satu kartu progres; `className` mengganti lebar bawaan baris horizontal. */
+export const ContinueCard = ({
+  item,
+  className = "w-36 sm:w-40 md:w-44 shrink-0 snap-start",
+}: {
+  item: ContinueItem;
+  className?: string;
+}) => {
   // Poster dari CDN pihak ketiga bisa ditolak (hotlink/CORP): tampilkan ikon saja.
   const [imageFailed, setImageFailed] = useState(false);
   return (
     <Link
       to={continueHref(item)}
-      className="group w-36 sm:w-40 md:w-44 shrink-0 snap-start"
+      className={`group ${className}`}
       aria-label={`Lanjutkan ${item.title}, ${item.subtitle}`}
     >
       <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-muted">
