@@ -106,6 +106,8 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   /** Ubah username/foto/sampul (PATCH /auth/profile → Firestore users/{uid}). */
   saveProfile: (changes: ProfileChanges) => Promise<void>;
+  /** Terapkan perubahan yang sudah disimpan server (mis. setelah unggah foto). */
+  applyProfileChanges: (changes: ProfileChanges) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -300,17 +302,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     await firebaseSignOut(auth);
   }, []);
 
-  const saveProfile = useCallback(async (changes: ProfileChanges) => {
+  const applyProfileChanges = useCallback((changes: ProfileChanges) => {
     const current = auth?.currentUser;
-    if (!current) throw new Error("Belum login");
-    await updateUserProfile({
-      ...(changes.username !== undefined ? { username: changes.username } : {}),
-      ...(changes.photoUrl !== undefined ? { photo_url: changes.photoUrl } : {}),
-      ...(changes.coverUrl !== undefined ? { cover_url: changes.coverUrl } : {}),
-    });
+    if (!current) return;
     // Backend juga memperbarui Firebase Auth; di sini cukup salinan lokalnya.
     if (changes.username !== undefined || changes.photoUrl !== undefined) {
-      await updateProfile(current, {
+      void updateProfile(current, {
         ...(changes.username !== undefined ? { displayName: changes.username } : {}),
         ...(changes.photoUrl !== undefined ? { photoURL: changes.photoUrl } : {}),
       }).catch(() => undefined);
@@ -327,6 +324,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     );
   }, []);
 
+  const saveProfile = useCallback(async (changes: ProfileChanges) => {
+    const current = auth?.currentUser;
+    if (!current) throw new Error("Belum login");
+    await updateUserProfile({
+      ...(changes.username !== undefined ? { username: changes.username } : {}),
+      ...(changes.photoUrl !== undefined ? { photo_url: changes.photoUrl } : {}),
+      ...(changes.coverUrl !== undefined ? { cover_url: changes.coverUrl } : {}),
+    });
+    applyProfileChanges(changes);
+  }, [applyProfileChanges]);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       user,
@@ -341,8 +349,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       resetPassword,
       signOut,
       saveProfile,
+      applyProfileChanges,
     }),
-    [user, profile, loading, readyUid, signInWithGoogle, signInWithEmail, registerWithEmail, resendVerification, resetPassword, signOut, saveProfile]
+    [user, profile, loading, readyUid, signInWithGoogle, signInWithEmail, registerWithEmail, resendVerification, resetPassword, signOut, saveProfile, applyProfileChanges]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

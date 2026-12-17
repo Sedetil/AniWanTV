@@ -65,7 +65,9 @@ export async function apiRequest<T = unknown>(
   { method = "GET", body, auth = false, baseUrl = API_BASE_URL, signal, keepalive }: RequestOptions = {}
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (body !== undefined) headers["Content-Type"] = "application/json";
+  // FormData (unggah file): browser mengisi Content-Type multipart beserta boundary-nya.
+  const isForm = body instanceof FormData;
+  if (body !== undefined && !isForm) headers["Content-Type"] = "application/json";
 
   if (auth) {
     const token = await tokenProvider();
@@ -84,7 +86,7 @@ export async function apiRequest<T = unknown>(
   const response = await fetch(url, {
     method,
     headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     signal,
     keepalive,
   });

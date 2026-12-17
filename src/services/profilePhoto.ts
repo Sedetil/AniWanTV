@@ -1,16 +1,14 @@
-// ─── Foto profil & sampul (Firebase Storage) ──────────────────────────────────
-// Path sama dengan aplikasi (storage_service.dart): users/{uid}/profile_photo.jpg
-// dan users/{uid}/cover_photo.jpg. Gambar diperkecil & dijadikan JPEG dulu di
-// browser (seperti app yang mengompres sebelum upload).
+// ─── Foto profil & sampul ─────────────────────────────────────────────────────
+// Disimpan di backend AniWan (POST /api/v2/auth/profile/photo), bukan Firebase
+// Storage (butuh paket berbayar). Gambar diperkecil & dijadikan JPEG dulu di
+// browser supaya unggahan kecil; backend memperbarui profil sekaligus.
 
-import { getDownloadURL, ref, uploadBytes } from "firebase/storage";
-import { storage } from "@/lib/firebase";
+import { uploadProfilePhoto } from "@/api/animeApi";
 
 export type PhotoKind = "photo" | "cover";
 
 const MAX_INPUT_BYTES = 10 * 1024 * 1024;
 const MAX_SIDE: Record<PhotoKind, number> = { photo: 512, cover: 1600 };
-const FILE_NAME: Record<PhotoKind, string> = { photo: "profile_photo.jpg", cover: "cover_photo.jpg" };
 
 export class PhotoError extends Error {}
 
@@ -51,11 +49,8 @@ export async function compressImage(file: File, maxSide: number): Promise<Blob> 
   );
 }
 
-/** Unggah foto akun sendiri; mengembalikan download URL untuk PATCH /auth/profile. */
-export async function uploadProfileImage(uid: string, file: File, kind: PhotoKind): Promise<string> {
-  if (!storage) throw new PhotoError("Penyimpanan foto belum dikonfigurasi di web ini.");
+/** Kompres lalu unggah; profil di server langsung diperbarui. Mengembalikan URL fotonya. */
+export async function uploadProfileImage(file: File, kind: PhotoKind): Promise<string> {
   const blob = await compressImage(file, MAX_SIDE[kind]);
-  const objectRef = ref(storage, `users/${uid}/${FILE_NAME[kind]}`);
-  await uploadBytes(objectRef, blob, { contentType: "image/jpeg" });
-  return getDownloadURL(objectRef);
+  return uploadProfilePhoto(kind, blob);
 }

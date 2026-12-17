@@ -45,16 +45,15 @@ const errorMessage = (error: unknown, fallback: string) => {
   if (error instanceof PhotoError) return error.message;
   if (error instanceof ApiError) {
     const body = error.body as { error?: string } | null;
-    if (error.status === 400 && body?.error) return body.error;
+    // 400 validasi, 413 terlalu besar, 429 terlalu sering: pesan dari server sudah jelas.
+    if ([400, 413, 429].includes(error.status) && body?.error) return body.error;
+    if (error.status === 401) return "Sesi login berakhir. Silakan masuk ulang.";
   }
-  const code = (error as { code?: string })?.code ?? "";
-  if (code === "storage/unauthorized") return "Tidak diizinkan mengunggah foto. Coba masuk ulang.";
-  if (code === "storage/quota-exceeded") return "Penyimpanan foto sedang penuh. Coba lagi nanti.";
   return fallback;
 };
 
 const Profile = () => {
-  const { user, profile, loading, signOut, saveProfile } = useAuth();
+  const { user, profile, loading, signOut, saveProfile, applyProfileChanges } = useAuth();
   const { data: tickets } = useTicketStatus();
   const isPremium = useIsPremium(tickets);
   const { data: checkIn } = useCheckInStatus();
@@ -69,8 +68,6 @@ const Profile = () => {
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [missionsOpen, setMissionsOpen] = useState(false);
   const [uploading, setUploading] = useState<PhotoKind | null>(null);
-  // Path file di Storage tetap sama tiap upload, jadi gambar lama bisa tersangkut di cache browser.
-  const [imageVersion, setImageVersion] = useState(0);
   const [subtitleLang, setSubtitleLang] = useState(readSubtitlePref);
   const photoInput = useRef<HTMLInputElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
@@ -86,10 +83,8 @@ const Profile = () => {
   if (!user) return <Navigate to="/login" replace state={{ from: "/profile" }} />;
 
   const name = profile?.username || user.displayName || user.email || "Akun";
-  const withVersion = (url: string | null | undefined) =>
-    url && imageVersion && /^https?:/.test(url) ? `${url}${url.includes("?") ? "&" : "?"}v=${imageVersion}` : url || null;
-  const photo = withVersion(profile?.photoUrl || user.photoURL);
-  const cover = withVersion(profile?.coverUrl);
+  const photo = profile?.photoUrl || user.photoURL;
+  const cover = profile?.coverUrl || null;
   const topBadge = checkIn?.badges?.[checkIn.badges.length - 1];
 
   const handleFile = async (kind: PhotoKind, event: ChangeEvent<HTMLInputElement>) => {
@@ -98,9 +93,9 @@ const Profile = () => {
     if (!file) return;
     setUploading(kind);
     try {
-      const url = await uploadProfileImage(user.uid, file, kind);
-      await saveProfile(kind === "photo" ? { photoUrl: url } : { coverUrl: url });
-      setImageVersion(Date.now());
+      // Backend menyimpan file & memperbarui profil sekaligus; URL memuat ?v= baru.
+      const url = await uploadProfileImage(file, kind);
+      applyProfileChanges(kind === "photo" ? { photoUrl: url } : { coverUrl: url });
       toast.success(kind === "photo" ? "Foto profil diperbarui" : "Foto sampul diperbarui");
     } catch (error) {
       toast.error(errorMessage(error, "Gagal mengunggah foto. Coba lagi."));

@@ -70,6 +70,20 @@ export const sendPasswordResetEmail = (email: string) =>
 export const updateUserProfile = (data: { username?: string; photo_url?: string; cover_url?: string }) =>
   apiRequest("/api/v2/auth/profile", { method: "PATCH", body: data, auth: "required" });
 
+/** Unggah foto profil / sampul ke backend; profil langsung diperbarui. Mengembalikan URL-nya. */
+export const uploadProfilePhoto = async (kind: "photo" | "cover", image: Blob) => {
+  const form = new FormData();
+  form.append("kind", kind);
+  form.append("file", image, `${kind}.jpg`);
+  const res = await apiRequest<{ success: boolean; data?: { url?: string } }>("/api/v2/auth/profile/photo", {
+    method: "POST",
+    body: form,
+    auth: "required",
+  });
+  if (!res.data?.url) throw new Error("Respons unggah foto tidak lengkap");
+  return res.data.url;
+};
+
 /** Status online untuk dashboard admin (HeartbeatService app: tiap 60 detik). */
 export const sendHeartbeat = () =>
   apiRequest("/api/v2/auth/heartbeat", { method: "POST", auth: "required" });
