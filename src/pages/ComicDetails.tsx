@@ -49,7 +49,7 @@ const ComicDetails = () => {
   const [isBookmarkedState, setIsBookmarkedState] = useState(false);
   const [bookmarkData, setBookmarkData] = useState<BookmarkType | null>(null);
   const [showBookmarkDialog, setShowBookmarkDialog] = useState(false);
-  const [selectedCategory, setSelectedCategory] = useState<BookmarkType["category"]>("Sedang Dibaca");
+  const [selectedCategory, setSelectedCategory] = useState<BookmarkType["category"]>("Ingin Dibaca");
   
   // Normalize slug for consistent bookmark ID
   const normalizedSlug = comicSlug.trim().toLowerCase();
@@ -76,7 +76,7 @@ const ComicDetails = () => {
       if (bookmarked) {
         const bookmark = getBookmark(normalizedSlug);
         setBookmarkData(bookmark);
-        setSelectedCategory(bookmark?.category || "Sedang Dibaca");
+        setSelectedCategory(bookmark?.category || "Ingin Dibaca");
       }
     }
   }, [normalizedSlug]);
@@ -120,26 +120,12 @@ const ComicDetails = () => {
   };
 
   const handleChapterClick = (chapter: any) => {
-    // Update progress when chapter is clicked
-    if (normalizedSlug) {
-      // Check if bookmark exists, if not create it
-      if (!isBookmarked(normalizedSlug)) {
-        const bookmark = {
-          id: normalizedSlug,
-          title: data.title,
-          type: "komik" as const,
-          lastProgress: 0,
-          category: "Sedang Dibaca" as const,
-          imageUrl: data.image_url,
-        };
-        addBookmark(bookmark);
-        setIsBookmarkedState(true);
-        setBookmarkData(getBookmark(normalizedSlug));
-      }
-      
-      // Update progress
+    // Bookmark = daftar rencana yang diisi user; riwayat otomatis ada di "Lanjutkan".
+    // Bookmark yang sudah ada tetap diperbarui progres & kategorinya.
+    if (normalizedSlug && isBookmarked(normalizedSlug)) {
       const chapterNumber = extractChapterNumber(chapter.title);
       updateProgress(normalizedSlug, chapterNumber);
+      setBookmarkData(getBookmark(normalizedSlug));
     }
   };
 

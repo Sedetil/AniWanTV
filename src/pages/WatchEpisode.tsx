@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { APP_DOWNLOAD_URL } from "@/lib/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { getEpisodeAccess, useIsPremium, useTicketStatus, useUnlockEpisode } from "@/hooks/useTickets";
-import { addBookmark, getBookmark, updateProgress } from "@/utils/bookmarkUtils";
+import { updateProgress } from "@/utils/bookmarkUtils";
 import { watchPath } from "@/lib/routes";
 import { getWatchProgress, saveWatchProgress } from "@/services/watchHistory";
 
@@ -172,14 +172,12 @@ const WatchEpisode = () => {
     };
   }, [persistProgress]);
 
-  // Simpan progres ke bookmark (sama seperti sebelumnya: otomatis "Sedang Ditonton").
+  // Perbarui progres bookmark yang sudah disimpan user (tidak membuat bookmark baru:
+  // riwayat tonton otomatis ada di baris "Lanjutkan").
   useEffect(() => {
-    if (!current || !infoQuery.data) return;
-    if (!getBookmark(animeId)) {
-      addBookmark({ id: animeId, title, type: "anime", lastProgress: 0, category: "Sedang Ditonton", imageUrl: poster });
-    }
+    if (!current) return;
     updateProgress(animeId, current.number);
-  }, [animeId, current, infoQuery.data, title, poster]);
+  }, [animeId, current]);
 
   // ─── Daftar episode (dikelompokkan per 100) ──────────────────────────────
   const ranges = useMemo(() => {

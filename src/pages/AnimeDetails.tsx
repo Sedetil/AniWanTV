@@ -67,7 +67,7 @@ const EpisodeAccessBadge = ({ access }: { access: ReturnType<typeof getEpisodeAc
 
 const PLACEHOLDER_POSTER = "https://via.placeholder.com/300x450?text=Anime+Poster";
 const CATEGORIES: BookmarkType["category"][] = [
-  "Sedang Ditonton", "Favorit", "Selesai", "Ingin Ditonton", "Ingin Dibaca",
+  "Ingin Ditonton", "Sedang Ditonton", "Favorit", "Selesai",
 ];
 
 /** Ukuran rentang episode, sama dengan pilihan "1-100" di halaman nonton. */
@@ -86,7 +86,7 @@ const AnimeDetails = () => {
   const { animeId = "" } = useParams();
   const [activeTab, setActiveTab] = useState("overview");
   const [bookmark, setBookmark] = useState<BookmarkType | null>(null);
-  const [selectedCategory, setSelectedCategory] = useState<BookmarkType["category"]>("Sedang Ditonton");
+  const [selectedCategory, setSelectedCategory] = useState<BookmarkType["category"]>("Ingin Ditonton");
   const [episodeQuery, setEpisodeQuery] = useState("");
   const [rangeIndex, setRangeIndex] = useState(0);
   const [newestFirst, setNewestFirst] = useState(false);
@@ -214,8 +214,9 @@ const AnimeDetails = () => {
     setSelectedCategory(category);
   };
 
+  // Bookmark = daftar rencana yang diisi user; riwayat otomatis ada di "Lanjutkan".
+  // Bookmark yang sudah ada tetap diperbarui progres & kategorinya.
   const handleEpisodeClick = (episode: AnimeEpisode) => {
-    if (!getBookmark(animeId)) saveBookmark("Sedang Ditonton");
     updateProgress(animeId, episode.number);
   };
 

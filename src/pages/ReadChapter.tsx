@@ -35,7 +35,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useHotkeys } from "react-hotkeys-hook";
 import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { getBookmark, updateProgress, extractChapterNumber, isBookmarked, addBookmark } from "@/utils/bookmarkUtils";
+import { updateProgress, extractChapterNumber } from "@/utils/bookmarkUtils";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import { chapterApiUrl, chapterImageSrc, chapterPath as chapterRoute, chapterSlugFromUrl, comicPath, comicSlugFromUrl, providerOf } from "@/lib/comicRoutes";
@@ -187,20 +187,7 @@ const ReadChapter = () => {
         // Normalize slug for consistent bookmark ID
         const normalizedSlug = comicSlug.trim().toLowerCase();
         
-        // Check if bookmark exists, if not create it
-        if (!isBookmarked(normalizedSlug)) {
-          const bookmark = {
-            id: normalizedSlug,
-            title: comicData.title,
-            type: "komik" as const,
-            lastProgress: 0,
-            category: "Sedang Dibaca" as const,
-            imageUrl: comicData.image_url,
-          };
-          addBookmark(bookmark);
-        }
-        
-        // Update progress
+        // Hanya bookmark yang sudah disimpan user yang diperbarui (tidak dibuat otomatis).
         const chapterNumber = extractChapterNumber(data.title);
         updateProgress(normalizedSlug, chapterNumber);
       }

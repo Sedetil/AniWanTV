@@ -103,8 +103,11 @@ export const updateProgress = (id: string, progress: number): Bookmark[] => {
       // Auto-update category based on progress
       if (progress >= 100) {
         bookmarks[bookmarkIndex].category = "Selesai";
-      } else if (bookmarks[bookmarkIndex].category === "Ingin Ditonton") {
-        // Use appropriate category based on type
+      } else if (
+        bookmarks[bookmarkIndex].category === "Ingin Ditonton" ||
+        bookmarks[bookmarkIndex].category === "Ingin Dibaca"
+      ) {
+        // Mulai ditonton/dibaca: rencana → sedang berjalan
         bookmarks[bookmarkIndex].category = getDefaultCategory(bookmarks[bookmarkIndex].type);
       }
       
