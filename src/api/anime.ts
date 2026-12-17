@@ -26,9 +26,13 @@ const HIANIME = "/api/v2/hianime";
  * Backend menulis URL proxy (m3u8/vtt) sebagai URL absolut ke host-nya sendiri.
  * Saat dev (API_BASE_URL kosong) jadikan relatif supaya lewat proxy Vite, bukan
  * request lintas origin dari localhost.
+ * Sebagian URL dikirim relatif (mis. subtitle unggahan admin
+ * `/api/v2/hianime/subtitle/:id`): di produksi harus diarahkan ke host backend,
+ * kalau tidak Vercel membalasnya dengan index.html (subtitle 0 cue).
  */
 const toClientUrl = (url: string): string => {
-  if (API_BASE_URL || !url) return url;
+  if (!url) return url;
+  if (API_BASE_URL) return url.startsWith("/") && !url.startsWith("//") ? `${API_BASE_URL}${url}` : url;
   const match = url.match(/^https?:\/\/[^/]+(\/api\/v2\/.*)$/);
   return match ? match[1] : url;
 };
