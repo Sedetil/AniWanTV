@@ -25,12 +25,17 @@ export const isIosSafari = () => {
   return ios && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
 };
 
+/** HP/tablet Android: diarahkan ke APK aplikasi asli, bukan pasang PWA. */
+export const isAndroid = () => /Android/i.test(navigator.userAgent);
+
 // Event pasang Android/Chrome datang sangat awal; simpan supaya komponen yang dimuat belakangan masih bisa memakainya.
 let deferredPrompt: BeforeInstallPromptEvent | null = null;
 const listeners = new Set<() => void>();
 if (typeof window !== "undefined") {
   window.addEventListener("beforeinstallprompt", (e) => {
+    // Selalu cegah banner bawaan Chrome; di Android event-nya dibuang karena kita arahkan ke APK.
     e.preventDefault();
+    if (isAndroid()) return;
     deferredPrompt = e as BeforeInstallPromptEvent;
     listeners.forEach((l) => l());
   });

@@ -1,7 +1,15 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Download, Share, SquarePlus, X } from "lucide-react";
+import { Download, Share, Smartphone, SquarePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { clearInstallPrompt, getInstallPrompt, isIosSafari, isStandalone, onInstallPromptChange } from "@/lib/pwa";
+import {
+  clearInstallPrompt,
+  getInstallPrompt,
+  isAndroid,
+  isIosSafari,
+  isStandalone,
+  onInstallPromptChange,
+} from "@/lib/pwa";
+import { APP_DOWNLOAD_URL } from "@/lib/constants";
 
 const DISMISS_KEY = "aniwan.installPrompt.dismissedAt";
 const DISMISS_MS = 14 * 24 * 60 * 60 * 1000; // muncul lagi setelah 2 minggu
@@ -12,9 +20,18 @@ const recentlyDismissed = () => {
   return Date.now() - at < DISMISS_MS;
 };
 
-/** Kartu kecil di HP: "Pasang AniWanTV" (Android/Chrome) atau cara Tambah ke Layar Utama (iPhone). */
+/**
+ * Kartu ajakan pasang:
+ * - Android  → unduh APK aplikasi asli (fitur lengkap: tiket dari iklan berhadiah, dll.)
+ * - iPhone   → cara Tambah ke Layar Utama (PWA)
+ * - Desktop  → tombol pasang PWA dari Chrome/Edge
+ */
 const InstallPrompt = () => {
-  const prompt = useSyncExternalStore(onInstallPromptChange, getInstallPrompt, () => null);
+  const prompt = useSyncExternalStore(
+    onInstallPromptChange,
+    getInstallPrompt,
+    () => null,
+  );
   const [ready, setReady] = useState(false);
   const [hidden, setHidden] = useState(() => {
     try {
@@ -23,14 +40,15 @@ const InstallPrompt = () => {
       return true;
     }
   });
-  const ios = !prompt && isIosSafari();
+  const android = isAndroid();
+  const ios = !android && !prompt && isIosSafari();
 
   useEffect(() => {
     const t = setTimeout(() => setReady(true), SHOW_AFTER_MS);
     return () => clearTimeout(t);
   }, []);
 
-  if (hidden || !ready || (!prompt && !ios)) return null;
+  if (hidden || !ready || (!android && !prompt && !ios)) return null;
 
   const dismiss = () => {
     localStorage.setItem(DISMISS_KEY, String(Date.now()));
@@ -49,32 +67,62 @@ const InstallPrompt = () => {
   return (
     <div
       role="dialog"
-      aria-label="Pasang AniWanTV"
-      className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom,0px)+6.25rem)] z-[60] mx-auto max-w-md rounded-2xl border border-border bg-card/95 p-4 shadow-xl shadow-black/30 backdrop-blur-md animate-fade-in md:bottom-6"
+      aria-label={android ? "Unduh aplikasi AniWanTV" : "Pasang AniWanTV"}
+      className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom,0px)+6.25rem)] z-[60] mx-auto max-w-md rounded-2xl border border-border bg-card p-4 shadow-xl shadow-black/40 animate-fade-in md:bottom-6"
     >
-      <button onClick={dismiss} aria-label="Tutup" className="absolute right-2 top-2 rounded-full p-1.5 text-muted-foreground hover:bg-muted">
+      <button
+        onClick={dismiss}
+        aria-label="Tutup"
+        className="absolute right-2 top-2 rounded-full p-1.5 text-muted-foreground hover:bg-muted"
+      >
         <X className="h-4 w-4" />
       </button>
       <div className="flex items-start gap-3 pr-6">
-        <img src="/icon-192.png" alt="" className="h-11 w-11 shrink-0 rounded-xl" />
+        <img
+          src="/icon-192.png"
+          alt=""
+          className="h-11 w-11 shrink-0 rounded-xl"
+        />
         <div className="min-w-0 space-y-1">
-          <p className="text-sm font-semibold">Pasang AniWanTV</p>
-          {ios ? (
+          <p className="text-sm font-semibold">
+            {android ? "Unduh aplikasi Android" : "Pasang AniWanTV"}
+          </p>
+          {android ? (
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Ketuk <Share className="inline h-3.5 w-3.5 align-[-2px]" /> <b>Bagikan</b> di Safari, lalu pilih{" "}
-              <SquarePlus className="inline h-3.5 w-3.5 align-[-2px]" /> <b>Tambah ke Layar Utama</b>.
+              Lebih lancar di aplikasi: dapat tiket gratis dari iklan berhadiah
+              untuk membuka episode terkunci.
+            </p>
+          ) : ios ? (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Ketuk <Share className="inline h-3.5 w-3.5 align-[-2px]" />{" "}
+              <b>Bagikan</b> di Safari, lalu pilih{" "}
+              <SquarePlus className="inline h-3.5 w-3.5 align-[-2px]" />{" "}
+              <b>Tambah ke Layar Utama</b>.
             </p>
           ) : (
             <p className="text-xs leading-relaxed text-muted-foreground">
-              Buka lebih cepat langsung dari layar utama, tampil penuh seperti aplikasi.
+              Buka lebih cepat langsung dari layar utama, tampil penuh seperti
+              aplikasi.
             </p>
           )}
         </div>
       </div>
-      {!ios && (
-        <Button onClick={install} size="sm" className="mt-3 w-full rounded-full">
-          <Download className="h-4 w-4" /> Pasang sekarang
+      {android ? (
+        <Button asChild size="sm" className="mt-3 w-full rounded-full">
+          <a href={APP_DOWNLOAD_URL} onClick={dismiss}>
+            <Smartphone className="h-4 w-4" /> Unduh aplikasi
+          </a>
         </Button>
+      ) : (
+        !ios && (
+          <Button
+            onClick={install}
+            size="sm"
+            className="mt-3 w-full rounded-full"
+          >
+            <Download className="h-4 w-4" /> Pasang sekarang
+          </Button>
+        )
       )}
     </div>
   );
