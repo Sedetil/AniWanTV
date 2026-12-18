@@ -11,6 +11,24 @@ import {
 import { cn } from "@/lib/utils";
 import { useChatMentions } from "@/hooks/useChatMentions";
 
+/**
+ * Kode halaman tujuan diunduh lebih awal (saat browser senggang, dan saat jari
+ * menyentuh tab), supaya pindah halaman tidak menunggu 1-2 detik. Modul yang sama
+ * dengan lazy() di App.tsx, jadi memakai chunk yang sama.
+ */
+const PREFETCH: Record<string, () => Promise<unknown>> = {
+  "/latest-anime": () => import("@/pages/LatestAnime"),
+  "/latest-comics": () => import("@/pages/LatestComics"),
+  "/bookmarks": () => import("@/pages/Bookmarks"),
+  "/chat": () => import("@/pages/Chat"),
+};
+const prefetched = new Set<string>();
+const prefetchPage = (path: string) => {
+  if (prefetched.has(path) || !PREFETCH[path]) return;
+  prefetched.add(path);
+  PREFETCH[path]().catch(() => prefetched.delete(path));
+};
+
 interface NavItem {
   id: string;
   label: string;
@@ -27,6 +45,13 @@ const BottomNavigation = () => {
   useEffect(() => {
     setActiveTab(location.pathname);
   }, [location.pathname]);
+
+  useEffect(() => {
+    const run = () => Object.keys(PREFETCH).forEach(prefetchPage);
+    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
+    if (w.requestIdleCallback) w.requestIdleCallback(run);
+    else setTimeout(run, 2000);
+  }, []);
 
   const navItems: NavItem[] = [
     {
@@ -67,11 +92,13 @@ const BottomNavigation = () => {
     // Floating pill, senada dengan header. Area di sekitar pill tidak menangkap klik.
     <div
       id="bottom-navigation"
-      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] md:hidden"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 pb-[calc(env(safe-area-inset-bottom,0px)+1rem)] md:hidden"
     >
       <nav
         aria-label="Navigasi utama"
-        className="pointer-events-auto mx-auto flex h-16 max-w-md items-center justify-around rounded-full border border-border bg-card/90 px-1.5 shadow-lg shadow-black/40 backdrop-blur-md"
+        // touch-none: geseran kecil jari di atas nav tidak dianggap scroll halaman
+        // (yang membatalkan tap), jadi satu kali tap selalu terbaca.
+        className="pointer-events-auto mx-auto flex h-16 max-w-md touch-none select-none items-center justify-around rounded-full border border-border bg-card/90 px-1.5 shadow-lg shadow-black/40 backdrop-blur-md [-webkit-tap-highlight-color:transparent]"
       >
         {navItems.map((item) => {
           const isActive =
@@ -86,7 +113,8 @@ const BottomNavigation = () => {
               key={item.id}
               to={item.path}
               aria-current={isActive ? "page" : undefined}
-              className="relative flex h-[3.25rem] flex-1 flex-col items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="relative flex h-[3.25rem] flex-1 flex-col items-center justify-center rounded-full outline-none transition-transform duration-100 active:scale-90 focus-visible:ring-2 focus-visible:ring-primary"
+              onPointerDown={() => prefetchPage(item.path)}
               onClick={() => setActiveTab(item.path)}
             >
               {/* Latar pill tab aktif (bergeser halus antar tab) */}
