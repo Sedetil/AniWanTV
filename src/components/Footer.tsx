@@ -1,6 +1,8 @@
 import { Link } from "react-router-dom";
-import { Github, Heart } from "lucide-react";
+import { Github, Heart, Smartphone } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
+import ThemeToggle from "@/components/ThemeToggle";
+import { APP_DOWNLOAD_URL } from "@/lib/constants";
 
 const Footer = () => {
   return (
@@ -68,7 +70,12 @@ const Footer = () => {
           <p className="text-sm text-muted-foreground mb-4 md:mb-0">
             &copy; {new Date().getFullYear()} AniWanTV. Semua hak dilindungi.
           </p>
-          <div className="flex items-center space-x-4">
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <a href={APP_DOWNLOAD_URL}
+              className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary transition-colors">
+              <Smartphone className="h-4 w-4" /> Unduh aplikasi Android
+            </a>
+            <ThemeToggle />
             <a 
               href="https://github.com/Sedetil" 
               target="_blank" 

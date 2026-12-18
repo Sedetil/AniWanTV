@@ -1,5 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
-import { Crown, Flame, LogOut, Sparkles, Ticket, User as UserIcon, UserCircle } from "lucide-react";
+import { Crown, Flame, LogIn, LogOut, Moon, Smartphone, Sparkles, Sun, Ticket, User as UserIcon, UserCircle } from "lucide-react";
+import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +14,7 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import { useTicketStatus } from "@/hooks/useTickets";
 import { useCheckInStatus } from "@/hooks/useRewards";
+import { APP_DOWNLOAD_URL } from "@/lib/constants";
 
 /** Tombol "Masuk" untuk tamu, atau menu akun (tiket, premium, keluar). */
 const AccountMenu = () => {
@@ -21,14 +23,21 @@ const AccountMenu = () => {
   const { data: status } = useTicketStatus();
   const { data: checkIn } = useCheckInStatus();
   const topBadge = checkIn?.badges?.[checkIn.badges.length - 1];
+  const { theme, setTheme } = useTheme();
 
   if (loading) return <div className="h-9 w-9" />;
 
   if (!user) {
     return (
-      <Link to="/login" state={{ from: location.pathname + location.search }}>
-        <Button size="sm" variant="outline">Masuk</Button>
-      </Link>
+      <Button
+        asChild
+        size="sm"
+        className="h-9 rounded-full px-4 font-semibold shadow-md shadow-primary/30"
+      >
+        <Link to="/login" state={{ from: location.pathname + location.search }}>
+          <LogIn className="h-4 w-4" /> Masuk
+        </Link>
+      </Button>
     );
   }
 
@@ -82,6 +91,17 @@ const AccountMenu = () => {
             <Sparkles className="mr-2 h-4 w-4" /> Level & Koleksi
           </Link>
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => setTheme(theme === "dark" ? "light" : "dark")}>
+          {theme === "dark" ? <Sun className="mr-2 h-4 w-4" /> : <Moon className="mr-2 h-4 w-4" />}
+          {theme === "dark" ? "Mode terang" : "Mode gelap"}
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href={APP_DOWNLOAD_URL}>
+            <Smartphone className="mr-2 h-4 w-4" /> Unduh aplikasi Android
+          </a>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={async () => {
             await signOut();

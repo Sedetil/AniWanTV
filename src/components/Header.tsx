@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Bookmark, Calendar, ChevronDown, Heart, Menu, MessageCircle, Smartphone, Target, X } from "lucide-react";
+import { motion } from "framer-motion";
+import { Bookmark, Calendar, ChevronDown, Gift, Heart, Menu, MessageCircle, Search, Smartphone, Target, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CheckInDialog } from "./CheckInDialog";
 import { MissionsDialog } from "./MissionsDialog";
@@ -61,9 +62,22 @@ const linkClass = (active: boolean) =>
     active ? "text-primary" : "text-foreground/80 hover:text-primary"
   );
 
-/** Link menu desktop di dalam pill: warna sama, ditambah sorotan bulat. */
+/** Link menu desktop di dalam pill. Aktif = teks merah + sorotan merah tipis yang
+ *  bergeser antar menu, sama seperti bottom navigation di HP. */
 const pillLinkClass = (active: boolean) =>
-  cn(linkClass(active), "rounded-full px-3 py-1.5", active ? "bg-primary/10" : "hover:bg-muted/60");
+  cn(
+    "relative text-sm font-medium transition-colors whitespace-nowrap rounded-full px-2.5 py-1.5 xl:px-3",
+    active ? "text-primary" : "text-foreground/70 hover:bg-muted/60 hover:text-foreground"
+  );
+
+const ActivePill = () => (
+  <motion.span
+    layoutId="headerNavActive"
+    className="absolute inset-0 -z-10 rounded-full bg-primary/15 ring-1 ring-primary/30"
+    transition={{ type: "spring", stiffness: 500, damping: 38 }}
+    aria-hidden
+  />
+);
 
 const IconLink = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <Tooltip>
@@ -137,14 +151,15 @@ const Header = () => {
 
           {/* Desktop */}
           <TooltipProvider delayDuration={200}>
-            <div className="hidden lg:flex flex-1 items-center justify-between gap-6 min-w-0">
-              <nav className="flex items-center gap-1 pl-2">
+            <div className="hidden lg:flex flex-1 items-center justify-between gap-4 min-w-0 xl:gap-6">
+              <nav className="isolate flex shrink-0 items-center gap-0.5 xl:gap-1 xl:pl-2">
                 {NAV.map((entry) =>
                   isGroup(entry) ? (
                     <DropdownMenu key={entry.label} modal={false}>
                       <DropdownMenuTrigger
                         className={cn(pillLinkClass(groupActive(entry)), "flex items-center gap-1 outline-none")}
                       >
+                        {groupActive(entry) && <ActivePill />}
                         {entry.label}
                         <ChevronDown className="h-3.5 w-3.5 opacity-70" />
                       </DropdownMenuTrigger>
@@ -159,26 +174,46 @@ const Header = () => {
                       </DropdownMenuContent>
                     </DropdownMenu>
                   ) : (
-                    <Link key={entry.to} to={entry.to} className={pillLinkClass(isActive(entry.to))}>
+                    <Link key={entry.to} to={entry.to} className={pillLinkClass(isActive(entry.to))}
+                      aria-current={isActive(entry.to) ? "page" : undefined}>
+                      {isActive(entry.to) && <ActivePill />}
                       {entry.label}
                     </Link>
                   )
                 )}
               </nav>
 
-              <div className="flex items-center gap-1">
-                <SearchBox className="w-[220px] xl:w-[280px] mr-2" />
-                <IconLink label={checkInPending ? "Check-in Harian (belum check-in hari ini)" : "Check-in Harian"}>
-                  <Button variant="ghost" size="icon" onClick={handleCheckInClick} className="relative rounded-full">
-                    <Calendar className="h-5 w-5" />
-                    {checkInPending && <PendingDot />}
+              {/* Di lebar 1024–1279px kotak cari jadi ikon supaya semua isi muat di dalam pill.
+                  Unduh aplikasi & tema ada di menu akun dan footer. */}
+              <div className="flex min-w-0 items-center justify-end gap-1">
+                <SearchBox className="hidden xl:block w-[260px] 2xl:w-[320px] mr-2" />
+                <IconLink label="Cari">
+                  <Button variant="ghost" size="icon" asChild className="rounded-full xl:hidden">
+                    <Link to="/search" aria-label="Cari"
+                      className={cn(isActive("/search") && "text-primary")}>
+                      <Search className="h-5 w-5" />
+                    </Link>
                   </Button>
                 </IconLink>
-                <IconLink label="Misi Harian">
-                  <Button variant="ghost" size="icon" onClick={handleMissionsClick} className="rounded-full">
-                    <Target className="h-5 w-5" />
-                  </Button>
-                </IconLink>
+                <DropdownMenu modal={false}>
+                  <IconLink label={checkInPending ? "Hadiah (belum check-in hari ini)" : "Hadiah"}>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="relative rounded-full" aria-label="Hadiah">
+                        <Gift className="h-5 w-5" />
+                        {checkInPending && <PendingDot />}
+                      </Button>
+                    </DropdownMenuTrigger>
+                  </IconLink>
+                  <DropdownMenuContent align="end" className="min-w-[190px]">
+                    <DropdownMenuItem onSelect={handleCheckInClick}>
+                      <Calendar className="mr-2 h-4 w-4" /> Check-in Harian
+                      {checkInPending && <span className="ml-auto h-2 w-2 rounded-full bg-red-500" aria-label="belum check-in" />}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={handleMissionsClick}>
+                      <Target className="mr-2 h-4 w-4" /> Misi Harian
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <IconLink label={chatMentions ? "Chat Komunitas (ada yang me-mention kamu)" : "Chat Komunitas"}>
                   <Button variant="ghost" size="icon" asChild className="relative rounded-full">
                     <Link to="/chat" aria-label="Chat Komunitas"
@@ -196,14 +231,6 @@ const Header = () => {
                     </Link>
                   </Button>
                 </IconLink>
-                <IconLink label="Unduh aplikasi Android">
-                  <Button variant="ghost" size="icon" asChild className="rounded-full">
-                    <a href={APP_DOWNLOAD_URL} aria-label="Unduh aplikasi Android">
-                      <Smartphone className="h-5 w-5" />
-                    </a>
-                  </Button>
-                </IconLink>
-                <ThemeToggle />
                 <AccountMenu />
               </div>
             </div>
