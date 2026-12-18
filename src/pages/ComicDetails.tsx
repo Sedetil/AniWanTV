@@ -12,6 +12,8 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { motion } from "framer-motion";
 import { ChevronRight, Calendar, Star, User, Book, Info, Search, Bookmark as BookmarkIcon, BookmarkCheck } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { RatingBadge, ReviewsPanel } from "@/components/community/Reviews";
+import { reviewContentId } from "@/api/community";
 import { Separator } from "@/components/ui/separator";
 import {
   Select,
@@ -49,11 +51,14 @@ const ComicDetails = () => {
   const progressComicId = normalizeComicSlug(isShinigami(comicSlug) ? comicSlug : `/komik/${comicSlug}/`);
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
+  const [detailTab, setDetailTab] = useState("synopsis");
   const [selectedCategory, setSelectedCategory] = useState<BookmarkType["category"]>("Ingin Dibaca");
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
 
   // Normalize slug for consistent bookmark ID
   const normalizedSlug = comicSlug.trim().toLowerCase();
+  // ID ulasan: slug komik (bagian terakhir path), sama untuk web & aplikasi.
+  const reviewId = reviewContentId(normalizedSlug);
   const bookmarkData = useBookmark(normalizedSlug);
 
   const { data, isLoading, error } = useQuery({
@@ -382,6 +387,11 @@ const ComicDetails = () => {
               className="flex-1"
             >
               <h1 className="text-2xl md:text-4xl font-bold mb-2 text-foreground">{data.title}</h1>
+              {reviewId && (
+                <div className="mb-3">
+                  <RatingBadge type="komik" id={reviewId} onClick={() => setDetailTab("reviews")} />
+                </div>
+              )}
 
               {data.alternative_titles?.length > 0 && (
                 <div className="mb-4">
@@ -400,8 +410,8 @@ const ComicDetails = () => {
                 ))}
               </div>
 
-              <Tabs defaultValue="synopsis" className="w-full mb-6">
-                <TabsList className="grid grid-cols-2 mb-4">
+              <Tabs value={detailTab} onValueChange={setDetailTab} className="w-full mb-6">
+                <TabsList className="grid grid-cols-3 mb-4">
                   <TabsTrigger value="synopsis">Synopsis</TabsTrigger>
                   <TabsTrigger value="chapters">
                     Chapters
@@ -411,7 +421,16 @@ const ComicDetails = () => {
                       </span>
                     )}
                   </TabsTrigger>
+                  <TabsTrigger value="reviews">Ulasan</TabsTrigger>
                 </TabsList>
+
+                <TabsContent value="reviews" className="mt-0">
+                  {reviewId ? (
+                    <ReviewsPanel type="komik" id={reviewId} title={data.title} imageUrl={data.image_url || null} />
+                  ) : (
+                    <p className="text-sm text-muted-foreground">Ulasan belum tersedia untuk komik ini.</p>
+                  )}
+                </TabsContent>
 
                 <TabsContent value="synopsis" className="mt-0">
                   <Card className="border border-muted/40 bg-card/50 backdrop-blur-sm shadow-sm">

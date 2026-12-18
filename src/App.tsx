@@ -9,6 +9,7 @@ import { Loader2 } from "lucide-react";
 import { ThemeProvider } from "next-themes";
 import Index from "./pages/Index";
 import ConditionalBottomNavigation from "./components/ConditionalBottomNavigation";
+import InstallPrompt from "./components/InstallPrompt";
 
 // Halaman selain beranda dimuat saat dibuka (code-splitting): hls.js, pembaca
 // komik, dll. tidak ikut diunduh di kunjungan pertama.
@@ -138,6 +139,7 @@ const AppRoutes = () => {
         </MotionConfig>
       </div>
       <ConditionalBottomNavigation />
+      <InstallPrompt />
     </>
   );
 };

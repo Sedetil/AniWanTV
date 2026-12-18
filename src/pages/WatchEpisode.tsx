@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import CommentSection from "@/components/community/CommentSection";
+import { episodeThreadKey } from "@/api/community";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Lock, Play, Share2, Ticket, Crown, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -269,9 +271,10 @@ const WatchEpisode = () => {
 
   return (
     <Shell backTo={`/anime/${animeId}`}>
-      <div className="flex flex-col lg:flex-row gap-6">
+      {/* HP: pemutar → daftar episode → komentar. Desktop: komentar di bawah pemutar, daftar episode di kanan. */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
         {/* Pemutar */}
-        <div className="flex-1 min-w-0 space-y-4">
+        <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1">
           {isLocked ? (
             <div className="w-full aspect-video rounded-lg border border-white/10 bg-gradient-to-b from-black to-zinc-900 flex items-center justify-center p-6">
               <div className="max-w-md text-center space-y-4">
@@ -392,7 +395,7 @@ const WatchEpisode = () => {
         </div>
 
         {/* Daftar episode */}
-        <aside className="w-full lg:w-80 xl:w-96 shrink-0">
+        <aside className="w-full lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <div className="rounded-lg border border-border bg-card">
             <div className="flex items-center justify-between gap-2 p-3 border-b border-border">
               <h2 className="font-semibold text-foreground">Episode ({episodes.length})</h2>
@@ -430,6 +433,8 @@ const WatchEpisode = () => {
             </div>
           </div>
         </aside>
+
+        <CommentSection threadKey={episodeThreadKey(animeId, current.episodeId)} className="min-w-0 lg:col-start-1 lg:row-start-2" />
       </div>
     </Shell>
   );

@@ -39,6 +39,8 @@ import { extractChapterNumber } from "@/utils/bookmarkUtils";
 import { recordBookmarkProgress } from "@/services/bookmarks";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
+import CommentSection from "@/components/community/CommentSection";
+import { chapterThreadKey } from "@/api/community";
 import { chapterApiUrl, chapterImageSrc, chapterPath as chapterRoute, chapterSlugFromUrl, comicPath, comicSlugFromUrl, providerOf } from "@/lib/comicRoutes";
 import {
   extractChapterNumber as chapterNumberOf,
@@ -831,6 +833,11 @@ const ReadChapter = () => {
               </div>
             )}
           </div>
+          {!isFullScreen && readingMode === "vertical" && (
+            <div data-reader-ui className="mx-auto mt-10 max-w-3xl px-4">
+              <CommentSection threadKey={chapterThreadKey(chapterSlug)} />
+            </div>
+          )}
           {!isFullScreen && (
             <>
               <ReaderDock

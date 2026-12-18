@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { publicProfilePath } from "@/services/publicProfile";
+import { roleClass, shownRole } from "@/lib/roles";
 import type { PublicCosmetics } from "@/api/cosmetics";
 import { usePublicCosmetics } from "@/hooks/useCosmetics";
 import { AvatarFrame, LevelBadge, StyledName, TitleBadge } from "@/components/cosmetics/Cosmetics";
@@ -392,26 +393,6 @@ function useLiveProfiles(messages: ChatMessage[] | null, enabled: boolean) {
   }, [messages, enabled]);
   return profiles;
 }
-
-/** Hanya role ini yang diberi badge; "user" atau role lain tidak ditampilkan. */
-const shownRole = (raw: string | null | undefined) => {
-  const role = (raw ?? "").trim().toLowerCase();
-  if (role === "super_admin") return "admin";
-  return role === "admin" || role === "moderator" || role === "vip" ? role : "";
-};
-
-const roleClass = (role: string) => {
-  switch (role.toLowerCase()) {
-    case "admin":
-      return "bg-primary text-primary-foreground";
-    case "moderator":
-      return "bg-purple-600 text-white";
-    case "vip":
-      return "bg-yellow-400 text-black";
-    default:
-      return "bg-slate-600 text-white";
-  }
-};
 
 const Avatar = ({ name, photo, className }: { name: string; photo: string | null; className?: string }) => {
   const [broken, setBroken] = useState(false);

@@ -28,6 +28,8 @@ import { Badge } from "@/components/ui/badge";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { RatingBadge, ReviewsPanel } from "@/components/community/Reviews";
+import { reviewContentId } from "@/api/community";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   bookmarkErrorMessage,
@@ -322,12 +324,20 @@ const AnimeDetails = () => {
             </div>
 
             <div className="flex-1">
-              <h1 className="text-3xl font-bold mb-4">{title}</h1>
+              <h1 className="text-3xl font-bold mb-2">{title}</h1>
+              <div className="mb-4 min-h-[1px]">
+                <RatingBadge type="anime" id={reviewContentId(animeId)} onClick={() => setActiveTab("reviews")} />
+              </div>
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <TabsList className="mb-6">
                   <TabsTrigger value="overview">Ringkasan</TabsTrigger>
                   <TabsTrigger value="episodes">Episode ({episodes.length})</TabsTrigger>
+                  <TabsTrigger value="reviews">Ulasan</TabsTrigger>
                 </TabsList>
+
+                <TabsContent value="reviews">
+                  <ReviewsPanel type="anime" id={reviewContentId(animeId)} title={title} imageUrl={info.poster || null} />
+                </TabsContent>
 
                 <TabsContent value="overview" className="space-y-8">
                   <div className="space-y-4">

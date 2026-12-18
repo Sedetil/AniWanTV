@@ -29,6 +29,7 @@ import { comicPath } from "@/lib/comicRoutes";
 import ComicServerToggle from "@/components/ComicServerToggle";
 import ChatPreview from "@/components/ChatPreview";
 import ContinueRow from "@/components/ContinueRow";
+import CommunityPicks from "@/components/community/CommunityPicks";
 import { useComicProvider } from "@/hooks/useComicProvider";
 import { useAuth } from "@/contexts/AuthContext";
 
@@ -141,6 +142,9 @@ const Index = () => {
         <div className="container mx-auto px-4 py-10 space-y-12">
           {/* Lanjutkan menonton / membaca (lintas perangkat, hanya saat login) */}
           <ContinueRow />
+
+          {/* Rekomendasi dari rating & ulasan komunitas */}
+          <CommunityPicks />
 
           {/* Top Anime Section */}
           <motion.section

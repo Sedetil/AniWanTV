@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePublicCosmetics } from "@/hooks/useCosmetics";
+import WatchLists from "@/components/profile/WatchLists";
 import { AvatarFrame, LevelBadge, ProfileCover, StyledName, TitleBadge } from "@/components/cosmetics/Cosmetics";
 import {
   fetchPublicFavorites,
@@ -161,6 +162,8 @@ const UserProfile = () => {
         <Stat icon={<BookOpen className="h-5 w-5 text-sky-400" />} label="Membaca" value={stats.data?.reading} loading={stats.isLoading} />
         <Stat icon={<Heart className="h-5 w-5 text-rose-500" />} label="Favorit" value={stats.data?.favorites} loading={stats.isLoading} />
       </section>
+
+      <WatchLists uid={uid} isMe={isMe} />
 
       <section className="mt-10" aria-labelledby="fav-heading">
         <h2 id="fav-heading" className="mb-4 text-xl md:text-2xl font-bold">Koleksi Favorit</h2>

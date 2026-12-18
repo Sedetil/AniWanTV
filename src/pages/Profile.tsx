@@ -1,6 +1,6 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Camera, CalendarCheck, ChevronRight, Crown, Flame, ImagePlus, Loader2, LogOut, Medal, Pencil, Sparkles, Target, Ticket } from "lucide-react";
 import { toast } from "sonner";
 import Header from "@/components/Header";
@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { fetchPublicLists, setListsHidden, type PublicLists } from "@/api/community";
 import { CheckInDialog } from "@/components/CheckInDialog";
 import { MissionsDialog } from "@/components/MissionsDialog";
 import { ContinueCard } from "@/components/ContinueRow";
@@ -73,6 +75,29 @@ const Profile = () => {
   const [missionsOpen, setMissionsOpen] = useState(false);
   const [uploading, setUploading] = useState<PhotoKind | null>(null);
   const [subtitleLang, setSubtitleLang] = useState(readSubtitlePref);
+  const queryClient = useQueryClient();
+  // Daftar tontonan di profil publik: bisa disembunyikan pemiliknya.
+  const publicLists = useQuery({
+    queryKey: ["publicLists", user?.uid ?? ""],
+    queryFn: () => fetchPublicLists(user!.uid),
+    enabled: Boolean(user),
+    staleTime: 60_000,
+  });
+  const [savingLists, setSavingLists] = useState(false);
+  const toggleListsVisible = async (visible: boolean) => {
+    if (!user) return;
+    setSavingLists(true);
+    try {
+      await setListsHidden(!visible);
+      queryClient.setQueryData<PublicLists | undefined>(["publicLists", user.uid], (old) => (old ? { ...old, hidden: !visible } : old));
+      void queryClient.invalidateQueries({ queryKey: ["publicLists", user.uid] });
+      toast.success(visible ? "Daftar tontonan tampil di profilmu" : "Daftar tontonan disembunyikan");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Gagal menyimpan pengaturan");
+    } finally {
+      setSavingLists(false);
+    }
+  };
   const photoInput = useRef<HTMLInputElement>(null);
   const coverInput = useRef<HTMLInputElement>(null);
 
@@ -262,6 +287,20 @@ const Profile = () => {
                 ))}
               </SelectContent>
             </Select>
+          </div>
+          <div className="flex items-center justify-between gap-4 p-4">
+            <div>
+              <p className="font-medium">Tampilkan daftar tontonan</p>
+              <p className="text-xs text-muted-foreground">
+                Sedang Ditonton, Sedang Dibaca, dan Selesai terlihat oleh orang lain di profilmu.
+              </p>
+            </div>
+            <Switch
+              checked={!(publicLists.data?.hidden ?? false)}
+              disabled={savingLists || publicLists.isLoading}
+              onCheckedChange={toggleListsVisible}
+              aria-label="Tampilkan daftar tontonan di profil"
+            />
           </div>
           <div className="flex items-center justify-between gap-4 p-4">
             <div>
