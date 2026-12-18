@@ -39,3 +39,6 @@ export const RARITY_CLASS: Record<string, string> = {
   epik: "text-fuchsia-300 border-fuchsia-500/50",
   legendaris: "text-amber-300 border-amber-400/60",
 };
+
+/** Sampul gambar/video menggantikan foto sampul; sampul efek (salju, sakura, …) menjadi lapisan di atasnya. */
+export const coverReplacesPhoto = (item?: PublicItem) => Boolean(item?.style.videoUrl || item?.style.imageUrl);

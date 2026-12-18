@@ -33,8 +33,8 @@ import {
   type WeeklyChallenge,
 } from "@/api/cosmetics";
 import { ApiError } from "@/api/client";
-import { AvatarFrame, CoverEffect, LevelBadge, StyledName, TitleBadge } from "@/components/cosmetics/Cosmetics";
-import { RARITY_CLASS, bubbleStyle } from "@/components/cosmetics/style";
+import { AvatarFrame, LevelBadge, ProfileCover, StyledName, TitleBadge } from "@/components/cosmetics/Cosmetics";
+import { RARITY_CLASS, bubbleStyle, coverReplacesPhoto } from "@/components/cosmetics/style";
 import { cn } from "@/lib/utils";
 
 const SLOTS: CosmeticSlot[] = ["name_color", "frame", "bubble", "cover", "title"];
@@ -79,6 +79,7 @@ const Collection = () => {
 
   const name = profile?.username || user.displayName || "Kamu";
   const photo = profile?.photoUrl ?? user.photoURL ?? null;
+  const coverPhoto = profile?.coverUrl ?? null;
 
   return (
     <Shell>
@@ -90,7 +91,7 @@ const Collection = () => {
           <Button variant="outline" className="mt-4" onClick={() => progress.refetch()}>Coba lagi</Button>
         </div>
       ) : (
-        <LevelCard data={progress.data} catalog={catalog.data} name={name} photo={photo} />
+        <LevelCard data={progress.data} catalog={catalog.data} name={name} photo={photo} coverPhoto={coverPhoto} />
       )}
 
       <div className="mt-6 flex gap-2" role="tablist">
@@ -106,7 +107,7 @@ const Collection = () => {
         {tab === "challenges" ? (
           <ChallengeList data={progress.data} catalog={catalog.data} loading={progress.isLoading} />
         ) : (
-          <ItemGrid data={progress.data} catalog={catalog.data} loading={progress.isLoading || catalog.isLoading} name={name} photo={photo} />
+          <ItemGrid data={progress.data} catalog={catalog.data} loading={progress.isLoading || catalog.isLoading} name={name} photo={photo} coverPhoto={coverPhoto} />
         )}
       </div>
     </Shell>
@@ -140,7 +141,7 @@ const TabButton = ({ active, onClick, icon, children }: { active: boolean; onCli
 
 // ─── Kartu level ─────────────────────────────────────────────────────────────
 
-const LevelCard = ({ data, catalog, name, photo }: { data: MyProgress; catalog?: CatalogItem[]; name: string; photo: string | null }) => {
+const LevelCard = ({ data, catalog, name, photo, coverPhoto }: { data: MyProgress; catalog?: CatalogItem[]; name: string; photo: string | null; coverPhoto: string | null }) => {
   const byId = useMemo(() => new Map((catalog ?? []).map((i) => [i.id, i])), [catalog]);
   const eq = (slot: CosmeticSlot) => (data.equipped[slot] ? byId.get(data.equipped[slot]!) : undefined);
   const span = data.nextLevelXp - data.levelXp;
@@ -152,7 +153,7 @@ const LevelCard = ({ data, catalog, name, photo }: { data: MyProgress; catalog?:
   return (
     <section className="relative overflow-hidden rounded-xl border border-border bg-card">
       <div className="relative h-24 md:h-28 bg-gradient-to-br from-primary/40 via-primary/10 to-background">
-        <CoverEffect item={eq("cover")} />
+        <ProfileCover item={eq("cover")} photoUrl={coverPhoto} />
       </div>
       <div className="relative -mt-10 flex flex-col gap-4 px-4 pb-5 md:flex-row md:items-end md:px-6">
         <AvatarFrame item={eq("frame")} thickness={3} className="self-start">
@@ -282,7 +283,7 @@ const ChallengeCard = ({ c, itemName, claiming, onClaim }: { c: WeeklyChallenge;
 
 // ─── Item ────────────────────────────────────────────────────────────────────
 
-const ItemGrid = ({ data, catalog, loading, name, photo }: { data?: MyProgress; catalog?: CatalogItem[]; loading: boolean; name: string; photo: string | null }) => {
+const ItemGrid = ({ data, catalog, loading, name, photo, coverPhoto }: { data?: MyProgress; catalog?: CatalogItem[]; loading: boolean; name: string; photo: string | null; coverPhoto: string | null }) => {
   const [slot, setSlot] = useState<CosmeticSlot | "all">("all");
   const [buying, setBuying] = useState<CatalogItem | null>(null);
   const invalidate = useInvalidateCosmetics();
@@ -333,7 +334,7 @@ const ItemGrid = ({ data, catalog, loading, name, photo }: { data?: MyProgress; 
           return (
             <article key={item.id} className={cn("flex flex-col overflow-hidden rounded-xl border bg-card", isEquipped ? "border-primary ring-1 ring-primary/50" : "border-border")}>
               <div className="relative grid h-24 place-items-center overflow-hidden bg-muted/40">
-                <ItemPreview item={item} name={name} photo={photo} />
+                <ItemPreview item={item} name={name} photo={photo} coverPhoto={coverPhoto} />
                 {!isOwned && <Lock className="absolute right-2 top-2 h-3.5 w-3.5 text-muted-foreground" aria-label="Terkunci" />}
               </div>
               <div className="flex flex-1 flex-col p-3">
@@ -343,6 +344,11 @@ const ItemGrid = ({ data, catalog, loading, name, photo }: { data?: MyProgress; 
                 </div>
                 <h3 className="mt-1 text-sm font-semibold leading-tight">{item.name}</h3>
                 <p className="mt-0.5 line-clamp-2 text-[11px] text-muted-foreground">{item.description}</p>
+                {item.slot === "cover" && (
+                  <p className="mt-1 text-[10px] text-muted-foreground">
+                    {coverReplacesPhoto(item) ? "Menutupi foto sampulmu." : coverPhoto ? "Efek tampil di atas foto sampulmu." : "Efek tampil di atas foto sampul (kalau ada)."}
+                  </p>
+                )}
                 {item.availableUntil && item.available && (
                   <p className="mt-1 text-[10px] font-semibold text-amber-500">Terbatas s/d {dateFormat.format(new Date(item.availableUntil))}</p>
                 )}
@@ -405,7 +411,7 @@ const LockedAction = ({ item, level, busy, onBuy }: { item: CatalogItem; level: 
   }
 };
 
-const ItemPreview = ({ item, name, photo }: { item: CatalogItem; name: string; photo: string | null }) => {
+const ItemPreview = ({ item, name, photo, coverPhoto }: { item: CatalogItem; name: string; photo: string | null; coverPhoto: string | null }) => {
   switch (item.slot) {
     case "name_color":
       return <StyledName item={item} className="px-2 text-center text-lg font-bold">{name}</StyledName>;
@@ -420,7 +426,7 @@ const ItemPreview = ({ item, name, photo }: { item: CatalogItem; name: string; p
       return <span className={cn("rounded-2xl rounded-bl-md border px-3 py-1.5 text-sm", b?.className)} style={b?.style}>Halo semua! 👋</span>;
     }
     case "cover":
-      return <CoverEffect item={item} />;
+      return <ProfileCover item={item} photoUrl={coverPhoto} />;
     case "title":
       return <TitleBadge item={item} className="text-xs" />;
   }

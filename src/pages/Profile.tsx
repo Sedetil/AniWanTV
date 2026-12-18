@@ -16,8 +16,8 @@ import { ContinueCard } from "@/components/ContinueRow";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsPremium, useTicketStatus } from "@/hooks/useTickets";
 import { useCheckInStatus } from "@/hooks/useRewards";
-import { useMyProgress } from "@/hooks/useCosmetics";
-import { LevelBadge } from "@/components/cosmetics/Cosmetics";
+import { useMyProgress, usePublicCosmetics } from "@/hooks/useCosmetics";
+import { LevelBadge, ProfileCover } from "@/components/cosmetics/Cosmetics";
 import { getContinueList } from "@/services/continueList";
 import { PhotoError, uploadProfileImage, type PhotoKind } from "@/services/profilePhoto";
 import { ApiError } from "@/api/client";
@@ -56,6 +56,8 @@ const errorMessage = (error: unknown, fallback: string) => {
 
 const Profile = () => {
   const { user, profile, loading, signOut, saveProfile, applyProfileChanges } = useAuth();
+  // Sampul kosmetik yang dipakai, supaya profil sendiri sama dengan yang dilihat orang lain.
+  const ownCosmetics = usePublicCosmetics(user ? [user.uid] : []);
   const { data: tickets } = useTicketStatus();
   const isPremium = useIsPremium(tickets);
   const { data: checkIn } = useCheckInStatus();
@@ -121,7 +123,7 @@ const Profile = () => {
       {/* ─── Sampul, foto, nama ─────────────────────────────────────────── */}
       <section className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="relative h-36 md:h-56 bg-gradient-to-br from-primary/40 via-primary/10 to-background">
-          {cover && <img src={cover} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+          <ProfileCover item={user ? ownCosmetics[user.uid]?.equipped.cover : undefined} photoUrl={cover} />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
           <Button
             size="sm"

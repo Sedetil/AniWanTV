@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePublicCosmetics } from "@/hooks/useCosmetics";
-import { AvatarFrame, CoverEffect, LevelBadge, StyledName, TitleBadge } from "@/components/cosmetics/Cosmetics";
+import { AvatarFrame, LevelBadge, ProfileCover, StyledName, TitleBadge } from "@/components/cosmetics/Cosmetics";
 import {
   fetchPublicFavorites,
   fetchPublicProfile,
@@ -115,11 +115,7 @@ const UserProfile = () => {
     <Shell>
       <section className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="relative h-36 md:h-56 bg-gradient-to-br from-primary/40 via-primary/10 to-background">
-          {equipped.cover ? (
-            <CoverEffect item={equipped.cover} />
-          ) : (
-            p.coverUrl && <img src={p.coverUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
-          )}
+          <ProfileCover item={equipped.cover} photoUrl={p.coverUrl} />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
         </div>
         <div className="px-4 pb-5 md:px-6 flex flex-col sm:flex-row sm:items-end gap-4 -mt-12 md:-mt-14 relative">

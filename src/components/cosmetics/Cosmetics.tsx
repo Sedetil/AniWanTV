@@ -5,7 +5,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import type { CosmeticEffect, PublicItem } from "@/api/cosmetics";
-import { cyclicGradient, levelTierClass } from "./style";
+import { coverReplacesPhoto, cyclicGradient, levelTierClass } from "./style";
 
 export const StyledName = ({ item, children, className }: { item?: PublicItem; children: ReactNode; className?: string }) => {
   const s = item?.style;
@@ -86,10 +86,46 @@ export const TitleBadge = ({ item, className }: { item?: PublicItem; className?:
 };
 
 /** Sampul animasi: video/gambar dari URL, atau efek bawaan (aurora, salju, sakura, bintang). */
-export const CoverEffect = ({ item, className }: { item?: PublicItem; className?: string }) => {
+/**
+ * Sampul profil: foto sampul pengguna (`photoUrl`) + kosmetik yang dipakai.
+ * - tanpa kosmetik → foto saja
+ * - kosmetik efek → foto + efek bergerak di atasnya (latar gradasi bila belum ada foto)
+ * - kosmetik gambar/video → menggantikan foto
+ */
+export const ProfileCover = ({ item, photoUrl }: { item?: PublicItem; photoUrl?: string | null }) => {
+  const showPhoto = Boolean(photoUrl) && !coverReplacesPhoto(item);
+  return (
+    <>
+      {item && (!showPhoto || coverReplacesPhoto(item)) && <CoverEffect item={item} />}
+      {showPhoto && <img src={photoUrl!} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+      {item && showPhoto && <CoverEffect item={item} overlay />}
+    </>
+  );
+};
+
+export const CoverEffect = ({ item, className, overlay = false }: { item?: PublicItem; className?: string; overlay?: boolean }) => {
   const s = item?.style;
   if (!s) return null;
   const colors = s.colors?.length ? s.colors : ["#0f172a", "#1e293b"];
+  // overlay: hanya efeknya, transparan, di atas foto sampul pengguna
+  if (overlay) {
+    if (s.videoUrl || s.imageUrl || !s.effect) return null;
+    return (
+      <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}>
+        {s.effect === "aurora" ? (
+          colors.map((c, i) => (
+            <span
+              key={i}
+              className="cos-aurora cos-motion absolute h-[140%] w-[60%] rounded-full opacity-30 blur-3xl mix-blend-screen"
+              style={{ background: c, left: `${i * 30 - 10}%`, top: "-20%", animationDelay: `${i * -3}s`, animationDuration: `${10 + i * 3}s` }}
+            />
+          ))
+        ) : (
+          <ParticleCanvas effect={s.effect} />
+        )}
+      </div>
+    );
+  }
   return (
     <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}
       style={{ background: `linear-gradient(160deg, ${colors.join(", ")})` }}>
@@ -141,6 +177,9 @@ const ParticleCanvas = ({ effect }: { effect: Exclude<CosmeticEffect, "aurora"> 
     };
     const draw = (t: number) => {
       ctx.clearRect(0, 0, w, h);
+      // Bayangan tipis agar butir putih tetap terlihat di atas foto sampul yang terang.
+      ctx.shadowColor = "rgba(0,0,0,0.55)";
+      ctx.shadowBlur = 3;
       for (const p of particles) {
         if (effect === "stars") {
           ctx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t / 900 + p.phase));
