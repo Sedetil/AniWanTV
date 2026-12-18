@@ -127,7 +127,8 @@
 
   /* Add padding for bottom navigation */
   .pb-safe-area {
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 4rem);
+    /* bottom nav floating: tinggi 4rem + jarak bawah 0.75rem + sedikit ruang */
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 5.5rem);
   }
 
   /* Ensure content is visible above bottom navigation on mobile */

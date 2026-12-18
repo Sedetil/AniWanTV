@@ -31,7 +31,7 @@ const BottomNavigation = () => {
   const navItems: NavItem[] = [
     {
       id: "home",
-      label: "Home",
+      label: "Beranda",
       icon: Home,
       path: "/",
     },
@@ -43,13 +43,13 @@ const BottomNavigation = () => {
     },
     {
       id: "comics",
-      label: "Comics",
+      label: "Komik",
       icon: BookOpen,
       path: "/latest-comics",
     },
     {
       id: "bookmarks",
-      label: "Bookmarks",
+      label: "Bookmark",
       icon: Bookmark,
       path: "/bookmarks",
     },
@@ -64,12 +64,15 @@ const BottomNavigation = () => {
   ];
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-50 md:hidden" id="bottom-navigation">
-      {/* Glassmorphism Background Container */}
-      <div className="absolute inset-0 bg-background/80 backdrop-blur-xl border-t border-white/10 shadow-[0_-5px_20px_rgba(0,0,0,0.3)]" />
-
-      {/* Navigation Content */}
-      <nav className="relative flex justify-around items-center h-20 px-4 pb-[env(safe-area-inset-bottom)]">
+    // Floating pill, senada dengan header. Area di sekitar pill tidak menangkap klik.
+    <div
+      id="bottom-navigation"
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-50 px-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] md:hidden"
+    >
+      <nav
+        aria-label="Navigasi utama"
+        className="pointer-events-auto mx-auto flex h-16 max-w-md items-center justify-around rounded-full border border-border bg-card/90 px-1.5 shadow-lg shadow-black/40 backdrop-blur-md"
+      >
         {navItems.map((item) => {
           const isActive =
             activeTab === item.path ||
@@ -82,70 +85,51 @@ const BottomNavigation = () => {
             <Link
               key={item.id}
               to={item.path}
-              className="relative flex flex-col items-center justify-center w-full h-full group outline-none"
+              aria-current={isActive ? "page" : undefined}
+              className="relative flex h-[3.25rem] flex-1 flex-col items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-primary"
               onClick={() => setActiveTab(item.path)}
             >
-              {/* Active Indicator Background */}
+              {/* Latar pill tab aktif (bergeser halus antar tab) */}
               <AnimatePresence>
                 {isActive && (
-                  <motion.div
-                    layoutId="activeTabBackground"
-                    className="absolute top-2 w-12 h-12 bg-primary/15 rounded-2xl"
-                    initial={{ scale: 0.8, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.8, opacity: 0 }}
-                    transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                  <motion.span
+                    layoutId="bottomNavActive"
+                    className="absolute inset-0 rounded-full bg-primary/15 ring-1 ring-primary/30"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ type: "spring", stiffness: 380, damping: 30 }}
                   />
                 )}
               </AnimatePresence>
 
-              {/* Icon */}
-              <div className="relative z-10 p-1">
+              <span className="relative z-10">
                 <Icon
                   className={cn(
-                    "w-6 h-6 transition-all duration-300",
-                    isActive
-                      ? "text-primary drop-shadow-[0_0_5px_rgba(139,92,246,0.5)]"
-                      : "text-muted-foreground group-hover:text-primary/70"
+                    "h-[22px] w-[22px] transition-colors duration-200",
+                    isActive ? "text-primary" : "text-muted-foreground"
                   )}
                   strokeWidth={isActive ? 2.5 : 2}
                 />
-
-                {/* Notification Badge */}
                 {!!item.badge && item.badge > 0 && (
-                  <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-destructive text-[10px] font-bold text-destructive-foreground ring-2 ring-background">
+                  <span className="absolute -right-2 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground ring-2 ring-card">
                     {item.badge > 9 ? "9+" : item.badge}
                   </span>
                 )}
-              </div>
+              </span>
 
-              {/* Label */}
               <span
                 className={cn(
-                  "text-[10px] font-medium transition-all duration-300 mt-1",
-                  isActive
-                    ? "text-primary translate-y-0 opacity-100"
-                    : "text-muted-foreground translate-y-1 opacity-70 group-hover:text-primary/70 group-hover:translate-y-0 group-hover:opacity-100"
+                  "relative z-10 mt-0.5 text-[10px] font-semibold leading-none transition-colors duration-200",
+                  isActive ? "text-primary" : "text-muted-foreground"
                 )}
               >
                 {item.label}
               </span>
-
-              {/* Active Bottom Bar Indicator (Matches the image's line idea) */}
-              {isActive && (
-                <motion.div
-                  layoutId="activeTabBottomLine"
-                  className="absolute bottom-1 w-8 h-1 bg-primary rounded-full"
-                  transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                />
-              )}
             </Link>
           );
         })}
       </nav>
-
-      {/* Safe Area Spacer */}
-      <div className="h-[env(safe-area-inset-bottom)] bg-background/80 backdrop-blur-xl" />
     </div>
   );
 };
