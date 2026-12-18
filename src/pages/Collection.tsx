@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCosmeticsCatalog, useMyProgress } from "@/hooks/useCosmetics";
+import { invalidatePublicCosmetics } from "@/lib/publicCosmeticsStore";
 import {
   RARITY_LABELS,
   SLOT_LABELS,
@@ -213,7 +214,7 @@ const useInvalidateCosmetics = () => {
   const qc = useQueryClient();
   return () => {
     void qc.invalidateQueries({ queryKey: ["cosmeticsMe"] });
-    void qc.invalidateQueries({ queryKey: ["cosmeticsPublic"] });
+    invalidatePublicCosmetics();
     void qc.invalidateQueries({ queryKey: ["tickets"] });
   };
 };

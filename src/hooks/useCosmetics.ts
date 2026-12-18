@@ -1,38 +1,49 @@
 // ─── Kosmetik (React Query) ───────────────────────────────────────────────────
 
-import { useMemo } from "react";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/contexts/AuthContext";
+import { fetchCosmeticsCatalog, fetchMyProgress, type PublicCosmetics } from "@/api/cosmetics";
 import {
-  fetchCosmeticsCatalog,
-  fetchMyProgress,
-  fetchPublicCosmetics,
-  type PublicCosmetics,
-} from "@/api/cosmetics";
+  getPublicCosmetics,
+  getPublicCosmeticsVersion,
+  releasePublicCosmetics,
+  requestPublicCosmetics,
+  retainPublicCosmetics,
+  subscribePublicCosmetics,
+} from "@/lib/publicCosmeticsStore";
 
-const CHUNK = 50;
-
-/** Level + item yang dipakai untuk banyak akun (chat, profil). Publik, tanpa login. */
+/** Level + item yang dipakai untuk banyak akun (chat, profil). Publik, tanpa login.
+ *  Data tersimpan per akun (juga di localStorage): langsung tampil, lalu diperbarui. */
 export function usePublicCosmetics(uids: (string | undefined | null)[]) {
-  const key = useMemo(() => [...new Set(uids.filter((u): u is string => Boolean(u)))].sort(), [uids]);
-  const chunks = useMemo(() => {
-    const out: string[][] = [];
-    for (let i = 0; i < key.length; i += CHUNK) out.push(key.slice(i, i + CHUNK));
-    return out;
-  }, [key]);
-  const results = useQueries({
-    queries: chunks.map((chunk) => ({
-      queryKey: ["cosmeticsPublic", chunk.join(",")],
-      queryFn: () => fetchPublicCosmetics(chunk),
-      staleTime: 60_000,
-      retry: 1,
-    })),
-  });
-  return useMemo(
-    () => Object.assign({}, ...results.map((r) => r.data ?? {})) as Record<string, PublicCosmetics>,
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [results.map((r) => r.dataUpdatedAt).join(",")]
+  const key = useMemo(
+    () => [...new Set(uids.filter((u): u is string => Boolean(u)))].sort().join(","),
+    [uids]
   );
+  useEffect(() => {
+    const list = key ? key.split(",") : [];
+    retainPublicCosmetics(list);
+    requestPublicCosmetics(list);
+    // Halaman yang lama terbuka (chat): ikut perubahan item user lain tiap 60 detik.
+    const timer = list.length ? setInterval(() => requestPublicCosmetics(list), 60_000) : undefined;
+    return () => {
+      if (timer) clearInterval(timer);
+      releasePublicCosmetics(list);
+    };
+  }, [key]);
+  const version = useSyncExternalStore(subscribePublicCosmetics, getPublicCosmeticsVersion, getPublicCosmeticsVersion);
+  return useMemo(() => {
+    const out: Record<string, PublicCosmetics> = {};
+    if (key) {
+      for (const uid of key.split(",")) {
+        const value = getPublicCosmetics(uid);
+        if (value) out[uid] = value;
+      }
+    }
+    return out;
+    // version: data di store berubah
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, version]);
 }
 
 export const useMyProgress = () => {
