@@ -1482,7 +1482,7 @@ const VideoPlayer = ({
             transition={{ duration: 0.3 }}
           >
             <div className="flex flex-col items-center space-y-3">
-              <div className="w-12 h-12 border-4 border-purple-500 border-t-transparent rounded-full animate-spin"></div>
+              <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
               <p className="text-white text-sm">Loading...</p>
             </div>
           </motion.div>
@@ -1500,7 +1500,7 @@ const VideoPlayer = ({
             transition={{ duration: 0.3 }}
           >
             <div className="flex items-center space-x-2 bg-black/60 backdrop-blur-sm rounded-full px-3 py-1.5">
-              <div className="w-3 h-3 border-2 border-purple-500 border-t-transparent rounded-full animate-spin"></div>
+              <div className="w-3 h-3 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
               <span className="text-white text-xs">Buffering...</span>
             </div>
           </motion.div>
@@ -1568,7 +1568,7 @@ const VideoPlayer = ({
                       videoRef.current.load();
                     }
                   }}
-                  className="bg-purple-600 hover:bg-purple-700"
+                  className="bg-primary hover:bg-primary/90"
                 >
                   <RefreshCw className="w-4 h-4 mr-2" />
                   Try Again
@@ -1618,14 +1618,14 @@ const VideoPlayer = ({
                       toggleMute();
                       resetControlsTimer();
                     }}
-                    className="text-white hover:text-purple-400 hover:bg-white/20 h-10 w-10"
+                    className="text-white hover:text-primary hover:bg-white/20 h-10 w-10"
                   >
                     {isMuted || volume === 0 ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
                   </Button>
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="text-white hover:text-purple-400 hover:bg-white/20 h-10 w-10"
+                    className="text-white hover:text-primary hover:bg-white/20 h-10 w-10"
                     data-settings-menu
                     aria-label="Pengaturan"
                     aria-expanded={settingsMenuOpen}
@@ -1644,7 +1644,7 @@ const VideoPlayer = ({
                       e.stopPropagation();
                       toggleFullscreen();
                     }}
-                    className="text-white hover:text-purple-400 hover:bg-white/20 h-10 w-10"
+                    className="text-white hover:text-primary hover:bg-white/20 h-10 w-10"
                   >
                     {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
                   </Button>
@@ -1692,13 +1692,13 @@ const VideoPlayer = ({
                   />
                 )}
                 <div
-                  className="absolute inset-y-0 left-0 bg-purple-600"
+                  className="absolute inset-y-0 left-0 bg-primary"
                   style={{ width: `${playedPercent}%` }}
                 />
               </div>
               <div
                 className={cn(
-                  "absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-purple-600 shadow-lg ring-2 ring-white/80 transition-transform duration-150 pointer-events-none",
+                  "absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary shadow-lg ring-2 ring-white/80 transition-transform duration-150 pointer-events-none",
                   isScrubbing ? "scale-125" : isMobile ? "scale-100" : "scale-0 group-hover:scale-100"
                 )}
                 style={{ left: `${playedPercent}%` }}
@@ -1726,7 +1726,7 @@ const VideoPlayer = ({
                       e.stopPropagation();
                       togglePlay();
                     }}
-                    className="text-white hover:text-purple-400 hover:bg-white/20 h-10 w-10 rounded-full"
+                    className="text-white hover:text-primary hover:bg-white/20 h-10 w-10 rounded-full"
                   >
                     {isPlaying ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5 ml-1" />}
                   </Button>
@@ -1739,7 +1739,7 @@ const VideoPlayer = ({
                       e.stopPropagation();
                       skip(-5);
                     }}
-                    className="text-white hover:text-purple-400 hover:bg-white/20 h-8 w-8 rounded-full"
+                    className="text-white hover:text-primary hover:bg-white/20 h-8 w-8 rounded-full"
                   >
                     <SkipBack className="h-4 w-4" />
                   </Button>
@@ -1751,7 +1751,7 @@ const VideoPlayer = ({
                       e.stopPropagation();
                       skip(5);
                     }}
-                    className="text-white hover:text-purple-400 hover:bg-white/20 h-8 w-8 rounded-full"
+                    className="text-white hover:text-primary hover:bg-white/20 h-8 w-8 rounded-full"
                   >
                     <SkipForward className="h-4 w-4" />
                   </Button>
@@ -1765,7 +1765,7 @@ const VideoPlayer = ({
                         e.stopPropagation();
                         toggleMute();
                       }}
-                      className="text-white hover:text-purple-400 hover:bg-white/20 h-8 w-8 rounded-full"
+                      className="text-white hover:text-primary hover:bg-white/20 h-8 w-8 rounded-full"
                     >
                       {isMuted || volume === 0 ? (
                         <VolumeX className="h-4 w-4" />
@@ -1799,7 +1799,7 @@ const VideoPlayer = ({
                         e.stopPropagation();
                         setVolumeSliderOpen(!volumeSliderOpen);
                       }}
-                      className="text-white hover:text-purple-400 hover:bg-white/20 h-6 w-6 rounded-full"
+                      className="text-white hover:text-primary hover:bg-white/20 h-6 w-6 rounded-full"
                     >
                       {volumeSliderOpen ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
                     </Button>
@@ -1823,8 +1823,8 @@ const VideoPlayer = ({
                     className={cn(
                       "h-8 w-8 rounded-full",
                       isTheaterMode 
-                        ? "text-purple-400 bg-white/20" 
-                        : "text-white hover:text-purple-400 hover:bg-white/20"
+                        ? "text-primary bg-white/20" 
+                        : "text-white hover:text-primary hover:bg-white/20"
                     )}
                   >
                     <PictureInPicture2 className="h-4 w-4" />
@@ -1838,7 +1838,7 @@ const VideoPlayer = ({
                       e.stopPropagation();
                       toggleMiniPlayer();
                     }}
-                    className="text-white hover:text-purple-400 hover:bg-white/20 h-8 w-8 rounded-full"
+                    className="text-white hover:text-primary hover:bg-white/20 h-8 w-8 rounded-full"
                   >
                     <PictureInPicture className="h-4 w-4" />
                   </Button>
@@ -1848,7 +1848,7 @@ const VideoPlayer = ({
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="text-white hover:text-purple-400 hover:bg-white/20 h-8 w-8 rounded-full"
+                      className="text-white hover:text-primary hover:bg-white/20 h-8 w-8 rounded-full"
                       data-settings-menu
                       aria-label="Pengaturan"
                       aria-expanded={settingsMenuOpen}
@@ -1866,7 +1866,7 @@ const VideoPlayer = ({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="text-white hover:text-purple-400 hover:bg-white/20 h-8 w-8 rounded-full"
+                    className="text-white hover:text-primary hover:bg-white/20 h-8 w-8 rounded-full"
                     asChild
                   >
                     <a href={src} download title={title}>
@@ -1882,7 +1882,7 @@ const VideoPlayer = ({
                       e.stopPropagation();
                       toggleFullscreen();
                     }}
-                    className="text-white hover:text-purple-400 hover:bg-white/20 h-8 w-8 rounded-full"
+                    className="text-white hover:text-primary hover:bg-white/20 h-8 w-8 rounded-full"
                   >
                     {isFullscreen ? (
                       <Minimize className="h-4 w-4" />
