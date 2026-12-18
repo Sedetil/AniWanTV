@@ -79,6 +79,13 @@ const ActivePill = () => (
   />
 );
 
+/** Tombol kotak di menu HP (check-in, misi, donasi, ...). */
+const tileClass = (active: boolean) =>
+  cn(
+    "flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors",
+    active ? "bg-primary/15 text-primary ring-1 ring-primary/30" : "bg-muted/50 text-foreground/80 hover:text-primary"
+  );
+
 const IconLink = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <Tooltip>
     <TooltipTrigger asChild>{children}</TooltipTrigger>
@@ -254,16 +261,31 @@ const Header = () => {
       </div>
 
       {isOpen && (
-        <div className="pointer-events-auto lg:hidden mx-auto mt-2 max-w-7xl rounded-3xl border border-border/70 bg-card/95 px-4 py-5 shadow-xl shadow-black/20 backdrop-blur-md animate-fade-in max-h-[calc(100dvh-6rem)] overflow-y-auto">
-          <SearchBox className="mb-5" onNavigate={() => setIsOpen(false)} />
-          <nav className="flex flex-col gap-5">
-            {NAV.map((entry) =>
-              isGroup(entry) ? (
+        // Tinggi maks dikurangi header (±4.5rem) + bottom navigation (±5rem + safe area) supaya
+        // isi menu tidak tertutup bottom nav di layar pendek (iPhone SE/mini/11). Di md ke atas
+        // bottom nav tidak tampil, jadi cukup dikurangi header.
+        <div className="pointer-events-auto lg:hidden mx-auto mt-2 max-w-7xl rounded-3xl border border-border/70 bg-card/95 px-4 py-4 shadow-xl shadow-black/20 backdrop-blur-md animate-fade-in max-h-[calc(100dvh-10rem-env(safe-area-inset-bottom,0px))] md:max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain">
+          <SearchBox className="mb-4" onNavigate={() => setIsOpen(false)} />
+          <nav className="flex flex-col gap-4">
+            <div className="flex items-center gap-2">
+              {NAV.filter((entry): entry is NavItem => !isGroup(entry)).map((entry) => (
+                <Link key={entry.to} to={entry.to}
+                  className={cn(
+                    "flex-1 rounded-xl px-3 py-2 text-center text-sm font-medium transition-colors",
+                    isActive(entry.to) ? "bg-primary/15 text-primary ring-1 ring-primary/30" : "bg-muted/50 text-foreground/80 hover:text-primary"
+                  )}>
+                  {entry.label}
+                </Link>
+              ))}
+            </div>
+            {/* Anime & Komik berdampingan supaya menu tidak memanjang ke bawah. */}
+            <div className="grid grid-cols-2 gap-4">
+              {NAV.filter(isGroup).map((entry) => (
                 <div key={entry.label}>
                   <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">
                     {entry.label}
                   </p>
-                  <div className="flex flex-col gap-3 pl-1">
+                  <div className="flex flex-col gap-2.5 pl-1">
                     {entry.items.map((item) => (
                       <Link key={item.to} to={item.to} className={linkClass(isActive(item.to))}>
                         {item.label}
@@ -271,44 +293,40 @@ const Header = () => {
                     ))}
                   </div>
                 </div>
-              ) : (
-                <Link key={entry.to} to={entry.to} className={linkClass(isActive(entry.to))}>
-                  {entry.label}
-                </Link>
-              )
-            )}
-            <button onClick={handleCheckInClick}
-              className={cn(linkClass(false), "flex items-center gap-2 text-left")}>
-              <span className="relative">
-                <Calendar className="h-4 w-4" />
-                {checkInPending && <PendingDot />}
-              </span>
-              Check-in Harian
-            </button>
-            <button onClick={handleMissionsClick}
-              className={cn(linkClass(false), "flex items-center gap-2 text-left")}>
-              <Target className="h-4 w-4" /> Misi Harian
-            </button>
-            <Link to="/chat" className={cn(linkClass(isActive("/chat")), "flex items-center gap-2")}>
-              <span className="relative">
-                <MessageCircle className="h-4 w-4" />
-                {chatMentions > 0 && <PendingDot />}
-              </span>
-              Chat Komunitas
-            </Link>
-            <Link to="/bookmarks" className={cn(linkClass(isActive("/bookmarks")), "flex items-center gap-2")}>
-              <Bookmark className="h-4 w-4" /> Bookmark
-            </Link>
-            {/* Donasi dipindah ke sini; slotnya di bottom navigation dipakai Chat. */}
-            <a href={DONATE_URL} target="_blank" rel="noopener noreferrer"
-              className={cn(linkClass(false), "flex items-center gap-2")}>
-              <Heart className="h-4 w-4" /> Donasi
-            </a>
-            <div className="flex items-center justify-between pt-4 border-t border-border">
-              <a href={APP_DOWNLOAD_URL}
-                className="flex items-center gap-2 text-sm font-medium text-foreground/80 hover:text-primary">
-                <Smartphone className="h-4 w-4" /> Unduh aplikasi Android
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2 border-t border-border pt-4">
+              <button onClick={handleCheckInClick} className={tileClass(false)}>
+                <span className="relative">
+                  <Calendar className="h-4 w-4" />
+                  {checkInPending && <PendingDot />}
+                </span>
+                Check-in
+              </button>
+              <button onClick={handleMissionsClick} className={tileClass(false)}>
+                <Target className="h-4 w-4" /> Misi Harian
+              </button>
+              {/* Chat & Bookmark sudah ada di bottom navigation HP; di tablet (md) tetap tampil di sini. */}
+              <Link to="/chat" className={cn(tileClass(isActive("/chat")), "hidden md:flex")}>
+                <span className="relative">
+                  <MessageCircle className="h-4 w-4" />
+                  {chatMentions > 0 && <PendingDot />}
+                </span>
+                Chat
+              </Link>
+              <Link to="/bookmarks" className={cn(tileClass(isActive("/bookmarks")), "hidden md:flex")}>
+                <Bookmark className="h-4 w-4" /> Bookmark
+              </Link>
+              {/* Donasi dipindah ke sini; slotnya di bottom navigation dipakai Chat. */}
+              <a href={DONATE_URL} target="_blank" rel="noopener noreferrer" className={tileClass(false)}>
+                <Heart className="h-4 w-4" /> Donasi
               </a>
+              <a href={APP_DOWNLOAD_URL} className={tileClass(false)}>
+                <Smartphone className="h-4 w-4" /> Unduh App
+              </a>
+            </div>
+            <div className="flex items-center justify-between rounded-xl bg-muted/50 pl-3 pr-1 py-1 text-sm font-medium text-foreground/80">
+              Tema tampilan
               <ThemeToggle />
             </div>
           </nav>

@@ -275,16 +275,16 @@ const WatchEpisode = () => {
           {isLocked ? (
             <div className="w-full aspect-video rounded-lg border border-white/10 bg-gradient-to-b from-black to-zinc-900 flex items-center justify-center p-6">
               <div className="max-w-md text-center space-y-4">
-                <Lock className="h-10 w-10 mx-auto text-purple-400" />
+                <Lock className="h-10 w-10 mx-auto text-primary" />
                 <h2 className="text-xl font-semibold text-white">Episode {current.number} terkunci</h2>
                 <p className="text-sm text-gray-400">
                   Episode 1–{freeLimit} gratis. Episode berikutnya bisa ditonton dengan Premium, atau dibuka
                   selama 24 jam memakai 1 tiket.
                 </p>
                 {!user ? (
-                  <Button onClick={goToLogin} className="bg-purple-600 hover:bg-purple-700">Masuk untuk membuka</Button>
+                  <Button onClick={goToLogin}>Masuk untuk membuka</Button>
                 ) : ticketCount > 0 ? (
-                  <Button onClick={handleUnlock} disabled={unlock.isPending} className="bg-purple-600 hover:bg-purple-700 gap-2">
+                  <Button onClick={handleUnlock} disabled={unlock.isPending} className="gap-2">
                     {unlock.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Ticket className="h-4 w-4" />}
                     Buka 24 jam (1 tiket, sisa {ticketCount})
                   </Button>
@@ -295,7 +295,7 @@ const WatchEpisode = () => {
                       Tiket gratis didapat dari iklan berhadiah di aplikasi Android; Premium juga dibeli lewat aplikasi.
                     </p>
                     <a href={APP_DOWNLOAD_URL}>
-                      <Button variant="outline" className="border-white/20 text-white">Download aplikasi</Button>
+                      <Button variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">Download aplikasi</Button>
                     </a>
                   </div>
                 )}
@@ -303,7 +303,7 @@ const WatchEpisode = () => {
             </div>
           ) : sourcesQuery.isLoading || serversQuery.isLoading || (!tickets.isFetched && access === "locked") || progressQuery.isLoading ? (
             <div className="w-full aspect-video bg-black rounded-lg flex items-center justify-center">
-              <Loader2 className="h-8 w-8 animate-spin text-purple-400" />
+              <Loader2 className="h-8 w-8 animate-spin text-primary" />
             </div>
           ) : activeSource ? (
             <VideoPlayer
@@ -343,8 +343,8 @@ const WatchEpisode = () => {
 
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
-              <h1 className="text-xl md:text-2xl font-bold text-white">{title}</h1>
-              <p className="text-gray-400">
+              <h1 className="text-xl md:text-2xl font-bold text-foreground">{title}</h1>
+              <p className="text-muted-foreground">
                 Episode {current.number}
                 {current.title && current.title !== `Episode ${current.number}` ? ` · ${current.title}` : ""}
                 {access === "premium" && <span className="ml-2 inline-flex items-center gap-1 text-amber-400"><Crown className="h-3 w-3" />Premium</span>}
@@ -352,14 +352,14 @@ const WatchEpisode = () => {
             </div>
             <div className="flex gap-2">
               <Button variant="outline" size="sm" disabled={!prev} onClick={() => prev && navigate(watchPath(animeId, prev.episodeId))}
-                className="bg-black/40 border-white/20 text-white">
+                className="bg-card border-border text-foreground">
                 <ChevronLeft className="h-4 w-4" /> Seb.
               </Button>
               <Button variant="outline" size="sm" disabled={!next} onClick={() => next && navigate(watchPath(animeId, next.episodeId))}
-                className="bg-black/40 border-white/20 text-white">
+                className="bg-card border-border text-foreground">
                 Berik. <ChevronRight className="h-4 w-4" />
               </Button>
-              <Button variant="outline" size="sm" onClick={handleShare} className="bg-black/40 border-white/20 text-white">
+              <Button variant="outline" size="sm" onClick={handleShare} className="bg-card border-border text-foreground">
                 <Share2 className="h-4 w-4" />
               </Button>
             </div>
@@ -367,7 +367,7 @@ const WatchEpisode = () => {
 
           {/* Pilihan audio & server (kualitas & subtitle ada di menu setting player) */}
           {!isLocked && (
-            <div className="space-y-3 rounded-lg border border-white/10 bg-white/5 p-4">
+            <div className="space-y-3 rounded-lg border border-border bg-card p-4">
               {availableCategories.length > 1 && (
                 <OptionRow label="Audio">
                   {availableCategories.map((c) => (
@@ -385,7 +385,7 @@ const WatchEpisode = () => {
                 </OptionRow>
               )}
               {serversQuery.data && servers.length === 0 && (
-                <p className="text-sm text-gray-400">Belum ada server untuk episode ini.</p>
+                <p className="text-sm text-muted-foreground">Belum ada server untuk episode ini.</p>
               )}
             </div>
           )}
@@ -393,9 +393,9 @@ const WatchEpisode = () => {
 
         {/* Daftar episode */}
         <aside className="w-full lg:w-80 xl:w-96 shrink-0">
-          <div className="rounded-lg border border-white/10 bg-white/5">
-            <div className="flex items-center justify-between gap-2 p-3 border-b border-white/10">
-              <h2 className="font-semibold text-white">Episode ({episodes.length})</h2>
+          <div className="rounded-lg border border-border bg-card">
+            <div className="flex items-center justify-between gap-2 p-3 border-b border-border">
+              <h2 className="font-semibold text-foreground">Episode ({episodes.length})</h2>
               {ranges.length > 1 && (
                 <Select value={String(rangeStart)} onValueChange={(v) => setRangeStart(Number(v))}>
                   <SelectTrigger className="h-8 w-32 text-xs"><SelectValue /></SelectTrigger>
@@ -418,12 +418,12 @@ const WatchEpisode = () => {
                     replace
                     className={cn(
                       "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-                      isCurrent ? "bg-purple-600/30 text-white" : "text-gray-300 hover:bg-white/10"
+                      isCurrent ? "bg-primary/15 text-primary" : "text-foreground/80 hover:bg-muted"
                     )}
                   >
-                    <span className="w-10 shrink-0 text-gray-400">{ep.number}</span>
+                    <span className="w-10 shrink-0 text-muted-foreground">{ep.number}</span>
                     <span className="flex-1 truncate">{ep.title}</span>
-                    {epLocked ? <Lock className="h-3.5 w-3.5 shrink-0 text-gray-500" /> : isCurrent && <Play className="h-3.5 w-3.5 shrink-0 text-purple-400" />}
+                    {epLocked ? <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : isCurrent && <Play className="h-3.5 w-3.5 shrink-0 text-primary" />}
                   </Link>
                 );
               })}
@@ -436,12 +436,12 @@ const WatchEpisode = () => {
 };
 
 const Shell = ({ children, backTo }: { children: React.ReactNode; backTo?: string }) => (
-  <div className="min-h-screen flex flex-col bg-black">
+  <div className="min-h-screen flex flex-col bg-background">
     <Header />
     <main className="flex-1 pt-20">
       <div className="container mx-auto px-4 py-6 space-y-4">
         {backTo && (
-          <Link to={backTo} className="inline-flex items-center text-gray-400 hover:text-purple-400 transition-colors">
+          <Link to={backTo} className="inline-flex items-center text-muted-foreground hover:text-primary transition-colors">
             <ChevronLeft className="mr-1 h-4 w-4" /> Kembali ke anime
           </Link>
         )}
@@ -453,7 +453,7 @@ const Shell = ({ children, backTo }: { children: React.ReactNode; backTo?: strin
 
 const OptionRow = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div className="flex flex-wrap items-center gap-2">
-    <span className="w-16 text-xs uppercase tracking-wide text-gray-400">{label}</span>
+    <span className="w-16 text-xs uppercase tracking-wide text-muted-foreground">{label}</span>
     {children}
   </div>
 );
@@ -463,7 +463,7 @@ const Option = ({ active, onClick, children }: { active: boolean; onClick: () =>
     size="sm"
     variant={active ? "default" : "secondary"}
     onClick={onClick}
-    className={active ? "bg-purple-600 text-white hover:bg-purple-700" : "bg-black/40 text-white hover:bg-purple-600/20"}
+    className={active ? "bg-primary text-primary-foreground hover:bg-primary/90" : "bg-muted text-foreground hover:bg-primary/15"}
   >
     {children}
   </Button>
