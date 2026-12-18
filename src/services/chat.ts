@@ -23,6 +23,7 @@ import {
 } from "firebase/firestore";
 import type { User } from "firebase/auth";
 import { db } from "@/lib/firebase";
+import { isPremiumActive } from "@/lib/premium";
 
 export interface ChatRoom {
   id: string;
@@ -254,7 +255,7 @@ export function fetchChatUserProfile(uid: string): Promise<ChatUserProfile | nul
           return {
             username: d.username || "User",
             photoUrl: d.photo_url || null,
-            isPremium: d.is_premium === true || d.is_premium === 1,
+            isPremium: isPremiumActive(d),
             role: d.role || "",
           };
         })

@@ -38,6 +38,7 @@ import {
 import { EmailNotVerifiedError, describeAuthError } from "@/lib/authErrors";
 import { startBookmarkSession } from "@/services/bookmarks";
 import { toast } from "sonner";
+import { isPremiumActive } from "@/lib/premium";
 
 /** Halaman tujuan setelah login Google mode redirect (state router hilang saat pindah halaman). */
 export const LOGIN_REDIRECT_KEY = "aniwan.loginRedirect";
@@ -138,7 +139,7 @@ async function loadProfile(user: User): Promise<UserProfile> {
       username: (d.username as string) || fallback.username,
       photoUrl: (d.photo_url as string) || fallback.photoUrl,
       coverUrl: (d.cover_url as string) || null,
-      isPremium: d.is_premium === true,
+      isPremium: isPremiumActive(d),
     };
   } catch {
     return fallback;
