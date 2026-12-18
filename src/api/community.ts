@@ -136,3 +136,22 @@ export const deleteComment = (key: string, id: string) =>
     method: "DELETE",
     auth: "required",
   });
+
+// ─── Like / dislike episode (data sama dengan aplikasi) ─────────────────────
+
+export type EpisodeVote = "like" | "dislike";
+export interface EpisodeRating {
+  likes: number;
+  dislikes: number;
+  mine: EpisodeVote | null;
+}
+
+export const fetchEpisodeRating = async (episodeId: string) =>
+  unwrapData<EpisodeRating>(
+    await apiRequest(`/api/v2/episode-rating?id=${encodeURIComponent(episodeId)}`, { auth: "optional" })
+  );
+
+export const voteEpisode = async (episodeId: string, vote: EpisodeVote | null) =>
+  unwrapData<EpisodeRating>(
+    await apiRequest("/api/v2/episode-rating", { method: "PUT", auth: "required", body: { id: episodeId, vote } })
+  );

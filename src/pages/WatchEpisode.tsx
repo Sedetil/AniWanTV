@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import CommentSection from "@/components/community/CommentSection";
+import EpisodeVotes from "@/components/community/EpisodeVotes";
 import { episodeThreadKey } from "@/api/community";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Lock, Play, Share2, Ticket, Crown, Loader2 } from "lucide-react";
@@ -353,7 +354,8 @@ const WatchEpisode = () => {
                 {access === "premium" && <span className="ml-2 inline-flex items-center gap-1 text-amber-400"><Crown className="h-3 w-3" />Premium</span>}
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap items-start gap-2">
+              <EpisodeVotes episodeId={current.episodeId} />
               <Button variant="outline" size="sm" disabled={!prev} onClick={() => prev && navigate(watchPath(animeId, prev.episodeId))}
                 className="bg-card border-border text-foreground">
                 <ChevronLeft className="h-4 w-4" /> Seb.
