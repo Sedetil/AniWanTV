@@ -393,6 +393,13 @@ function useLiveProfiles(messages: ChatMessage[] | null, enabled: boolean) {
   return profiles;
 }
 
+/** Hanya role ini yang diberi badge; "user" atau role lain tidak ditampilkan. */
+const shownRole = (raw: string | null | undefined) => {
+  const role = (raw ?? "").trim().toLowerCase();
+  if (role === "super_admin") return "admin";
+  return role === "admin" || role === "moderator" || role === "vip" ? role : "";
+};
+
 const roleClass = (role: string) => {
   switch (role.toLowerCase()) {
     case "admin":
@@ -477,7 +484,10 @@ const MessageBubble = ({
   const name = profile?.username || msg.username;
   const photo = profile?.photoUrl ?? msg.photoUrl;
   const premium = profile?.isPremium ?? msg.isPremium;
-  const role = profile?.role ?? msg.role;
+  // Profil Firestore hanya terbaca setelah login; tamu memakai role dari API kosmetik publik.
+  const role = shownRole(
+    profile?.role ?? (cosmetics && "role" in cosmetics ? cosmetics.role : msg.role)
+  );
   const mentionsMe = Boolean(uid && msg.mentions.some((m) => m.userId === uid));
   const reactions = Object.entries(msg.reactions);
   const equipped = cosmetics?.equipped ?? {};

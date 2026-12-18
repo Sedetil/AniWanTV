@@ -42,6 +42,8 @@ export interface CatalogItem extends PublicItem {
 export interface PublicCosmetics {
   level: number;
   equipped: Partial<Record<CosmeticSlot, PublicItem>>;
+  /** Badge chat (admin/moderator/vip). Bisa dibaca tanpa login, beda dengan profil Firestore. */
+  role?: "admin" | "moderator" | "vip" | null;
 }
 
 export interface WeeklyChallenge {
