@@ -18,11 +18,21 @@ export const isStandalone = () =>
   window.matchMedia?.("(display-mode: standalone)").matches ||
   (navigator as Navigator & { standalone?: boolean }).standalone === true;
 
-/** iPhone/iPad di Safari: tidak ada tombol pasang otomatis, harus lewat menu Bagikan. */
-export const isIosSafari = () => {
-  const ua = navigator.userAgent;
-  const ios = /iPad|iPhone|iPod/.test(ua) || (ua.includes("Macintosh") && navigator.maxTouchPoints > 1);
-  return ios && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS/.test(ua);
+export type IosBrowser = "safari" | "other" | "inapp";
+
+/**
+ * Browser di iPhone/iPad (null bila bukan iOS):
+ * - "safari": Bagikan → Tambah ke Layar Utama
+ * - "other" : Chrome/Firefox/Edge/Opera iOS (iOS 16.4+ juga punya Tambah ke Layar Utama di menu Bagikan)
+ * - "inapp" : browser di dalam Instagram/Facebook/TikTok/Line dll. → harus dibuka di Safari dulu
+ */
+export const iosBrowser = (ua = navigator.userAgent, touchPoints = navigator.maxTouchPoints): IosBrowser | null => {
+  const ios = /iPad|iPhone|iPod/.test(ua) || (ua.includes("Macintosh") && touchPoints > 1);
+  if (!ios) return null;
+  if (/FBAN|FBAV|FB_IAB|Instagram|Line\/|TikTok|musical_ly|BytedanceWebview|Twitter|Snapchat|Pinterest|GSA\//.test(ua)) return "inapp";
+  if (/CriOS|FxiOS|EdgiOS|OPiOS|OPT\//.test(ua)) return "other";
+  // WebView aplikasi lain tidak membawa "Safari/" di user agent.
+  return /Safari\//.test(ua) ? "safari" : "inapp";
 };
 
 /** HP/tablet Android: diarahkan ke APK aplikasi asli, bukan pasang PWA. */

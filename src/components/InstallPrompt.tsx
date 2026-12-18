@@ -1,11 +1,11 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Download, Share, Smartphone, SquarePlus, X } from "lucide-react";
+import { Compass, Download, Ellipsis, Share, Smartphone, SquarePlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   clearInstallPrompt,
   getInstallPrompt,
+  iosBrowser,
   isAndroid,
-  isIosSafari,
   isStandalone,
   onInstallPromptChange,
 } from "@/lib/pwa";
@@ -23,7 +23,8 @@ const recentlyDismissed = () => {
 /**
  * Kartu ajakan pasang:
  * - Android  → unduh APK aplikasi asli (fitur lengkap: tiket dari iklan berhadiah, dll.)
- * - iPhone   → cara Tambah ke Layar Utama (PWA)
+ * - iPhone   → cara Tambah ke Layar Utama (PWA); dari browser dalam aplikasi (Instagram dll.)
+ *              diminta buka di Safari dulu, karena di sana tidak bisa dipasang
  * - Desktop  → tombol pasang PWA dari Chrome/Edge
  */
 const InstallPrompt = () => {
@@ -41,7 +42,7 @@ const InstallPrompt = () => {
     }
   });
   const android = isAndroid();
-  const ios = !android && !prompt && isIosSafari();
+  const ios = android || prompt ? null : iosBrowser();
 
   useEffect(() => {
     const t = setTimeout(() => setReady(true), SHOW_AFTER_MS);
@@ -92,12 +93,25 @@ const InstallPrompt = () => {
               Lebih lancar di aplikasi: dapat tiket gratis dari iklan berhadiah
               untuk membuka episode terkunci.
             </p>
+          ) : ios === "inapp" ? (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              Ketuk <Ellipsis className="inline h-3.5 w-3.5 align-[-2px]" />{" "}
+              menu di pojok, pilih{" "}
+              <Compass className="inline h-3.5 w-3.5 align-[-2px]" />{" "}
+              <b>Buka di Safari</b> (atau <b>Buka di browser</b>), lalu
+              tambahkan ke Layar Utama dari sana.
+            </p>
           ) : ios ? (
             <p className="text-xs leading-relaxed text-muted-foreground">
               Ketuk <Share className="inline h-3.5 w-3.5 align-[-2px]" />{" "}
-              <b>Bagikan</b> di Safari, lalu pilih{" "}
+              <b>Bagikan</b>
+              {ios === "safari"
+                ? " (di iOS terbaru ada di dalam menu •••)"
+                : " di kolom alamat"}
+              , lalu pilih{" "}
               <SquarePlus className="inline h-3.5 w-3.5 align-[-2px]" />{" "}
-              <b>Tambah ke Layar Utama</b>.
+              <b>Tambah ke Layar Utama</b>. Kalau tidak ada, gulir daftarnya
+              ke bawah.
             </p>
           ) : (
             <p className="text-xs leading-relaxed text-muted-foreground">
