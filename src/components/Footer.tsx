@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Github, Heart } from "lucide-react";
+import BrandLogo from "@/components/BrandLogo";
 
 const Footer = () => {
   return (
@@ -8,7 +9,9 @@ const Footer = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
           
           <div>
-            <h3 className="text-lg font-semibold mb-4 text-gradient">AniWanTV</h3>
+            <h3 className="mb-4">
+              <BrandLogo size="sm" />
+            </h3>
             <p className="text-sm text-muted-foreground">
               Nikmati dunia anime terbaik dengan tampilan modern, cepat, dan nyaman.
               Temukan serial favoritmu dan jelajahi beragam judul seru hanya di AniWanTV.

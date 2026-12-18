@@ -20,6 +20,7 @@ import { APP_DOWNLOAD_URL, DONATE_URL } from "@/lib/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { useCheckInStatus } from "@/hooks/useRewards";
 import { useChatMentions } from "@/hooks/useChatMentions";
+import BrandLogo from "@/components/BrandLogo";
 
 interface NavItem {
   to: string;
@@ -130,8 +131,8 @@ const Header = () => {
         )}
       >
         <div className="flex h-14 items-center justify-between gap-4 pl-5 pr-2 md:h-[4.25rem] md:pl-6 md:pr-3">
-          <Link to="/" className="flex items-center space-x-2 shrink-0">
-            <span className="text-2xl font-bold text-gradient">AniWanTV</span>
+          <Link to="/" className="flex items-center shrink-0" aria-label="AniWanTV - Beranda">
+            <BrandLogo />
           </Link>
 
           {/* Desktop */}
