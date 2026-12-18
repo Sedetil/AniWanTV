@@ -85,7 +85,6 @@ export const TitleBadge = ({ item, className }: { item?: PublicItem; className?:
   );
 };
 
-/** Sampul animasi: video/gambar dari URL, atau efek bawaan (aurora, salju, sakura, bintang). */
 /**
  * Sampul profil: foto sampul pengguna (`photoUrl`) + kosmetik yang dipakai.
  * - tanpa kosmetik → foto saja
@@ -103,25 +102,28 @@ export const ProfileCover = ({ item, photoUrl }: { item?: PublicItem; photoUrl?:
   );
 };
 
+/** Sampul animasi: video/gambar dari URL, atau efek bawaan (aurora, salju, sakura, bintang). */
 export const CoverEffect = ({ item, className, overlay = false }: { item?: PublicItem; className?: string; overlay?: boolean }) => {
   const s = item?.style;
   if (!s) return null;
   const colors = s.colors?.length ? s.colors : ["#0f172a", "#1e293b"];
-  // overlay: hanya efeknya, transparan, di atas foto sampul pengguna
+  // overlay: di atas foto sampul pengguna. Foto diberi warna tema item (tint) agar
+  // nuansa kosmetiknya terasa, lalu efeknya dibuat lebih besar/terang dari biasanya.
   if (overlay) {
     if (s.videoUrl || s.imageUrl || !s.effect) return null;
     return (
       <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}>
+        <div className="absolute inset-0 opacity-45" style={{ background: `linear-gradient(160deg, ${colors.join(", ")})` }} />
         {s.effect === "aurora" ? (
           colors.map((c, i) => (
             <span
               key={i}
-              className="cos-aurora cos-motion absolute h-[140%] w-[60%] rounded-full opacity-30 blur-3xl mix-blend-screen"
+              className="cos-aurora cos-motion absolute h-[140%] w-[60%] rounded-full opacity-45 blur-2xl mix-blend-screen"
               style={{ background: c, left: `${i * 30 - 10}%`, top: "-20%", animationDelay: `${i * -3}s`, animationDuration: `${10 + i * 3}s` }}
             />
           ))
         ) : (
-          <ParticleCanvas effect={s.effect} />
+          <ParticleCanvas effect={s.effect} boost />
         )}
       </div>
     );
@@ -152,7 +154,8 @@ export const CoverEffect = ({ item, className, overlay = false }: { item?: Publi
 
 interface Particle { x: number; y: number; r: number; vx: number; vy: number; a: number; spin: number; phase: number }
 
-const ParticleCanvas = ({ effect }: { effect: Exclude<CosmeticEffect, "aurora"> }) => {
+/** boost: butir lebih besar, lebih banyak, dan bercahaya (dipakai di atas foto sampul). */
+const ParticleCanvas = ({ effect, boost = false }: { effect: Exclude<CosmeticEffect, "aurora">; boost?: boolean }) => {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -163,7 +166,7 @@ const ParticleCanvas = ({ effect }: { effect: Exclude<CosmeticEffect, "aurora"> 
     const rand = (a: number, b: number) => a + Math.random() * (b - a);
     const spawn = (top = false): Particle => ({
       x: rand(0, w), y: top ? rand(-20, 0) : rand(0, h),
-      r: effect === "stars" ? rand(0.5, 1.8) : effect === "sakura" ? rand(3, 6) : rand(1, 3),
+      r: (effect === "stars" ? rand(0.5, 1.8) : effect === "sakura" ? rand(3, 6) : rand(1, 3)) * (boost ? 1.6 : 1),
       vx: effect === "stars" ? 0 : rand(-0.3, 0.3), vy: effect === "stars" ? 0 : effect === "sakura" ? rand(0.4, 1) : rand(0.3, 0.9),
       a: rand(0, Math.PI * 2), spin: rand(-0.03, 0.03), phase: rand(0, Math.PI * 2),
     });
@@ -172,14 +175,15 @@ const ParticleCanvas = ({ effect }: { effect: Exclude<CosmeticEffect, "aurora"> 
       w = canvas.clientWidth; h = canvas.clientHeight;
       canvas.width = w * dpr; canvas.height = h * dpr;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.round((w * h) / (effect === "stars" ? 1800 : 5000));
+      const count = Math.round(((w * h) / (effect === "stars" ? 1800 : 5000)) * (boost ? 1.4 : 1));
       particles = Array.from({ length: Math.min(count, 160) }, () => spawn());
     };
     const draw = (t: number) => {
       ctx.clearRect(0, 0, w, h);
       // Bayangan tipis agar butir putih tetap terlihat di atas foto sampul yang terang.
-      ctx.shadowColor = "rgba(0,0,0,0.55)";
-      ctx.shadowBlur = 3;
+      // boost: cahaya putih (bintang/salju) atau merah muda (sakura) supaya menonjol.
+      ctx.shadowColor = boost ? (effect === "sakura" ? "rgba(236,72,153,0.9)" : "rgba(255,255,255,0.9)") : "rgba(0,0,0,0.55)";
+      ctx.shadowBlur = boost ? 6 : 3;
       for (const p of particles) {
         if (effect === "stars") {
           ctx.globalAlpha = 0.35 + 0.65 * Math.abs(Math.sin(t / 900 + p.phase));
@@ -211,6 +215,6 @@ const ParticleCanvas = ({ effect }: { effect: Exclude<CosmeticEffect, "aurora"> 
     if (reduce) draw(0);
     else raf = requestAnimationFrame(loop);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
-  }, [effect]);
+  }, [effect, boost]);
   return <canvas ref={ref} className="absolute inset-0 h-full w-full" />;
 };
