@@ -253,7 +253,9 @@ export interface IntroOutro {
 }
 
 export interface StreamingLinks {
-  /** Gambar pratinjau progress bar (hanya donghua Ok.ru). */
+  /** Cuplikan episode mendatar untuk layar awal player dari sumbernya. */
+  thumbnail?: string | null;
+  /** Gambar pratinjau progress bar dari sumbernya. */
   storyboard?: import("@/hooks/useSeekPreview").Storyboard | null;
   sources: StreamingSource[];
   subtitles: Subtitle[];

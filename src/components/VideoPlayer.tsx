@@ -35,6 +35,7 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
+import PlayerPoster from "@/components/PlayerPoster";
 import { useSeekPreview, type Storyboard } from "@/hooks/useSeekPreview";
 import { canPlayHlsNatively, isHlsUrl } from "@/lib/hls";
 import { cueTextAt, cuesToVtt, loadVtt, type SubtitleCue } from "@/lib/vtt";
@@ -52,7 +53,10 @@ interface VideoPlayerProps {
   /** Gambar pratinjau siap pakai dari sumbernya; menggantikan `previewSrc`. */
   storyboard?: Storyboard | null;
   title?: string;
+  /** Poster tegak; dipakai bila `thumbnail` tidak ada. */
   poster?: string;
+  /** Cuplikan episode mendatar (16:9). */
+  thumbnail?: string | null;
   className?: string;
   /** Track subtitle WebVTT yang ditawarkan di menu setting. */
   subtitles?: VideoSubtitle[];
@@ -399,6 +403,7 @@ const VideoPlayer = ({
   storyboard,
   title,
   poster,
+  thumbnail,
   className,
   subtitles = [],
   qualities = [],
@@ -430,6 +435,7 @@ const VideoPlayer = ({
   const [volume, setVolume] = useState(1);
   const [isMuted, setIsMuted] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showPoster, setShowPoster] = useState(true);
   const [showControls, setShowControls] = useState(true);
   const [buffered, setBuffered] = useState(0);
   const [playbackSpeed, setPlaybackSpeed] = useState(1);
@@ -1328,13 +1334,15 @@ const VideoPlayer = ({
       <video
         ref={videoRef}
         src={useHlsJs ? undefined : src}
-        poster={poster}
         className={cn(
           "w-full h-full object-contain transition-all duration-300 ease-in-out",
           isFullscreen ? "max-w-full max-h-full" : ""
         )}
         onClick={handleVideoClick}
         onDoubleClick={handleVideoDoubleClick}
+        // Layar awal hilang saat diputar atau dilompati (mis. lanjut dari riwayat).
+        onPlay={() => setShowPoster(false)}
+        onSeeked={() => setShowPoster(false)}
         crossOrigin="anonymous"
         controls={false}
         playsInline
@@ -1353,6 +1361,7 @@ const VideoPlayer = ({
           />
         )}
       </video>
+      {showPoster && <PlayerPoster poster={poster} thumbnail={thumbnail} />}
 
       {/* Subtitle (gaya seperti aplikasi): teks putih + outline hitam. Ukuran & jarak
           mengikuti tinggi player; saat bar kontrol tampil, teks bawah naik di atasnya. */}

@@ -136,9 +136,14 @@ class FrameGrabber {
   }
 }
 
-/** Satu gambar berisi potongan video tiap `interval` detik (tersedia untuk donghua Ok.ru). */
+/**
+ * Potongan video tiap `interval` detik dari sumbernya: satu gambar (`url`, donghua) atau
+ * beberapa gambar berurutan berisi `columns` × `rows` potongan (`pages`, anime).
+ */
 export interface Storyboard {
-  url: string;
+  url?: string;
+  pages?: string[];
+  rows?: number;
   interval: number;
   count: number;
   columns: number;
@@ -146,16 +151,25 @@ export interface Storyboard {
   height: number;
 }
 
-/** Gaya CSS yang menampilkan satu potongan storyboard sebesar elemennya. */
-function tileStyle(board: Storyboard, time: number): React.CSSProperties {
-  const rows = Math.ceil(board.count / board.columns);
-  const index = Math.min(board.count - 1, Math.max(0, Math.floor(time / board.interval)));
+/** Potongan untuk detik ini: gambar yang memuatnya dan gaya CSS untuk menampilkannya. */
+function tileAt(board: Storyboard, time: number): { url: string; style: React.CSSProperties } | null {
+  const perPage = board.pages && board.rows ? board.columns * board.rows : board.count;
+  const position = Math.min(board.count - 1, Math.max(0, Math.floor(time / board.interval)));
+  const page = Math.floor(position / perPage);
+  const url = board.pages ? board.pages[page] : board.url;
+  if (!url) return null;
+  // Gambar terakhir bisa lebih pendek karena isinya tidak penuh.
+  const rows = Math.ceil(Math.min(perPage, board.count - page * perPage) / board.columns);
+  const index = position % perPage;
   const at = (position: number, total: number) => (total > 1 ? (position / (total - 1)) * 100 : 0);
   return {
-    aspectRatio: `${board.width} / ${board.height}`,
-    backgroundImage: `url("${board.url}")`,
-    backgroundSize: `${board.columns * 100}% ${rows * 100}%`,
-    backgroundPosition: `${at(index % board.columns, board.columns)}% ${at(Math.floor(index / board.columns), rows)}%`,
+    url,
+    style: {
+      aspectRatio: `${board.width} / ${board.height}`,
+      backgroundImage: `url("${url}")`,
+      backgroundSize: `${board.columns * 100}% ${rows * 100}%`,
+      backgroundPosition: `${at(index % board.columns, board.columns)}% ${at(Math.floor(index / board.columns), rows)}%`,
+    },
   };
 }
 
@@ -190,22 +204,24 @@ export function useSeekPreview(
     [src]
   );
 
-  // Storyboard cukup sekali unduh. Bila gagal dimuat, kembali ke pemutar tersembunyi.
-  const [board, setBoard] = useState<{ url: string; ok: boolean } | null>(null);
-  const boardUrl = supported ? storyboard?.url : undefined;
-  const boardState = board && board.url === boardUrl ? board : null;
-  const useBoard = Boolean(boardUrl) && boardState?.ok !== false;
-  const hovering = time !== null;
+  // Gambar storyboard diunduh saat pertama kali ditunjuk. Bila gagal dimuat, kembali
+  // ke pemutar tersembunyi.
+  const [loaded, setLoaded] = useState<Record<string, boolean>>({});
+  const tile = supported && storyboard && time !== null ? tileAt(storyboard, time) : null;
+  const tileUrl = tile?.url;
+  const tileState = tileUrl ? loaded[tileUrl] : undefined;
+  const boardFailed = Object.values(loaded).includes(false);
+  const useBoard = supported && Boolean(storyboard?.url || storyboard?.pages?.length) && !boardFailed;
   useEffect(() => {
-    if (!hovering || !boardUrl || boardState) return;
+    if (!tileUrl || tileState !== undefined) return;
     const image = new Image();
-    image.onload = () => setBoard({ url: boardUrl, ok: true });
-    image.onerror = () => setBoard({ url: boardUrl, ok: false });
-    image.src = boardUrl;
+    image.onload = () => setLoaded((old) => ({ ...old, [tileUrl]: true }));
+    image.onerror = () => setLoaded((old) => ({ ...old, [tileUrl]: false }));
+    image.src = tileUrl;
     return () => {
       image.onload = image.onerror = null;
     };
-  }, [hovering, boardUrl, boardState]);
+  }, [tileUrl, tileState]);
 
   const step = stepFor(duration);
   const slot = supported && !useBoard && time !== null && duration > 0 ? Math.floor(time / step) * step : null;
@@ -220,7 +236,7 @@ export function useSeekPreview(
   }, [slot, src]);
 
   return {
-    tile: useBoard && boardState?.ok && storyboard && time !== null ? tileStyle(storyboard, time) : null,
+    tile: useBoard && tile && tileState ? tile.style : null,
     image: slot === null ? null : grabber.current?.get(slot) ?? null,
     available: supported && (useBoard || !grabber.current?.unavailable),
   };

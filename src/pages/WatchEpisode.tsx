@@ -322,6 +322,7 @@ const WatchEpisode = () => {
               storyboard={sourcesQuery.data?.storyboard}
               title={`${title} - Episode ${current.number}`}
               poster={poster}
+              thumbnail={sourcesQuery.data?.thumbnail}
               subtitles={subtitles}
               qualities={sources.map((s) => s.quality)}
               quality={activeSource.quality}
