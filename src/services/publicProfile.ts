@@ -73,7 +73,8 @@ export async function fetchPublicProfile(uid: string): Promise<PublicProfile | n
   const d = snap.data();
   return {
     uid,
-    username: (d.username as string) || "User",
+    // Kosong = akun lama yang namanya belum terisi; halaman memakai nama dari chat.
+    username: typeof d.username === "string" ? d.username.trim() : "",
     photoUrl: safePhotoUrl(d.photo_url),
     coverUrl: safePhotoUrl(d.cover_url),
     isPremium: isPremiumActive(d),

@@ -257,7 +257,8 @@ export function fetchChatUserProfile(uid: string): Promise<ChatUserProfile | nul
           if (!snap.exists()) return null;
           const d = snap.data();
           return {
-            username: d.username || "User",
+            // Kosong = belum ada di profil; pemanggil memakai nama yang tersimpan di pesan.
+            username: typeof d.username === "string" ? d.username.trim() : "",
             photoUrl: safePhotoUrl(d.photo_url),
             isPremium: isPremiumActive(d),
             role: d.role || "",

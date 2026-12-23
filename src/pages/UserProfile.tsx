@@ -106,6 +106,8 @@ const UserProfile = () => {
   }
 
   const isMe = user?.uid === p.uid;
+  const linkedName = (location.state as { name?: unknown } | null)?.name;
+  const username = p.username || (typeof linkedName === "string" && linkedName) || (isMe && user?.displayName) || "User";
   const premiumText = p.isPremium
     ? p.premiumUntil
       ? `Premium sampai ${dateFormat.format(p.premiumUntil)}`
@@ -121,12 +123,12 @@ const UserProfile = () => {
         </div>
         <div className="px-4 pb-5 md:px-6 flex flex-col sm:flex-row sm:items-end gap-4 -mt-12 md:-mt-14 relative">
           <AvatarFrame item={equipped.frame} thickness={3} className="self-start">
-            <ProfilePhoto name={p.username} photo={p.photoUrl} />
+            <ProfilePhoto name={username} photo={p.photoUrl} />
           </AvatarFrame>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="truncate text-2xl md:text-3xl font-bold">
-                <StyledName item={equipped.name_color}>{p.username}</StyledName>
+                <StyledName item={equipped.name_color}>{username}</StyledName>
               </h1>
               <LevelBadge level={cosmetics?.level} className="px-1.5 text-xs" />
               <TitleBadge item={equipped.title} />

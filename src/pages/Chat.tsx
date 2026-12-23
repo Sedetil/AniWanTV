@@ -419,6 +419,7 @@ const MessageText = ({ content, mentions, isMe }: { content: string; mentions: C
             <Link
               key={i}
               to={publicProfilePath(userIdByName.get(part)!)}
+              state={{ name: part.replace(/^@/, "") }}
               onClick={(e) => e.stopPropagation()}
               className={cn("rounded px-0.5 font-semibold hover:underline", isMe ? "bg-white/20 text-white" : "bg-primary/15 text-primary")}
             >
@@ -482,7 +483,7 @@ const MessageBubble = ({
         (grouped ? (
           <span className="w-8 shrink-0" />
         ) : msg.userId ? (
-          <Link to={publicProfilePath(msg.userId)} className="mb-5 shrink-0 rounded-full" aria-label={`Profil ${name}`}>
+          <Link to={publicProfilePath(msg.userId)} state={{ name }} className="mb-5 shrink-0 rounded-full" aria-label={`Profil ${name}`}>
             <AvatarFrame item={equipped.frame}>
               <Avatar name={name} photo={photo} className="h-8 w-8" />
             </AvatarFrame>
@@ -513,6 +514,7 @@ const MessageBubble = ({
               {!isMe && msg.userId ? (
                 <Link
                   to={publicProfilePath(msg.userId)}
+                  state={{ name }}
                   onClick={(e) => e.stopPropagation()}
                   className={cn("text-xs font-bold hover:opacity-80", premium ? "text-yellow-400" : light ? "text-white" : "text-sky-300")}
                 >
