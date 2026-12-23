@@ -8,8 +8,6 @@ import {
   type AnimeEpisode,
 } from "@/api/animeApi";
 import {
-  ArrowDownNarrowWide,
-  ArrowUpWideNarrow,
   ChevronLeft,
   Play,
   Calendar,
@@ -42,6 +40,8 @@ import {
 import BookmarkAccountGate from "@/components/BookmarkAccountGate";
 import { Bookmark as BookmarkType } from "@/types/bookmark";
 import { getEpisodeAccess, useIsPremium, useTicketStatus } from "@/hooks/useTickets";
+import ListControls from "@/components/ListControls";
+import { useListPrefs } from "@/hooks/useListPrefs";
 import { watchPath } from "@/lib/routes";
 import { toast } from "sonner";
 
@@ -100,7 +100,7 @@ const AnimeDetails = () => {
   const [selectedCategory, setSelectedCategory] = useState<BookmarkType["category"]>("Ingin Ditonton");
   const [episodeQuery, setEpisodeQuery] = useState("");
   const [rangeIndex, setRangeIndex] = useState(0);
-  const [newestFirst, setNewestFirst] = useState(false);
+  const { layout, newestFirst, update: updateListPrefs } = useListPrefs("anime");
 
   const infoQuery = useQuery({
     queryKey: ["animeInfo", animeId],
@@ -134,8 +134,10 @@ const AnimeDetails = () => {
   useEffect(() => {
     if (!loadedEpisodes?.length) return;
     const index = loadedEpisodes.findIndex((ep) => ep.number === lastWatched);
-    setRangeIndex(index >= 0 ? Math.floor(index / RANGE_SIZE) : 0);
-  }, [loadedEpisodes, lastWatched]);
+    // Belum ada yang ditonton: mulai dari ujung sesuai urutan. Membalik urutan juga pindah ke ujungnya.
+    const edge = newestFirst ? Math.max(0, Math.ceil(loadedEpisodes.length / RANGE_SIZE) - 1) : 0;
+    setRangeIndex(index >= 0 ? Math.floor(index / RANGE_SIZE) : edge);
+  }, [loadedEpisodes, lastWatched, newestFirst]);
 
   if (infoQuery.isLoading) {
     return (
@@ -413,17 +415,13 @@ const AnimeDetails = () => {
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
-                              {ranges.map((range, i) => (
-                                <SelectItem key={range.label} value={String(i)}>Ep {range.label}</SelectItem>
+                              {(newestFirst ? ranges.map((_, i) => ranges.length - 1 - i) : ranges.map((_, i) => i)).map((i) => (
+                                <SelectItem key={ranges[i].label} value={String(i)}>Ep {ranges[i].label}</SelectItem>
                               ))}
                             </SelectContent>
                           </Select>
                         )}
-                        <Button variant="outline" size="icon" className="shrink-0" onClick={() => setNewestFirst((v) => !v)}
-                          aria-label={newestFirst ? "Urutkan dari episode awal" : "Urutkan dari episode terbaru"}
-                          title={newestFirst ? "Terbaru dulu" : "Terlama dulu"}>
-                          {newestFirst ? <ArrowUpWideNarrow className="h-4 w-4" /> : <ArrowDownNarrowWide className="h-4 w-4" />}
-                        </Button>
+                        <ListControls layout={layout} newestFirst={newestFirst} onChange={updateListPrefs} />
                       </div>
 
                       {lastWatchedEpisode && !query && (
@@ -443,12 +441,30 @@ const AnimeDetails = () => {
                         </p>
                       )}
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3">
+                      <div className={layout === "grid"
+                        ? "grid grid-cols-5 sm:grid-cols-8 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10 gap-2"
+                        : "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-3"}>
                         {shownEpisodes.map((episode) => {
                           const access = accessKnown
                             ? getEpisodeAccess(tickets, episode.episodeId, episode.number, isPremium)
                             : null;
                           const isLast = episode.number === lastWatched;
+                          if (layout === "grid") {
+                            return (
+                              <Link key={episode.episodeId} to={watchPath(animeId, episode.episodeId)}
+                                onClick={() => handleEpisodeClick(episode)}
+                                title={episode.title}
+                                aria-label={`Episode ${episode.number}${access === "locked" ? ", terkunci" : ""}`}
+                                className={`relative flex h-12 items-center justify-center rounded-md border bg-card text-sm font-semibold transition-colors hover:border-primary/60 hover:bg-primary/10 ${
+                                  isLast ? "border-primary text-primary" : "border-border text-foreground"
+                                }`}>
+                                {episode.number}
+                                {access === "locked" && <Lock className="absolute right-1 top-1 h-3 w-3 text-amber-400" />}
+                                {access === "unlocked" && <LockOpen className="absolute right-1 top-1 h-3 w-3 text-sky-400" />}
+                                {access === "free" && <span className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-green-400" />}
+                              </Link>
+                            );
+                          }
                           return (
                             <Link key={episode.episodeId} to={watchPath(animeId, episode.episodeId)}
                               onClick={() => handleEpisodeClick(episode)}

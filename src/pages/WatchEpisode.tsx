@@ -11,6 +11,7 @@ import {
   fetchAnimeAboutInfo,
   fetchAnimeEpisodes,
   fetchEpisodeServers,
+  episodeThumbnailUrl,
   fetchEpisodeStreamingLinks,
   isDonghuaId,
   type AnimeEpisode,
@@ -26,6 +27,8 @@ import { APP_DOWNLOAD_URL } from "@/lib/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { getEpisodeAccess, useIsPremium, useTicketStatus, useUnlockEpisode } from "@/hooks/useTickets";
 import { recordBookmarkProgress } from "@/services/bookmarks";
+import ListControls from "@/components/ListControls";
+import { useListPrefs } from "@/hooks/useListPrefs";
 import { watchPath } from "@/lib/routes";
 import { getWatchProgress, saveWatchProgress } from "@/services/watchHistory";
 
@@ -197,7 +200,9 @@ const WatchEpisode = () => {
   }, [episodes]);
   const [rangeStart, setRangeStart] = useState(0);
   useEffect(() => setRangeStart(Math.floor(currentIndex / RANGE_SIZE) * RANGE_SIZE), [currentIndex]);
-  const visibleEpisodes = episodes.slice(rangeStart, rangeStart + RANGE_SIZE);
+  const { layout, newestFirst, update: updateListPrefs } = useListPrefs("anime");
+  const rangeEpisodes = episodes.slice(rangeStart, rangeStart + RANGE_SIZE);
+  const visibleEpisodes = newestFirst ? rangeEpisodes.reverse() : rangeEpisodes;
 
   // Buka halaman / ganti episode → mulai dari atas (pemutar), bukan posisi scroll halaman sebelumnya.
   useEffect(() => {
@@ -214,7 +219,7 @@ const WatchEpisode = () => {
     if (!list || !item) return;
     const offset = item.getBoundingClientRect().top - list.getBoundingClientRect().top;
     list.scrollTop += offset - (list.clientHeight - item.offsetHeight) / 2;
-  }, [current?.episodeId, rangeStart]);
+  }, [current?.episodeId, rangeStart, newestFirst, layout]);
 
   // ─── Aksi ─────────────────────────────────────────────────────────────────
   const goToLogin = () => navigate("/login", { state: { from: location.pathname + location.search } });
@@ -417,20 +422,46 @@ const WatchEpisode = () => {
           <div className="rounded-lg border border-border bg-card">
             <div className="flex items-center justify-between gap-2 p-3 border-b border-border">
               <h2 className="font-semibold text-foreground">Episode ({episodes.length})</h2>
+              <div className="flex items-center gap-1.5">
               {ranges.length > 1 && (
                 <Select value={String(rangeStart)} onValueChange={(v) => setRangeStart(Number(v))}>
-                  <SelectTrigger className="h-8 w-32 text-xs"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="h-8 w-28 text-xs"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {ranges.map((r) => <SelectItem key={r.start} value={String(r.start)}>{r.label}</SelectItem>)}
+                    {(newestFirst ? [...ranges].reverse() : ranges).map((r) => <SelectItem key={r.start} value={String(r.start)}>{r.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               )}
+              <ListControls layout={layout} newestFirst={newestFirst} onChange={updateListPrefs} className="h-8 w-8" />
+              </div>
             </div>
-            <div ref={episodeListRef} className="max-h-[60vh] overflow-y-auto p-2 space-y-1">
+            <div
+              ref={episodeListRef}
+              className={cn("max-h-[60vh] lg:max-h-[75vh] overflow-y-auto p-2", layout === "grid" ? "grid grid-cols-5 sm:grid-cols-8 lg:grid-cols-5 gap-2" : "space-y-1")}
+            >
               {visibleEpisodes.map((ep) => {
                 const isCurrent = ep.episodeId === current.episodeId;
                 const epLocked =
                   tickets.isFetched && getEpisodeAccess(tickets.data, ep.episodeId, ep.number, isPremium) === "locked";
+                if (layout === "grid") {
+                  return (
+                    <Link
+                      key={ep.episodeId}
+                      ref={isCurrent ? activeItemRef : undefined}
+                      to={watchPath(animeId, ep.episodeId)}
+                      replace
+                      title={ep.title}
+                      aria-label={`Episode ${ep.number}${epLocked ? ", terkunci" : ""}`}
+                      aria-current={isCurrent ? "page" : undefined}
+                      className={cn(
+                        "relative flex h-11 items-center justify-center rounded-md border text-sm font-semibold transition-colors",
+                        isCurrent ? "border-primary bg-primary text-primary-foreground" : "border-border text-foreground/80 hover:bg-muted"
+                      )}
+                    >
+                      {ep.number}
+                      {epLocked && <Lock className="absolute right-1 top-1 h-3 w-3 text-muted-foreground" />}
+                    </Link>
+                  );
+                }
                 return (
                   <Link
                     key={ep.episodeId}
@@ -438,13 +469,21 @@ const WatchEpisode = () => {
                     to={watchPath(animeId, ep.episodeId)}
                     replace
                     className={cn(
-                      "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
-                      isCurrent ? "bg-primary/15 text-primary" : "text-foreground/80 hover:bg-muted"
+                      "group flex items-start gap-3 rounded-lg p-1.5 text-sm transition-colors",
+                      isCurrent ? "bg-primary/15" : "hover:bg-muted"
                     )}
+                    aria-current={isCurrent ? "page" : undefined}
                   >
-                    <span className="w-10 shrink-0 text-muted-foreground">{ep.number}</span>
-                    <span className="flex-1 truncate">{ep.title}</span>
-                    {epLocked ? <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : isCurrent && <Play className="h-3.5 w-3.5 shrink-0 text-primary" />}
+                    <EpisodeThumb episodeId={ep.episodeId} number={ep.number} poster={poster} locked={epLocked} playing={isCurrent} />
+                    <span className="min-w-0 flex-1 py-0.5">
+                      <span className={cn("line-clamp-2 font-medium leading-snug", isCurrent ? "text-primary" : "text-foreground")}>
+                        {ep.title || `Episode ${ep.number}`}
+                      </span>
+                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">{title}</span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        {isCurrent ? "Sedang diputar" : epLocked ? "Terkunci · 1 tiket" : ""}
+                      </span>
+                    </span>
                   </Link>
                 );
               })}
@@ -473,6 +512,51 @@ const Shell = ({ children, backTo }: { children: React.ReactNode; backTo?: strin
     </main>
   </div>
 );
+
+/** Cuplikan episode di daftar samping. Bila tidak ada, poster anime yang diredupkan. */
+const EpisodeThumb = ({
+  episodeId,
+  number,
+  poster,
+  locked,
+  playing,
+}: {
+  episodeId: string;
+  number: number;
+  poster?: string;
+  locked: boolean;
+  playing: boolean;
+}) => {
+  const [state, setState] = useState<"loading" | "ready" | "none">("loading");
+  return (
+    <span className="relative block aspect-video w-36 shrink-0 overflow-hidden rounded-md bg-muted">
+      {state === "none" && poster && (
+        <img src={poster} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-50" />
+      )}
+      {state !== "none" && (
+        <img
+          src={episodeThumbnailUrl(episodeId)}
+          alt=""
+          loading="lazy"
+          onLoad={() => setState("ready")}
+          onError={() => setState("none")}
+          className={cn(
+            "absolute inset-0 h-full w-full object-cover transition duration-300 group-hover:scale-105",
+            state === "ready" ? "opacity-100" : "opacity-0"
+          )}
+        />
+      )}
+      {(locked || playing) && (
+        <span className="absolute inset-0 flex items-center justify-center bg-black/45">
+          {locked ? <Lock className="h-5 w-5 text-white" /> : <Play className="h-6 w-6 fill-white text-white" />}
+        </span>
+      )}
+      <span className="absolute bottom-1 right-1 rounded bg-black/80 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white">
+        Ep {number}
+      </span>
+    </span>
+  );
+};
 
 const OptionRow = ({ label, children }: { label: string; children: React.ReactNode }) => (
   <div className="flex flex-wrap items-center gap-2">

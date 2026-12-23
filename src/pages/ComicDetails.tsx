@@ -35,6 +35,8 @@ import BookmarkAccountGate from "@/components/BookmarkAccountGate";
 import { Bookmark as BookmarkType } from "@/types/bookmark";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
+import ListControls from "@/components/ListControls";
+import { useListPrefs } from "@/hooks/useListPrefs";
 import { chapterPath, comicApiUrl, comicPath, isShinigami, providerOf } from "@/lib/comicRoutes";
 import { extractChapterNumber as chapterNumberOf, getComicChapterProgress, normalizeChapterNum, normalizeComicSlug } from "@/services/comicProgress";
 
@@ -51,6 +53,7 @@ const ComicDetails = () => {
   const progressComicId = normalizeComicSlug(isShinigami(comicSlug) ? comicSlug : `/komik/${comicSlug}/`);
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
+  const { layout, newestFirst, update: updateListPrefs } = useListPrefs("comic");
   const [detailTab, setDetailTab] = useState("synopsis");
   const [selectedCategory, setSelectedCategory] = useState<BookmarkType["category"]>("Ingin Dibaca");
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
@@ -166,6 +169,12 @@ const ComicDetails = () => {
   }
 
   if (!data) return null;
+
+  // Sumbernya mengurutkan dari chapter terbaru.
+  const foundChapters = (data.chapters ?? []).filter((chapter) =>
+    chapter.title.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+  const shownChapters = newestFirst ? foundChapters : foundChapters.reverse();
 
   // Determine the latest chapter for highlighting
   const latestChapter = data.chapters && data.chapters.length > 0 ? data.chapters[0] : null;
@@ -452,7 +461,7 @@ const ComicDetails = () => {
                           All Chapters
                         </h3>
                         <div className="flex items-center gap-3">
-                          <div className="text-sm text-muted-foreground">
+                          <div className="hidden sm:block shrink-0 text-sm text-muted-foreground">
                             {data.chapters?.length || 0} chapters
                           </div>
                           <div className="relative w-full sm:w-auto">
@@ -465,17 +474,46 @@ const ComicDetails = () => {
                               onChange={(e) => setSearchQuery(e.target.value)}
                             />
                           </div>
+                          <ListControls layout={layout} newestFirst={newestFirst} onChange={updateListPrefs} />
                         </div>
                       </div>
 
                       <ScrollArea className="h-[400px] md:h-[500px]">
-                        <div className="divide-y divide-border">
-                          {data.chapters?.filter((chapter) =>
-                            chapter.title.toLowerCase().includes(searchQuery.toLowerCase())
-                          ).map((chapter, index) => {
+                        <div className={layout === "grid"
+                          ? "grid grid-cols-4 sm:grid-cols-6 md:grid-cols-5 lg:grid-cols-7 xl:grid-cols-8 gap-2 p-3"
+                          : "divide-y divide-border"}>
+                          {shownChapters.map((chapter) => {
                             // Check if this is the latest chapter
-                            const isLatest = index === 0;
+                            const isLatest = chapter === latestChapter;
                             const progress = chapterProgress?.[normalizeChapterNum(chapterNumberOf(chapter.title, chapter.url))];
+
+                            if (layout === "grid") {
+                              return (
+                                <Link
+                                  key={chapter.url}
+                                  to={chapterPath(chapter.url)}
+                                  onClick={() => {
+                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                    handleChapterClick(chapter);
+                                  }}
+                                  title={[chapter.title, chapter.update_time].filter(Boolean).join(" · ")}
+                                  aria-label={`${chapter.title}${progress?.isCompleted ? ", selesai" : ""}`}
+                                  className={`relative flex h-12 items-center justify-center overflow-hidden rounded-md border px-1 text-sm font-semibold transition-colors hover:border-primary/60 hover:bg-primary/10 ${
+                                    progress?.isCompleted
+                                      ? "border-green-500/50 bg-green-500/10 text-green-500"
+                                      : isLatest ? "border-primary text-primary" : "border-border bg-card"
+                                  }`}
+                                >
+                                  <span className="truncate">{chapter.title.replace(/^chapter\s+/i, "")}</span>
+                                  {progress && !progress.isCompleted && (
+                                    <span
+                                      className="absolute bottom-0 left-0 h-1 bg-primary"
+                                      style={{ width: `${Math.round(progress.progressPercentage)}%` }}
+                                    />
+                                  )}
+                                </Link>
+                              );
+                            }
 
                             return (
                               <Link
@@ -516,10 +554,8 @@ const ComicDetails = () => {
                             );
                           })}
                           
-                          {searchQuery && data.chapters?.filter((chapter) =>
-                            chapter.title.toLowerCase().includes(searchQuery.toLowerCase())
-                          ).length === 0 && (
-                            <div className="p-8 text-center text-muted-foreground">
+                          {searchQuery && shownChapters.length === 0 && (
+                            <div className="col-span-full p-8 text-center text-muted-foreground">
                               <p>No chapters found matching "{searchQuery}"</p>
                             </div>
                           )}

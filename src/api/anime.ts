@@ -255,6 +255,10 @@ export const fetchEpisodeServers = async (animeEpisodeId: string): Promise<Episo
   };
 };
 
+/** Thumbnail kecil satu episode; 404 bila episodenya tidak punya. */
+export const episodeThumbnailUrl = (animeEpisodeId: string) =>
+  `${API_BASE_URL}${HIANIME}/episode/thumbnail?id=${encodeURIComponent(animeEpisodeId)}`;
+
 /**
  * Sumber video satu episode. Token login dikirim bila ada: backend mengunci
  * episode di atas batas gratis (ApiError.isLocked, status 401/403).
