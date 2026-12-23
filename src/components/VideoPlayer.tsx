@@ -620,12 +620,11 @@ const VideoPlayer = ({
         if (cancelled) return;
         cues = parsed;
         setTrackCues(parsed);
-        console.log(`[Subtitle] Loaded ${cues.length} cues from ${activeSubtitleUrl}`);
         update();
         if (!video.paused) startLoop();
       })
-      .catch((err) => {
-        console.error("[Subtitle] Failed to load VTT:", err);
+      .catch(() => {
+        console.error("[Subtitle] Gagal memuat subtitle");
         // Fallback: coba load ulang subtitle dari video.textTracks (native)
         const tryNativeTrack = () => {
           for (const track of Array.from(video.textTracks)) {
@@ -637,7 +636,6 @@ const VideoPlayer = ({
                   .map((c: any) => ({ start: c.startTime, end: c.endTime, text: String(c.text ?? "") }))
                   .sort((x, y) => x.start - y.start);
                 setTrackCues(cues);
-                console.log(`[Subtitle] Fallback to native track: ${cues.length} cues`);
                 update();
                 if (!video.paused) startLoop();
                 return true;
