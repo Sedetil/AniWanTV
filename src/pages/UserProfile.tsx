@@ -16,6 +16,7 @@ import {
   fetchPublicProfileStats,
   type PublicFavorite,
 } from "@/services/publicProfile";
+import { useCover } from "@/hooks/useCover";
 
 const dateFormat = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" });
 
@@ -234,16 +235,17 @@ const Stat = ({ icon, label, value, loading }: { icon: React.ReactNode; label: s
 );
 
 const FavoriteCard = ({ item }: { item: PublicFavorite }) => {
-  const [broken, setBroken] = useState(false);
+  const cover = useCover(item.type, item.id, item.title, item.image);
+  const href = item.type === "anime" ? `/anime/${encodeURIComponent(cover.id)}` : item.href;
   return (
-    <Link to={item.href} className="group" aria-label={item.title}>
+    <Link to={href} className="group" aria-label={item.title}>
       <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-muted">
-        {item.image && !broken ? (
+        {cover.src ? (
           <img
-            src={item.image}
+            src={cover.src}
             alt=""
             loading="lazy"
-            onError={() => setBroken(true)}
+            onError={cover.onError}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (

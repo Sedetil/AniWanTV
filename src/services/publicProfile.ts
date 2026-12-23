@@ -48,6 +48,7 @@ export interface PublicProfileStats {
 
 export interface PublicFavorite {
   key: string;
+  id: string;
   type: "anime" | "comic";
   title: string;
   image: string | null;
@@ -122,6 +123,7 @@ export async function fetchPublicFavorites(uid: string): Promise<PublicFavorite[
     const poster = String(x.poster ?? "").trim();
     list.push({
       key: d.id,
+      id,
       type,
       title,
       image: poster && poster !== "N/A" ? poster : null,

@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { normalizeBookmarkId, useBookmarkState } from "@/services/bookmarks";
 import { fetchTopRated, reviewContentId, type ContentType, type ReviewSummary } from "@/api/community";
+import { useCover } from "@/hooks/useCover";
 
 const href = (item: ReviewSummary) =>
   item.type === "anime" ? `/anime/${encodeURIComponent(item.id)}` : `/comic/${encodeURIComponent(item.id)}`;
@@ -74,16 +75,16 @@ const CommunityPicks = () => {
 };
 
 const PickCard = ({ item }: { item: ReviewSummary }) => {
-  const [broken, setBroken] = useState(false);
+  const cover = useCover(item.type === "anime" ? "anime" : "comic", item.id, item.title, item.imageUrl);
   return (
     <Link to={href(item)} className="group w-36 sm:w-40 md:w-44 shrink-0 snap-start" aria-label={item.title}>
       <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-muted">
-        {item.imageUrl && !broken ? (
+        {cover.src ? (
           <img
-            src={item.imageUrl}
+            src={cover.src}
             alt=""
             loading="lazy"
-            onError={() => setBroken(true)}
+            onError={cover.onError}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (

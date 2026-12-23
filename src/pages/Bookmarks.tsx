@@ -24,6 +24,7 @@ import {
 import { Bookmark as BookmarkIcon, Trash2, Edit, Tv, Book, ChevronRight, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
+import { useCover } from "@/hooks/useCover";
 
 const Bookmarks = () => {
   const { status, items: bookmarks } = useBookmarkState();
@@ -207,13 +208,7 @@ const Bookmarks = () => {
                         <CardContent className="p-0">
                           <div className="flex">
                             <div className="w-20 min-h-28 self-stretch flex-shrink-0 bg-muted">
-                              {bookmark.imageUrl && (
-                                <img
-                                  src={bookmark.imageUrl}
-                                  alt={bookmark.title}
-                                  className="w-full h-full object-cover"
-                                />
-                              )}
+                              <BookmarkCover bookmark={bookmark} />
                             </div>
                             <div className="flex-1 min-w-0 p-3 flex flex-col">
                               <div className="flex items-start justify-between gap-2 mb-2">
@@ -312,6 +307,13 @@ const Bookmarks = () => {
       <Footer />
     </div>
   );
+};
+
+const BookmarkCover = ({ bookmark }: { bookmark: { id: string; title: string; type: string; imageUrl?: string | null } }) => {
+  const cover = useCover(bookmark.type === "anime" ? "anime" : "comic", bookmark.id, bookmark.title, bookmark.imageUrl);
+  return cover.src ? (
+    <img src={cover.src} alt={bookmark.title} onError={cover.onError} className="w-full h-full object-cover" />
+  ) : null;
 };
 
 export default Bookmarks;

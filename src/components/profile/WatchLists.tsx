@@ -5,6 +5,7 @@ import { BookOpen, CheckCircle2, EyeOff, Play } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { fetchPublicLists, type PublicListItem, type PublicListKey } from "@/api/community";
+import { useCover } from "@/hooks/useCover";
 
 const TABS: { key: PublicListKey; label: string; icon: React.ReactNode }[] = [
   { key: "watching", label: "Sedang Ditonton", icon: <Play className="h-4 w-4" /> },
@@ -83,16 +84,16 @@ const WatchLists = ({ uid, isMe }: { uid: string; isMe: boolean }) => {
 };
 
 const ListCard = ({ item }: { item: PublicListItem }) => {
-  const [broken, setBroken] = useState(false);
+  const cover = useCover(item.type === "anime" ? "anime" : "comic", item.id, item.title, item.imageUrl);
   return (
     <Link to={itemHref(item)} className="group" aria-label={item.title}>
       <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-muted">
-        {item.imageUrl && !broken ? (
+        {cover.src ? (
           <img
-            src={item.imageUrl}
+            src={cover.src}
             alt=""
             loading="lazy"
-            onError={() => setBroken(true)}
+            onError={cover.onError}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (

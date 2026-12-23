@@ -9,6 +9,7 @@ import {
   getContinueList,
   type ContinueItem,
 } from "@/services/continueList";
+import { useCover } from "@/hooks/useCover";
 
 /**
  * Baris "Lanjutkan" di beranda: anime & komik terakhir dari semua perangkat.
@@ -149,8 +150,8 @@ export const ContinueCard = ({
   item: ContinueItem;
   className?: string;
 }) => {
-  // Poster dari CDN pihak ketiga bisa ditolak (hotlink/CORP): tampilkan ikon saja.
-  const [imageFailed, setImageFailed] = useState(false);
+  // Poster dari CDN pihak ketiga bisa ditolak atau mati: dicarikan gantinya, atau ikon saja.
+  const cover = useCover(item.type, item.anime?.animeId ?? item.comic?.comicId ?? "", item.title, item.image);
   return (
     <Link
       to={continueHref(item)}
@@ -158,12 +159,12 @@ export const ContinueCard = ({
       aria-label={`Lanjutkan ${item.title}, ${item.subtitle}`}
     >
       <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-muted">
-        {item.image && !imageFailed ? (
+        {cover.src ? (
           <img
-            src={item.image}
+            src={cover.src}
             alt=""
             loading="lazy"
-            onError={() => setImageFailed(true)}
+            onError={cover.onError}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (
