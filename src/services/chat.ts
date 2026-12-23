@@ -24,6 +24,7 @@ import {
 import type { User } from "firebase/auth";
 import { db } from "@/lib/firebase";
 import { isPremiumActive } from "@/lib/premium";
+import { safePhotoUrl } from "@/lib/safePhotoUrl";
 
 export interface ChatRoom {
   id: string;
@@ -89,30 +90,33 @@ const toRoom = (id: string, d: Record<string, unknown>): ChatRoom => ({
   description: (d.description as string) || "",
   lastMessage: (d.last_message as string) ?? null,
   lastMessageBy: (d.last_message_by as string) ?? null,
-  lastMessagePhoto: (d.last_message_photo as string) ?? null,
+  lastMessagePhoto: safePhotoUrl(d.last_message_photo),
   lastMessageAt: toDate(d.last_message_at),
   unreadMentions: Array.isArray(d.unread_mentions) ? (d.unread_mentions as string[]) : [],
 });
 
 const toMessage = (id: string, d: Record<string, unknown>): ChatMessage => {
-  const reply = d.replyTo as { username?: string; content?: string } | undefined;
+  // Pesan ditulis langsung oleh user lain: field yang salah tipe tidak boleh merusak halaman.
+  const text = (v: unknown, fallback = "") => (typeof v === "string" && v ? v : fallback);
+  const reply = d.replyTo && typeof d.replyTo === "object" ? (d.replyTo as Record<string, unknown>) : null;
   const reactions: Record<string, string[]> = {};
   Object.entries((d.reactions as Record<string, unknown>) || {}).forEach(([emoji, users]) => {
-    if (Array.isArray(users) && users.length) reactions[emoji] = users as string[];
+    const ids = Array.isArray(users) ? users.filter((u): u is string => typeof u === "string") : [];
+    if (ids.length) reactions[emoji] = ids;
   });
   return {
     id,
-    content: (d.content as string) || "",
-    userId: (d.userId as string) || "",
-    username: (d.username as string) || "User",
-    photoUrl: (d.photoUrl as string) || null,
+    content: text(d.content),
+    userId: text(d.userId),
+    username: text(d.username, "User"),
+    photoUrl: safePhotoUrl(d.photoUrl),
     isPremium: d.is_premium === true || d.is_premium === 1,
-    role: (d.role as string) || "",
+    role: text(d.role),
     level: Number(d.level) || 0,
     timestamp: toDate(d.timestamp),
-    replyTo: reply ? { username: reply.username || "", content: reply.content || "" } : null,
+    replyTo: reply ? { username: text(reply.username), content: text(reply.content) } : null,
     mentions: Array.isArray(d.mentions)
-      ? (d.mentions as ChatMention[]).filter((m) => m && m.username)
+      ? (d.mentions as ChatMention[]).filter((m) => m && typeof m.username === "string" && m.username)
       : [],
     reactions,
   };
@@ -254,7 +258,7 @@ export function fetchChatUserProfile(uid: string): Promise<ChatUserProfile | nul
           const d = snap.data();
           return {
             username: d.username || "User",
-            photoUrl: d.photo_url || null,
+            photoUrl: safePhotoUrl(d.photo_url),
             isPremium: isPremiumActive(d),
             role: d.role || "",
           };

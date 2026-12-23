@@ -382,11 +382,20 @@ const WatchEpisode = () => {
               )}
               {servers.length > 0 && (
                 <OptionRow label="Server">
-                  {servers.map((s) => (
-                    <Option key={s.serverName} active={s.serverName === activeServer} onClick={() => setServerName(s.serverName)}>
-                      {s.serverName}
-                    </Option>
-                  ))}
+                  {servers.map((s, i) => {
+                    // Sama dengan aplikasi: server selain yang pertama khusus Premium (dikunci juga di backend).
+                    const locked = i > 0 && !isPremium;
+                    return (
+                      <Option
+                        key={s.serverName}
+                        active={s.serverName === activeServer}
+                        onClick={() => (locked ? toast.info("Server ini khusus pengguna Premium") : setServerName(s.serverName))}
+                      >
+                        {locked && <Lock className="h-3 w-3" aria-label="Khusus Premium" />}
+                        {s.serverName}
+                      </Option>
+                    );
+                  })}
                 </OptionRow>
               )}
               {serversQuery.data && servers.length === 0 && (

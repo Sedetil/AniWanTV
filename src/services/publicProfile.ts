@@ -17,6 +17,7 @@ import {
 import { db } from "@/lib/firebase";
 import { comicSlugFromUrl } from "@/lib/comicRoutes";
 import { isPremiumActive, premiumExpiryOf } from "@/lib/premium";
+import { safePhotoUrl } from "@/lib/safePhotoUrl";
 
 /** `url` favorit aplikasi → ID route web (/anime/:id, /comic/:slug). */
 const toBookmarkId = (url: string, type: string): string => {
@@ -73,8 +74,8 @@ export async function fetchPublicProfile(uid: string): Promise<PublicProfile | n
   return {
     uid,
     username: (d.username as string) || "User",
-    photoUrl: (d.photo_url as string) || null,
-    coverUrl: (d.cover_url as string) || null,
+    photoUrl: safePhotoUrl(d.photo_url),
+    coverUrl: safePhotoUrl(d.cover_url),
     isPremium: isPremiumActive(d),
     premiumUntil: isPremiumActive(d) ? premiumExpiryOf(d) : null,
     role: (d.role as string) || "",
