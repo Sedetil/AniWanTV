@@ -35,6 +35,8 @@ import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useSeekPreview, type Storyboard } from "@/hooks/useSeekPreview";
+import { canPlayHlsNatively, isHlsUrl } from "@/lib/hls";
 import { cueTextAt, cuesToVtt, loadVtt, type SubtitleCue } from "@/lib/vtt";
 
 export interface VideoSubtitle {
@@ -45,6 +47,10 @@ export interface VideoSubtitle {
 
 interface VideoPlayerProps {
   src: string;
+  /** Sumber untuk gambar pratinjau di progress bar (kualitas terendah); default `src`. */
+  previewSrc?: string;
+  /** Gambar pratinjau siap pakai dari sumbernya; menggantikan `previewSrc`. */
+  storyboard?: Storyboard | null;
   title?: string;
   poster?: string;
   className?: string;
@@ -387,15 +393,10 @@ const SettingsPanel = ({
   );
 };
 
-const isHlsUrl = (url: string) => /\.m3u8(\?|$)/i.test(url) || url.includes("/proxy/m3u8");
-
-/** Safari (dan sebagian browser Android) memutar HLS tanpa hls.js. */
-const canPlayHlsNatively = () =>
-  typeof document !== "undefined" &&
-  document.createElement("video").canPlayType("application/vnd.apple.mpegurl") !== "";
-
 const VideoPlayer = ({
   src,
+  previewSrc = src,
+  storyboard,
   title,
   poster,
   className,
@@ -975,8 +976,14 @@ const VideoPlayer = ({
   const displayTime = scrubTime ?? currentTime;
   const playedPercent = duration > 0 ? Math.min(100, Math.max(0, (displayTime / duration) * 100)) : 0;
   const labelRatio = isScrubbing ? playedPercent / 100 : hoverScrub?.ratio ?? 0;
+  // Pratinjau gambar hanya untuk mouse; di layar sentuh cukup label waktunya (hemat data).
+  const scrubWithMouseRef = useRef(false);
+  const previewWanted = duration > 0 && (hoverScrub !== null || (isScrubbing && scrubWithMouseRef.current));
+  const preview = useSeekPreview(previewSrc, previewWanted ? labelRatio * duration : null, duration, storyboard);
+  const showPreview = previewWanted && preview.available;
   // Label tidak terpotong di tepi kiri/kanan.
-  const scrubLabelLeft = `clamp(24px, ${labelRatio * 100}%, calc(100% - 24px))`;
+  const scrubLabelEdge = showPreview ? 84 : 24;
+  const scrubLabelLeft = `clamp(${scrubLabelEdge}px, ${labelRatio * 100}%, calc(100% - ${scrubLabelEdge}px))`;
 
   const ratioFromPointer = (clientX: number) => {
     const rect = progressBarRef.current?.getBoundingClientRect();
@@ -988,6 +995,7 @@ const VideoPlayer = ({
     e.stopPropagation();
     if (!duration || (e.pointerType === "mouse" && e.button !== 0)) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    scrubWithMouseRef.current = e.pointerType === "mouse";
     if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
     setShowControls(true);
     setHoverScrub(null);
@@ -1706,10 +1714,23 @@ const VideoPlayer = ({
               {/* Label waktu: mengikuti jari/kursor saat digeser, atau posisi kursor saat hover. */}
               {(isScrubbing || hoverScrub) && duration > 0 && (
                 <div
-                  className="pointer-events-none absolute bottom-full mb-2 -translate-x-1/2 rounded-md bg-black/85 px-2 py-1 text-xs font-semibold tabular-nums text-white shadow-lg ring-1 ring-white/10"
+                  className="pointer-events-none absolute bottom-full mb-2 flex -translate-x-1/2 flex-col items-center gap-1"
                   style={{ left: scrubLabelLeft }}
                 >
-                  {formatTime(isScrubbing ? displayTime : (hoverScrub?.ratio ?? 0) * duration)}
+                  {showPreview && (
+                    <div className="flex aspect-video w-40 items-center overflow-hidden rounded-md bg-black shadow-lg ring-2 ring-white/80">
+                      {preview.tile ? (
+                        <div data-preview-tile className="w-full" style={preview.tile} />
+                      ) : preview.image ? (
+                        <img src={preview.image} alt="" className="h-full w-full object-contain" />
+                      ) : (
+                        <div className="h-full w-full animate-pulse bg-white/15" />
+                      )}
+                    </div>
+                  )}
+                  <span className="rounded-md bg-black/85 px-2 py-1 text-xs font-semibold tabular-nums text-white shadow-lg ring-1 ring-white/10">
+                    {formatTime(isScrubbing ? displayTime : (hoverScrub?.ratio ?? 0) * duration)}
+                  </span>
                 </div>
               )}
             </div>

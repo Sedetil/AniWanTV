@@ -253,6 +253,8 @@ export interface IntroOutro {
 }
 
 export interface StreamingLinks {
+  /** Gambar pratinjau progress bar (hanya donghua Ok.ru). */
+  storyboard?: import("@/hooks/useSeekPreview").Storyboard | null;
   sources: StreamingSource[];
   subtitles: Subtitle[];
   tracks: Subtitle[];

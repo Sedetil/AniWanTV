@@ -114,6 +114,10 @@ const WatchEpisode = () => {
 
   const sources = sourcesQuery.data?.sources ?? [];
   const activeSource = sources.find((s) => s.quality === quality) ?? sources[0];
+  // Gambar pratinjau di progress bar cukup dari kualitas terendah.
+  const previewSource = sources
+    .filter((s) => /\d{3,4}p/.test(s.quality))
+    .sort((a, b) => parseInt(a.quality, 10) - parseInt(b.quality, 10))[0];
   const subtitles = useMemo(() => pickAppSubtitles(sourcesQuery.data?.tracks ?? []), [sourcesQuery.data]);
 
   // Kualitas dipilih ulang tiap ganti episode.
@@ -314,6 +318,8 @@ const WatchEpisode = () => {
               // Tanpa URL di key: ganti kualitas hanya mengganti src (posisi tonton tetap).
               key={`${current.episodeId}|${activeServer}|${activeCategory}`}
               src={activeSource.url}
+              previewSrc={previewSource?.url}
+              storyboard={sourcesQuery.data?.storyboard}
               title={`${title} - Episode ${current.number}`}
               poster={poster}
               subtitles={subtitles}

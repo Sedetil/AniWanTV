@@ -277,6 +277,7 @@ export const fetchEpisodeStreamingLinks = async (
     intro: data.intro || { start: 0, end: 0 },
     outro: data.outro || { start: 0, end: 0 },
     iframe: data.iframe || "",
+    storyboard: data.storyboard || null,
     server: data.server || server,
     download: data.download || "",
     _provider: data._provider,
