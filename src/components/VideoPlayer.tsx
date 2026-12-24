@@ -501,14 +501,6 @@ const VideoPlayer = ({
       : subtitles.find((s) => s.lang === subtitleLang) ?? subtitles[0] ?? null;
   const activeSubtitleUrl = activeSubtitle?.url ?? null;
 
-  // Unduh semua subtitle sejak sumber video diketahui (sebelum play), agar teks
-  // langsung ada di detik pertama dan ganti bahasa tidak perlu menunggu.
-  const subtitleKey = subtitles.map((s) => s.url).join("|");
-  useEffect(() => {
-    subtitles.forEach((s) => loadVtt(s.url).catch(() => undefined));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [subtitleKey]);
-
   // ─── Subtitle di pemutar bawaan iPhone ───────────────────────────────────────
   // iPhone tidak mendukung fullscreen elemen: tombol fullscreen membuka pemutar
   // bawaan iOS, yang hanya menampilkan text track milik <video>. Cue yang sama
