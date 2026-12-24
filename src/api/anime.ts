@@ -324,3 +324,11 @@ export const fetchLatestAnime = async (page = 1) => {
     total_pages: result.totalPages,
   };
 };
+
+export type MovieSort = "popular" | "score" | "newest";
+
+/** Film anime, 30 per halaman. Gagal memuat = error, supaya halaman bisa menawarkan coba lagi. */
+export const fetchAnimeMovies = async (sort: MovieSort, page = 1) => {
+  const data = unwrapData<CategoryResponse>(await apiRequest(`${HIANIME}/category/movie?sort=${sort}&page=${page}`));
+  return { movies: data.animes.map(toCard), totalPages: data.totalPages || 1 };
+};

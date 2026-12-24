@@ -39,6 +39,11 @@ const Footer = () => {
                 </Link>
               </li>
               <li>
+                <Link to="/movies" className="text-muted-foreground hover:text-primary transition-colors">
+                  Anime Movie
+                </Link>
+              </li>
+              <li>
                 <Link to="/comics" className="text-muted-foreground hover:text-primary transition-colors">
                   Komik Terbaru
                 </Link>

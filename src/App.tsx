@@ -15,6 +15,7 @@ import InstallPrompt from "./components/InstallPrompt";
 // komik, dll. tidak ikut diunduh di kunjungan pertama.
 const LatestAnime = lazy(() => import("./pages/LatestAnime"));
 const TopAnime = lazy(() => import("./pages/TopAnime"));
+const AnimeMovies = lazy(() => import("./pages/AnimeMovies"));
 const AnimeDetails = lazy(() => import("./pages/AnimeDetails"));
 const WatchEpisode = lazy(() => import("./pages/WatchEpisode"));
 const SearchResults = lazy(() => import("./pages/SearchResults"));
@@ -114,6 +115,7 @@ const AppRoutes = () => {
             <Route path="/latest" element={<PageWrapper><LatestAnime /></PageWrapper>} />
             <Route path="/latest-anime" element={<PageWrapper><LatestAnime /></PageWrapper>} />
             <Route path="/top" element={<PageWrapper><TopAnime /></PageWrapper>} />
+            <Route path="/movies" element={<PageWrapper><AnimeMovies /></PageWrapper>} />
             <Route path="/search" element={<PageWrapper><SearchResults /></PageWrapper>} />
             <Route path="/schedule" element={<PageWrapper><Schedule /></PageWrapper>} />
             <Route path="/donghua" element={<PageWrapper><Donghua /></PageWrapper>} />

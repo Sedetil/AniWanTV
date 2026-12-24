@@ -41,6 +41,7 @@ const NAV: (NavItem | NavGroup)[] = [
     items: [
       { to: "/latest", label: "Terbaru" },
       { to: "/top", label: "Top Anime" },
+      { to: "/movies", label: "Movie" },
       { to: "/schedule", label: "Jadwal Rilis" },
     ],
   },

@@ -41,6 +41,7 @@ import BookmarkAccountGate from "@/components/BookmarkAccountGate";
 import { Bookmark as BookmarkType } from "@/types/bookmark";
 import { getEpisodeAccess, useIsPremium, useTicketStatus } from "@/hooks/useTickets";
 import ListControls from "@/components/ListControls";
+import { ageLabel, scoreLabel } from "@/lib/ratings";
 import { useListPrefs } from "@/hooks/useListPrefs";
 import { watchPath } from "@/lib/routes";
 import { toast } from "sonner";
@@ -227,7 +228,8 @@ const AnimeDetails = () => {
     recordBookmarkProgress(animeId, episode.number);
   };
 
-  const rating = info.stats.rating && info.stats.rating !== "N/A" ? info.stats.rating : moreInfo.malscore;
+  const score = scoreLabel(moreInfo.malscore);
+  const age = ageLabel(info.stats.rating);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -255,11 +257,17 @@ const AnimeDetails = () => {
                 <img src={poster} alt={title} className="w-full h-full object-cover" />
               </div>
               <div className="space-y-4 text-sm">
-                {rating && rating !== "N/A" && (
+                {score && (
                   <div className="flex gap-2 items-center">
-                    <span className="text-muted-foreground">Rating:</span>
+                    <span className="text-muted-foreground">Skor:</span>
                     <Star className="h-4 w-4 text-yellow-500" fill="currentColor" />
-                    <span>{rating}</span>
+                    <span>{score}</span>
+                  </div>
+                )}
+                {age && (
+                  <div className="flex gap-2 items-center">
+                    <span className="text-muted-foreground">Usia:</span>
+                    <span>{age}</span>
                   </div>
                 )}
                 {moreInfo.aired && moreInfo.aired !== "Unknown" && (
