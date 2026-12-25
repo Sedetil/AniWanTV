@@ -1656,37 +1656,33 @@ const VideoPlayer = ({
                   >
                     {isMuted || volume === 0 ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
                   </Button>
-                  {!isFullscreen && (
-                    <>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Kunci layar"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setIsLocked(true);
-                        }}
-                        className="text-white hover:text-primary hover:bg-white/20 h-10 w-10"
-                      >
-                        <Lock className="h-5 w-5" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-white hover:text-primary hover:bg-white/20 h-10 w-10"
-                        data-settings-menu
-                        aria-label="Pengaturan"
-                        aria-expanded={settingsMenuOpen}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (settingsMenuOpen) setSettingsMenuOpen(false);
-                          else openSettings("main");
-                        }}
-                      >
-                        <Settings className="h-5 w-5" />
-                      </Button>
-                    </>
-                  )}
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Kunci layar"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsLocked(true);
+                    }}
+                    className="text-white hover:text-primary hover:bg-white/20 h-10 w-10"
+                  >
+                    <Lock className="h-5 w-5" />
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="text-white hover:text-primary hover:bg-white/20 h-10 w-10"
+                    data-settings-menu
+                    aria-label="Pengaturan"
+                    aria-expanded={settingsMenuOpen}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (settingsMenuOpen) setSettingsMenuOpen(false);
+                      else openSettings("main");
+                    }}
+                  >
+                    <Settings className="h-5 w-5" />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon"
@@ -1779,12 +1775,11 @@ const VideoPlayer = ({
             </div>
 
             {isMobile ? (
-              // Layar penuh di HP: tombol berlabel seperti di aplikasi.
+              // Layar penuh di HP: tombol tambahan berlabel; tombol utama tetap di baris atasnya.
               isFullscreen && (
                 <div className="z-40 flex items-start justify-evenly pb-2 pt-1">
                   {[
                     { icon: Gauge, label: `Kecepatan (${playbackSpeed}x)`, onClick: () => openSettings("speed"), menu: true },
-                    { icon: Lock, label: "Kunci", onClick: () => setIsLocked(true) },
                     onShowEpisodes && {
                       icon: ListVideo,
                       label: "Episode",
@@ -1999,7 +1994,7 @@ const VideoPlayer = ({
         )}
       </AnimatePresence>
       
-      {/* Layar penuh di HP: kembali, judul, dan pengaturan di atas seperti di aplikasi. */}
+      {/* Layar penuh di HP: kembali dan judul di atas seperti di aplikasi. */}
       <AnimatePresence>
         {isMobile && isFullscreen && showControls && !isLocked && (
           <motion.div
@@ -2019,17 +2014,8 @@ const VideoPlayer = ({
               <ChevronLeft className="h-6 w-6" />
             </Button>
             <p className="min-w-0 flex-1 truncate text-center text-sm font-semibold text-white">{title}</p>
-            <Button
-              variant="ghost"
-              size="icon"
-              data-settings-menu
-              aria-label="Pengaturan"
-              aria-expanded={settingsMenuOpen}
-              onClick={() => openSettings("main")}
-              className="h-10 w-10 shrink-0 text-white hover:bg-white/20 hover:text-primary"
-            >
-              <Settings className="h-5 w-5" />
-            </Button>
+            {/* Penyeimbang tombol kembali supaya judul tepat di tengah. */}
+            <span className="w-10 shrink-0" />
           </motion.div>
         )}
       </AnimatePresence>
