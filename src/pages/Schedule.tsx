@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { fetchAnimeAboutInfo, fetchReleaseSchedule } from "@/api/animeApi";
 import Header from "@/components/Header";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar, Clock } from "lucide-react";
 
 const Schedule = () => {
-  const [selectedDay, setSelectedDay] = useState("senin");
+  const [selectedDay, setSelectedDay] = useState(getCurrentDay);
 
   function getCurrentDay() {
     const days = [
@@ -28,6 +28,16 @@ const Schedule = () => {
     queryKey: ["releaseSchedule", selectedDay],
     queryFn: () => fetchReleaseSchedule(selectedDay),
   });
+
+  // Di HP deretan hari bisa digulir: hari terpilih dibawa ke tengah.
+  const daysRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const row = daysRef.current;
+    const active = row?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (!row || !active) return;
+    const offset = active.getBoundingClientRect().left - row.getBoundingClientRect().left;
+    row.scrollLeft += offset - (row.clientWidth - active.offsetWidth) / 2;
+  }, [selectedDay]);
 
   // API jadwal tidak mengirim poster; seperti app (AnimeImageFetcher), poster
   // diambil dari detail anime. Cache-nya dipakai bersama halaman detail.
@@ -75,13 +85,14 @@ const Schedule = () => {
             </div>
 
             <p className="text-muted-foreground mb-6">
-              Pilih hari untuk melihat anime yang akan tayang
+              Pilih hari untuk melihat anime yang akan tayang. Jam mengikuti waktu di perangkatmu.
             </p>
 
-            <div className="flex overflow-x-auto pb-2 mb-6 md:flex-wrap gap-2">
+            <div ref={daysRef} className="flex overflow-x-auto pb-2 mb-6 md:flex-wrap gap-2">
               {availableDays.map((day) => (
                 <Button
                   key={day}
+                  aria-pressed={selectedDay.toLowerCase() === day.toLowerCase()}
                   variant={
                     selectedDay.toLowerCase() === day.toLowerCase()
                       ? "default"

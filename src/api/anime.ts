@@ -153,19 +153,37 @@ export const fetchAnimeSchedule = async (date: string): Promise<ScheduleResponse
   return { scheduledAnimes: data.scheduledAnimes || [] };
 };
 
+/** Detik epoch → "09:00" menurut zona waktu pengunjung. */
+const localTime = (timestamp: number) => {
+  const d = new Date(timestamp * 1000);
+  return [d.getHours(), d.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
+};
+
 const DAY_INDEX: Record<string, number> = {
   minggu: 0, senin: 1, selasa: 2, rabu: 3, kamis: 4, jumat: 5, sabtu: 6,
 };
 
-/** Jadwal berdasarkan nama hari (dipakai halaman Schedule). */
+/**
+ * Jadwal satu hari menurut waktu pengunjung (dipakai halaman Schedule). Backend
+ * mengelompokkan per tanggal UTC, jadi satu hari lokal bisa mengambil dua tanggal.
+ */
 export const fetchReleaseSchedule = async (day: string) => {
   try {
     const dayNumber = DAY_INDEX[day.toLowerCase()];
     if (dayNumber === undefined) throw new Error(`Hari tidak valid: ${day}`);
 
-    const target = new Date();
-    target.setDate(target.getDate() + ((dayNumber - target.getDay() + 7) % 7));
-    const { scheduledAnimes } = await fetchAnimeSchedule(target.toISOString().split("T")[0]);
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    start.setDate(start.getDate() + ((dayNumber - start.getDay() + 7) % 7));
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+
+    const utcDates = new Set([start, new Date(end.getTime() - 1)].map((d) => d.toISOString().split("T")[0]));
+    const days = await Promise.all([...utcDates].map(fetchAnimeSchedule));
+    const scheduledAnimes = days
+      .flatMap((d) => d.scheduledAnimes)
+      .filter(({ airingTimestamp: t }) => t * 1000 >= start.getTime() && t * 1000 < end.getTime())
+      .sort((a, b) => a.airingTimestamp - b.airingTimestamp);
 
     return {
       day: day.charAt(0).toUpperCase() + day.slice(1),
@@ -175,7 +193,7 @@ export const fetchReleaseSchedule = async (day: string) => {
         url: `/anime/${anime.id}`,
         image_url: "",
         rating: "N/A",
-        time: anime.time,
+        time: localTime(anime.airingTimestamp),
         episode: anime.episode ? `Eps ${anime.episode}` : "N/A",
         genres: [] as string[],
         type: "TV",
