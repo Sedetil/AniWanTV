@@ -3,6 +3,20 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Tema dipasang sebelum halaman digambar supaya tidak berkedip dari terang ke gelap.
+         Aturannya sama dengan next-themes di App.tsx (kunci "theme", default "system"). -->
+    <script>
+      (function () {
+        var theme = "system";
+        try { theme = localStorage.getItem("theme") || theme; } catch (e) {}
+        if (theme === "system") theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+        document.documentElement.classList.add(theme);
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
+    <style>
+      html.dark { background: #121212; }
+    </style>
     <title>AniWanTV - Nonton Anime Subtitle Indonesia | Streaming Anime Gratis</title>
     <meta name="description" content="AniWanTV adalah situs streaming anime dengan subtitle Indonesia. Update setiap hari dengan koleksi anime terlengkap dan terbaru!" />
     <meta name="keywords" content="anime, streaming anime, anime subtitle indonesia, nonton anime, anime online, anime gratis" />
