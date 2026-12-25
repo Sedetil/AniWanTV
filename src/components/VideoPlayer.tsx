@@ -32,6 +32,7 @@ import {
   RotateCw,
   Lock,
   ListVideo,
+  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
@@ -406,6 +407,32 @@ const SettingsPanel = ({
   );
 };
 
+/** Tombol ikon kontrol di HP. */
+const TouchButton = ({
+  icon: Icon,
+  label,
+  onClick,
+  ...rest
+}: {
+  icon: LucideIcon;
+  label: string;
+  onClick: () => void;
+  "data-settings-menu"?: boolean;
+}) => (
+  <button
+    type="button"
+    aria-label={label}
+    onClick={(e) => {
+      e.stopPropagation();
+      onClick();
+    }}
+    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-white active:bg-white/20"
+    {...rest}
+  >
+    <Icon className="h-5 w-5" />
+  </button>
+);
+
 const VideoPlayer = ({
   src,
   previewSrc = src,
@@ -508,7 +535,10 @@ const VideoPlayer = ({
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setPlayerHeight(el.clientHeight));
+    const ro = new ResizeObserver(() =>
+      // Dibatasi lebarnya: layar penuh saat HP tegak sangat tinggi, tetapi gambarnya tetap 16:9.
+      setPlayerHeight(Math.min(el.clientHeight, (el.clientWidth * 9) / 16))
+    );
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
@@ -1384,9 +1414,11 @@ const VideoPlayer = ({
         const h = playerHeight || 360;
         const edge = (subtitleSettings.margin / 100) * h;
         // Gradien bar kontrol cukup tinggi; teks boleh menumpang di bagian atasnya.
-        // (di HP bagian atas bar kontrol hanya gradien pt-6, jadi boleh ditumpangi lebih banyak).
-        const controlsClearance = showControls && !isLocked ? Math.max(0, controlsHeight - (isMobile ? 30 : 12)) : 0;
-        const offset = subtitleSettings.position === "top" ? Math.max(edge, 8) : edge + controlsClearance;
+        // Di HP tanpa gradien: teks tepat di atas tulisan waktu.
+        const barHeight = showControls && !isLocked ? controlsHeight : 0;
+        const bottomOffset = isMobile ? Math.max(edge, barHeight - 16) : edge + Math.max(0, barHeight - 12);
+        const topOffset = Math.max(edge, isMobile && barHeight ? 52 : 8);
+        const offset = subtitleSettings.position === "top" ? topOffset : bottomOffset;
         const pad = subtitleSettings.padding;
         return (
           <div
@@ -1431,11 +1463,17 @@ const VideoPlayer = ({
           <motion.div
             data-settings-menu
             role="menu"
-            className="absolute right-3 z-40 w-64 max-w-[calc(100%-1.5rem)] origin-bottom-right overflow-y-auto rounded-xl border border-white/10 bg-black/90 shadow-2xl backdrop-blur-md"
-            style={{
-              bottom: isFullscreen ? SETTINGS_BOTTOM_FULLSCREEN : SETTINGS_BOTTOM,
-              maxHeight: `calc(100% - ${(isFullscreen ? SETTINGS_BOTTOM_FULLSCREEN : SETTINGS_BOTTOM) + 16}px)`,
-            }}
+            className="absolute right-3 z-40 w-64 max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-white/10 bg-black/90 shadow-2xl backdrop-blur-md"
+            style={
+              isMobile
+                ? // HP layar penuh: tombolnya di kanan atas, menu terbuka tepat di bawahnya.
+                  { top: 56, maxHeight: "calc(100% - 68px)", transformOrigin: "top right" }
+                : {
+                    bottom: isFullscreen ? SETTINGS_BOTTOM_FULLSCREEN : SETTINGS_BOTTOM,
+                    maxHeight: `calc(100% - ${(isFullscreen ? SETTINGS_BOTTOM_FULLSCREEN : SETTINGS_BOTTOM) + 16}px)`,
+                    transformOrigin: "bottom right",
+                  }
+            }
             initial={{ opacity: 0, scale: 0.96, y: 6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.96, y: 6 }}
@@ -1527,7 +1565,7 @@ const VideoPlayer = ({
       <AnimatePresence>
         {isBuffering && !isLoading && (
           <motion.div
-            className={cn("absolute right-4 z-20", isMobile && isFullscreen ? "top-14" : "top-4")}
+            className={cn("absolute right-4 z-20", isMobile ? "top-14" : "top-4")}
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -1628,8 +1666,12 @@ const VideoPlayer = ({
           <motion.div
             ref={controlsRef}
             className={cn(
-              "absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black via-black/80 to-transparent z-20",
-              isMobile ? "px-3 pt-6 pb-1" : "p-4"
+              "absolute bottom-0 left-0 right-0 z-20",
+              !isMobile
+                ? "bg-gradient-to-t from-black via-black/80 to-transparent p-4"
+                : isFullscreen
+                  ? "px-6 pb-3"
+                  : "px-3 pb-1"
             )}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1637,64 +1679,30 @@ const VideoPlayer = ({
             transition={{ duration: 0.3 }}
           >
             {isMobile && (
-              // HP: waktu & tombol di atas, progress bar di paling bawah (ala YouTube).
-              <div className="flex items-center justify-between gap-2 z-40">
-                <div className="text-white text-xs font-medium tabular-nums pl-1">
+              // HP (ala YouTube): waktu di kiri, layar penuh di kanan, progress bar di bawahnya.
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-white text-xs font-medium tabular-nums">
                   {formatTime(displayTime)} <span className="text-white/60">/ {formatTime(duration)}</span>
                 </div>
-                <div className="flex items-center">
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={isMuted || volume === 0 ? "Bunyikan" : "Bisukan"}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleMute();
-                      resetControlsTimer();
-                    }}
-                    className="text-white hover:text-primary hover:bg-white/20 h-10 w-10"
-                  >
-                    {isMuted || volume === 0 ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label="Kunci layar"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsLocked(true);
-                    }}
-                    className="text-white hover:text-primary hover:bg-white/20 h-10 w-10"
-                  >
-                    <Lock className="h-5 w-5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-white hover:text-primary hover:bg-white/20 h-10 w-10"
-                    data-settings-menu
-                    aria-label="Pengaturan"
-                    aria-expanded={settingsMenuOpen}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (settingsMenuOpen) setSettingsMenuOpen(false);
-                      else openSettings("main");
-                    }}
-                  >
-                    <Settings className="h-5 w-5" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={isFullscreen ? "Keluar layar penuh" : "Layar penuh"}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleFullscreen();
-                    }}
-                    className="text-white hover:text-primary hover:bg-white/20 h-10 w-10"
-                  >
-                    {isFullscreen ? <Minimize className="h-5 w-5" /> : <Maximize className="h-5 w-5" />}
-                  </Button>
+                <div className="-mr-2 flex items-center">
+                  {isFullscreen && onShowEpisodes && (
+                    <TouchButton
+                      icon={ListVideo}
+                      label="Daftar episode"
+                      onClick={async () => {
+                        await toggleFullscreen();
+                        onShowEpisodes();
+                      }}
+                    />
+                  )}
+                  {isFullscreen && onNextEpisode && (
+                    <TouchButton icon={SkipForward} label="Episode berikutnya" onClick={onNextEpisode} />
+                  )}
+                  <TouchButton
+                    icon={isFullscreen ? Minimize : Maximize}
+                    label={isFullscreen ? "Keluar layar penuh" : "Layar penuh"}
+                    onClick={toggleFullscreen}
+                  />
                 </div>
               </div>
             )}
@@ -1774,43 +1782,7 @@ const VideoPlayer = ({
               )}
             </div>
 
-            {isMobile ? (
-              // Layar penuh di HP: tombol tambahan berlabel; tombol utama tetap di baris atasnya.
-              isFullscreen && (
-                <div className="z-40 flex items-start justify-evenly pb-2 pt-1">
-                  {[
-                    { icon: Gauge, label: `Kecepatan (${playbackSpeed}x)`, onClick: () => openSettings("speed"), menu: true },
-                    onShowEpisodes && {
-                      icon: ListVideo,
-                      label: "Episode",
-                      onClick: async () => {
-                        await toggleFullscreen();
-                        onShowEpisodes();
-                      },
-                    },
-                    subtitles.length > 0 && { icon: Captions, label: "Subtitle", onClick: () => openSettings("subtitle"), menu: true },
-                    onNextEpisode && { icon: SkipForward, label: "Berikutnya", onClick: onNextEpisode },
-                  ].map(
-                    (action) =>
-                      action && (
-                        <button
-                          key={action.label}
-                          type="button"
-                          {...(action.menu ? { "data-settings-menu": "" } : {})}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            void action.onClick();
-                          }}
-                          className="flex min-w-16 flex-col items-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-medium text-white active:bg-white/20"
-                        >
-                          <action.icon className="h-5 w-5" />
-                          {action.label}
-                        </button>
-                      )
-                  )}
-                </div>
-              )
-            ) : (
+            {isMobile ? null : (
               // Desktop layout with horizontal controls
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-3">
@@ -1994,28 +1966,47 @@ const VideoPlayer = ({
         )}
       </AnimatePresence>
       
-      {/* Layar penuh di HP: kembali dan judul di atas seperti di aplikasi. */}
+      {/* HP (ala YouTube): video diredupkan selama kontrol tampil; judul di kiri atas,
+          tombol di kanan atas. Susunannya sama di mode biasa dan layar penuh. */}
       <AnimatePresence>
-        {isMobile && isFullscreen && showControls && !isLocked && (
+        {isMobile && showControls && !isLocked && (
           <motion.div
-            className="absolute inset-x-0 top-0 z-20 flex items-center gap-2 bg-gradient-to-b from-black/80 to-transparent px-3 pb-6 pt-2"
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -20 }}
-            transition={{ duration: 0.3 }}
+            className="pointer-events-none absolute inset-0 z-[5] bg-black/50"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+          />
+        )}
+      </AnimatePresence>
+      <AnimatePresence>
+        {isMobile && showControls && !isLocked && (
+          <motion.div
+            // Hanya tombolnya yang menerima sentuhan; tap di sela-selanya tetap ke video.
+            className={cn(
+              "pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center gap-1 [&>button]:pointer-events-auto",
+              isFullscreen ? "px-4 pt-2" : "px-1"
+            )}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
           >
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Kembali"
-              onClick={toggleFullscreen}
-              className="h-10 w-10 shrink-0 text-white hover:bg-white/20 hover:text-primary"
-            >
-              <ChevronLeft className="h-6 w-6" />
-            </Button>
-            <p className="min-w-0 flex-1 truncate text-center text-sm font-semibold text-white">{title}</p>
-            {/* Penyeimbang tombol kembali supaya judul tepat di tengah. */}
-            <span className="w-10 shrink-0" />
+            {isFullscreen && <TouchButton icon={ChevronLeft} label="Kembali" onClick={toggleFullscreen} />}
+            <p className="min-w-0 flex-1 truncate text-sm font-semibold text-white">{isFullscreen ? title : ""}</p>
+            <TouchButton
+              icon={isMuted || volume === 0 ? VolumeX : Volume2}
+              label={isMuted || volume === 0 ? "Bunyikan" : "Bisukan"}
+              onClick={() => {
+                toggleMute();
+                resetControlsTimer();
+              }}
+            />
+            <TouchButton icon={Lock} label="Kunci layar" onClick={() => setIsLocked(true)} />
+            {subtitles.length > 0 && (
+              <TouchButton icon={Captions} label="Subtitle" onClick={() => openSettings("subtitle")} data-settings-menu />
+            )}
+            <TouchButton icon={Settings} label="Pengaturan" onClick={() => openSettings("main")} data-settings-menu />
           </motion.div>
         )}
       </AnimatePresence>
@@ -2033,7 +2024,10 @@ const VideoPlayer = ({
       <AnimatePresence>
         {isMobile && (showControls || !isPlaying) && !isLocked && !settingsMenuOpen && !isLoading && !error && (
           <motion.div
-            className="absolute inset-0 z-30 flex items-center justify-center gap-10 pointer-events-none"
+            className={cn(
+              "pointer-events-none absolute inset-0 z-30 flex items-center justify-center",
+              isFullscreen ? "gap-16" : "gap-10"
+            )}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -2047,9 +2041,9 @@ const VideoPlayer = ({
                 e.stopPropagation();
                 skip(-10);
               }}
-              className="h-11 w-11 rounded-full bg-black/40 text-white hover:bg-black/60 pointer-events-auto"
+              className="h-12 w-12 rounded-full text-white hover:bg-white/20 hover:text-white pointer-events-auto"
             >
-              <RotateCcw className="h-5 w-5" />
+              <RotateCcw className={isFullscreen ? "!size-7" : "!size-6"} />
             </Button>
             <Button
               variant="ghost"
@@ -2060,9 +2054,12 @@ const VideoPlayer = ({
                 togglePlay();
                 resetControlsTimer();
               }}
-              className="h-14 w-14 rounded-full bg-black/40 text-white hover:bg-black/60 pointer-events-auto"
+              className={cn(
+                "pointer-events-auto rounded-full bg-black/40 text-white hover:bg-black/60 hover:text-white",
+                isFullscreen ? "h-16 w-16 [&_svg]:size-9" : "h-12 w-12 [&_svg]:size-6"
+              )}
             >
-              {isPlaying ? <Pause className="h-7 w-7" /> : <Play className="h-7 w-7 ml-1" />}
+              {isPlaying ? <Pause className="fill-current" /> : <Play className="ml-0.5 fill-current" />}
             </Button>
             <Button
               variant="ghost"
@@ -2072,9 +2069,9 @@ const VideoPlayer = ({
                 e.stopPropagation();
                 skip(10);
               }}
-              className="h-11 w-11 rounded-full bg-black/40 text-white hover:bg-black/60 pointer-events-auto"
+              className="h-12 w-12 rounded-full text-white hover:bg-white/20 hover:text-white pointer-events-auto"
             >
-              <RotateCw className="h-5 w-5" />
+              <RotateCw className={isFullscreen ? "!size-7" : "!size-6"} />
             </Button>
           </motion.div>
         )}
