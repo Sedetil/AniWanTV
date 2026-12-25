@@ -195,9 +195,18 @@ const AnimeDetails = () => {
     return newestFirst ? [...list].reverse() : list;
   })();
   const lastWatchedEpisode = episodes.find((ep) => ep.number === lastWatched);
-  const related: AnimeBasic[] = infoQuery.data.relatedAnimes.length
-    ? infoQuery.data.relatedAnimes
-    : infoQuery.data.recommendedAnimes;
+  // Sumber ikut memasukkan anime yang sedang dibuka, juga tautan pencarian ("?keyword=...").
+  const otherAnimes = (list: AnimeBasic[]) =>
+    list.filter(
+      (a, i) =>
+        a.id !== animeId &&
+        a.id !== info.id &&
+        !a.id.includes("?") &&
+        !(a.name === info.name && a.poster === info.poster) &&
+        list.findIndex((b) => b.id === a.id) === i
+    );
+  const relatedOnly = otherAnimes(infoQuery.data.relatedAnimes);
+  const related = relatedOnly.length ? relatedOnly : otherAnimes(infoQuery.data.recommendedAnimes);
 
   const runBookmark = async (action: () => Promise<unknown>, success: string) => {
     setBookmarkBusy(true);
@@ -369,7 +378,7 @@ const AnimeDetails = () => {
 
                   {related.length > 0 && (
                     <div className="space-y-6 pt-6">
-                      <h2 className="text-2xl font-semibold">Anime terkait</h2>
+                      <h2 className="text-2xl font-semibold">{relatedOnly.length ? "Anime terkait" : "Rekomendasi"}</h2>
                       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-6">
                         {related.map((anime) => (
                           <Link key={anime.id} to={`/anime/${anime.id}`} className="group space-y-3">
