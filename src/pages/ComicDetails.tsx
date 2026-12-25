@@ -10,11 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { motion } from "framer-motion";
-import { ChevronRight, Calendar, Star, User, Book, Info, Search, Bookmark as BookmarkIcon, BookmarkCheck } from "lucide-react";
+import { ChevronRight, Calendar, Star, User, Book, Info, Search, TrendingUp, Bookmark as BookmarkIcon, BookmarkCheck } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RatingBadge, ReviewsPanel } from "@/components/community/Reviews";
 import { reviewContentId } from "@/api/community";
-import { Separator } from "@/components/ui/separator";
 import {
   Select,
   SelectContent,
@@ -37,6 +36,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import ListControls from "@/components/ListControls";
 import { useListPrefs } from "@/hooks/useListPrefs";
+import { COMIC_FLAGS, known, type ComicListInfo } from "@/lib/comicInfo";
 import { chapterPath, comicApiUrl, comicPath, isShinigami, providerOf } from "@/lib/comicRoutes";
 import { extractChapterNumber as chapterNumberOf, getComicChapterProgress, normalizeChapterNum, normalizeComicSlug } from "@/services/comicProgress";
 
@@ -44,6 +44,7 @@ const COMIC_CATEGORIES: BookmarkType["category"][] = ["Ingin Dibaca", "Sedang Di
 
 const ComicDetails = () => {
   const location = useLocation();
+  const listInfo = (location.state ?? {}) as ComicListInfo;
   const comicSlug = decodeURIComponent(location.pathname.replace("/comic/", ""));
   // Path relatif: backend melengkapi domain sumber komik (lihat comic-validator.ts),
   // jadi web tidak perlu tahu domain komikindo yang sedang aktif.
@@ -236,7 +237,7 @@ const ComicDetails = () => {
                   </div>
                 )}
 
-                {data.rating && (
+                {known(data.rating) && (
                   <div className="absolute top-3 left-3">
                     <Badge variant="secondary" className="flex items-center gap-1 px-2 py-1 backdrop-blur-md bg-black/50 text-white border-0">
                       <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
@@ -255,7 +256,7 @@ const ComicDetails = () => {
                 <Card className="border border-muted/40 shadow-sm overflow-hidden">
                   <CardContent className="p-0">
                     <div className="grid grid-cols-1 divide-y divide-border">
-                      {data.author && (
+                      {known(data.author) && (
                         <div className="flex items-center p-3 gap-3">
                           <User className="h-4 w-4 text-primary" />
                           <div className="flex flex-col">
@@ -265,7 +266,7 @@ const ComicDetails = () => {
                         </div>
                       )}
 
-                      {data.illustrator && (
+                      {known(data.illustrator) && (
                         <div className="flex items-center p-3 gap-3">
                           <User className="h-4 w-4 text-primary" />
                           <div className="flex flex-col">
@@ -275,17 +276,35 @@ const ComicDetails = () => {
                         </div>
                       )}
 
-                      {data.type && (
+                      {known(data.type) && (
                         <div className="flex items-center p-3 gap-3">
                           <Book className="h-4 w-4 text-primary" />
                           <div className="flex flex-col">
                             <span className="text-xs text-muted-foreground">Type</span>
-                            <span className="text-sm font-medium">{data.type}</span>
+                            <span className="flex items-center gap-1.5 text-sm font-medium">
+                              {COMIC_FLAGS[data.type] && (
+                                <img src={COMIC_FLAGS[data.type]} alt="" className="h-3 w-4 object-cover" />
+                              )}
+                              {data.type}
+                              {listInfo.colored && " · Berwarna"}
+                            </span>
                           </div>
                         </div>
                       )}
 
-                      {data.demographic && (
+                      {(listInfo.rank || listInfo.hot) && (
+                        <div className="flex items-center p-3 gap-3">
+                          <TrendingUp className="h-4 w-4 text-primary" />
+                          <div className="flex flex-col">
+                            <span className="text-xs text-muted-foreground">Popularity</span>
+                            <span className="text-sm font-medium">
+                              {listInfo.rank ? `#${listInfo.rank} di Popular Comics` : "Sedang ramai"}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      {known(data.demographic) && (
                         <div className="flex items-center p-3 gap-3">
                           <Info className="h-4 w-4 text-primary" />
                           <div className="flex flex-col">
@@ -295,7 +314,7 @@ const ComicDetails = () => {
                         </div>
                       )}
 
-                      {data.last_updated && (
+                      {known(data.last_updated) && (
                         <div className="flex items-center p-3 gap-3">
                           <Calendar className="h-4 w-4 text-primary" />
                           <div className="flex flex-col">
@@ -412,7 +431,7 @@ const ComicDetails = () => {
               )}
 
               <div className="flex flex-wrap gap-2 mb-6">
-                {data.genres?.map((genre) => (
+                {[...new Set([...(data.genres ?? []), ...(data.themes ?? [])])].map((genre) => (
                   <Badge key={genre} variant="outline" className="text-xs px-3 py-1 bg-primary/5 hover:bg-primary/10 transition-colors">
                     {genre}
                   </Badge>
@@ -615,69 +634,6 @@ const ComicDetails = () => {
                 </motion.div>
               )}
             </motion.div>
-          </div>
-
-          <Separator className="my-12" />
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-12">
-            <Card className="border border-muted/40 shadow-sm">
-              <CardContent className="p-6">
-                <h3 className="text-lg font-semibold mb-3 flex items-center">
-                  <Info className="h-5 w-5 mr-2 text-primary" />
-                  Reader Stats
-                </h3>
-                <div className="grid grid-cols-2 gap-4 text-center">
-                  <div className="bg-muted/30 p-3 rounded-lg">
-                    <div className="text-2xl font-bold text-primary">{Math.floor(Math.random() * 5000)}</div>
-                    <div className="text-xs text-muted-foreground">Monthly Views</div>
-                  </div>
-                  <div className="bg-muted/30 p-3 rounded-lg">
-                    <div className="text-2xl font-bold text-primary">{Math.floor(Math.random() * 1000)}</div>
-                    <div className="text-xs text-muted-foreground">Bookmarks</div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border border-muted/40 shadow-sm">
-              <CardContent className="p-6">
-                <h3 className="text-lg font-semibold mb-3 flex items-center">
-                  <Calendar className="h-5 w-5 mr-2 text-primary" />
-                  Publication Info
-                </h3>
-                <div className="space-y-2 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">First Chapter:</span>
-                    <span className="font-medium">Jan 2023</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Latest Chapter:</span>
-                    <span className="font-medium">Apr 2025</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Update Schedule:</span>
-                    <span className="font-medium">Weekly</span>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border border-muted/40 shadow-sm md:col-span-2 lg:col-span-1">
-              <CardContent className="p-6">
-                <h3 className="text-lg font-semibold mb-3 flex items-center">
-                  <User className="h-5 w-5 mr-2 text-primary" />
-                  Community Rating
-                </h3>
-                <div className="flex items-center gap-3">
-                  <div className="bg-muted/30 p-3 rounded-lg text-center flex-1">
-                    <div className="text-3xl font-bold text-primary flex items-center justify-center">
-                      {data.rating || "4.8"} <Star className="h-5 w-5 ml-1 fill-amber-400 text-amber-400" />
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-1">Based on {Math.floor(Math.random() * 300) + 100} reviews</div>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
           </div>
         </div>
       </main>

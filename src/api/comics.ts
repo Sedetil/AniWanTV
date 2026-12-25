@@ -47,6 +47,7 @@ export interface ComicDetails {
   demographic: string;
   type: string;
   genres: string[];
+  themes?: string[];
   synopsis: string;
   chapters: ComicChapter[];
   related_comics: ComicBasic[];

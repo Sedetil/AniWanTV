@@ -3,16 +3,9 @@ import { Link } from "react-router-dom";
 import { BookOpen, Flame, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
-import { comicPath } from "@/lib/comicRoutes";
+import { COMIC_FLAGS, known, type ComicListInfo } from "@/lib/comicInfo";
+import { comicPath, isShinigami } from "@/lib/comicRoutes";
 import type { LatestComic, PopularComic } from "@/api/comics";
-import japanFlag from "@/assets/images/japan-flag.png";
-import koreaFlag from "@/assets/images/korea-flag.png";
-import chinaFlag from "@/assets/images/china-flag.png";
-
-/** Jenis komik → bendera negara asalnya. Jenis lain ("Unknown") tidak ditampilkan. */
-const FLAGS: Record<string, string> = { Manga: japanFlag, Manhwa: koreaFlag, Manhua: chinaFlag };
-
-const known = (value?: string) => (value && value !== "N/A" && value !== "Unknown" ? value : null);
 
 /** Kartu komik, desainnya sama dengan AnimeCard. Info yang tidak dikirim sumbernya tidak ditampilkan. */
 const ComicCard = ({ comic, className }: { comic: LatestComic | PopularComic; className?: string }) => {
@@ -23,9 +16,15 @@ const ComicCard = ({ comic, className }: { comic: LatestComic | PopularComic; cl
   // Server 2 mengirim "Latest" bila nomor chapternya tidak diketahui.
   const chapter = /\d/.test(latest?.latest_chapter ?? "") ? latest?.latest_chapter : null;
   const updated = known(latest?.update_time);
-  const flag = latest ? FLAGS[latest.type] : undefined;
+  const flag = latest ? COMIC_FLAGS[latest.type] : undefined;
   const rating = known(comic.rating);
   const rank = known(comic.rank);
+  const listInfo: ComicListInfo = {
+    // Server 2 menandai semua komiknya berwarna, jadi nilainya tidak bisa dipakai.
+    colored: latest?.is_colored && !isShinigami(comic.url),
+    hot: latest?.is_hot,
+    rank: rank ?? undefined,
+  };
 
   return (
     <div className={cn("group anime-card", className)}>
@@ -91,7 +90,7 @@ const ComicCard = ({ comic, className }: { comic: LatestComic | PopularComic; cl
         )}
       </div>
 
-      <Link to={comicPath(comic.url)} className="absolute inset-0" aria-label={comic.title} />
+      <Link to={comicPath(comic.url)} state={listInfo} className="absolute inset-0" aria-label={comic.title} />
     </div>
   );
 };
