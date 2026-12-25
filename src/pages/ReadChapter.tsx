@@ -321,7 +321,7 @@ const ReadChapter = () => {
 
   useHotkeys("esc", () => {
     if (data?.navigation?.chapter_list) {
-      navigate(comicPath(data.navigation.chapter_list));
+      navigate(comicPath(data.navigation.chapter_list), { state: location.state });
     }
   }, [data?.navigation?.chapter_list]);
 
@@ -521,7 +521,7 @@ const ReadChapter = () => {
     readingMode === "horizontal" && totalPages ? (currentPage / totalPages) * 100 : scrollProgress;
   const atEnd = totalPages > 0 && (readPercent >= 98 || currentPage >= totalPages);
   const goBack = () => {
-    if (data.navigation?.chapter_list) navigate(comicPath(data.navigation.chapter_list));
+    if (data.navigation?.chapter_list) navigate(comicPath(data.navigation.chapter_list), { state: location.state });
     else navigate(-1);
   };
 

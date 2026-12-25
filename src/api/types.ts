@@ -192,6 +192,8 @@ export interface ScheduledAnime {
   jname: string;
   airingTimestamp: number;
   secondsUntilAiring: number;
+  /** Nomor episode yang tayang pada jam tersebut. */
+  episode?: number;
 }
 
 export interface ScheduleResponse {

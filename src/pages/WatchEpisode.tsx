@@ -29,7 +29,7 @@ import { getEpisodeAccess, useIsPremium, useTicketStatus, useUnlockEpisode } fro
 import { recordBookmarkProgress } from "@/services/bookmarks";
 import ListControls from "@/components/ListControls";
 import { useListPrefs } from "@/hooks/useListPrefs";
-import { watchPath } from "@/lib/routes";
+import { LATEST_EPISODE, watchPath } from "@/lib/routes";
 import { getWatchProgress, saveWatchProgress } from "@/services/watchHistory";
 
 const CATEGORY_LABEL: Record<EpisodeCategory, string> = { sub: "Sub", dub: "Dub", raw: "Raw" };
@@ -75,8 +75,17 @@ const WatchEpisode = () => {
   });
   const episodes = useMemo(() => episodesQuery.data?.episodes ?? [], [episodesQuery.data]);
   const epParam = searchParams.get("ep");
-  const currentIndex = Math.max(0, episodes.findIndex((e) => e.episodeId === epParam));
+  const wantsLatest = epParam === LATEST_EPISODE;
+  const currentIndex = Math.max(
+    0,
+    wantsLatest ? episodes.length - 1 : episodes.findIndex((e) => e.episodeId === epParam)
+  );
   const current: AnimeEpisode | undefined = episodes[currentIndex];
+  const latestId = wantsLatest ? current?.episodeId : undefined;
+  // Alamat diganti ke episode aslinya, supaya link yang dibagikan tetap menunjuk episode ini.
+  useEffect(() => {
+    if (latestId) navigate(watchPath(animeId, latestId), { replace: true });
+  }, [animeId, latestId, navigate]);
   const prev = episodes[currentIndex - 1];
   const next = episodes[currentIndex + 1];
 

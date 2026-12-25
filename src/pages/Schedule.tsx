@@ -51,8 +51,8 @@ const Schedule = () => {
         image_url: info?.poster || "",
         imageLoading: !!detail?.isLoading,
         rating: anime.rating,
-        episode: `${anime.time}`,
-        views: anime.genres?.join(", ") || "N/A",
+        episode: anime.episode,
+        time: anime.time,
         duration: info?.stats?.type || anime.type || "TV",
         rank: null,
       };

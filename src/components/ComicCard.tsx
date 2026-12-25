@@ -4,7 +4,7 @@ import { BookOpen, Flame, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { COMIC_FLAGS, known, type ComicListInfo } from "@/lib/comicInfo";
-import { comicPath, isShinigami } from "@/lib/comicRoutes";
+import { chapterPath, comicPath, isShinigami } from "@/lib/comicRoutes";
 import type { LatestComic, PopularComic } from "@/api/comics";
 
 /** Kartu komik, desainnya sama dengan AnimeCard. Info yang tidak dikirim sumbernya tidak ditampilkan. */
@@ -19,6 +19,8 @@ const ComicCard = ({ comic, className }: { comic: LatestComic | PopularComic; cl
   const flag = latest ? COMIC_FLAGS[latest.type] : undefined;
   const rating = known(comic.rating);
   const rank = known(comic.rank);
+  // Komik terbaru langsung membuka chapter barunya; tanpa alamat chapter, ke halaman detail.
+  const target = latest?.chapter_url ? chapterPath(latest.chapter_url) : comicPath(comic.url);
   const listInfo: ComicListInfo = {
     // Server 2 menandai semua komiknya berwarna, jadi nilainya tidak bisa dipakai.
     colored: latest?.is_colored && !isShinigami(comic.url),
@@ -90,7 +92,7 @@ const ComicCard = ({ comic, className }: { comic: LatestComic | PopularComic; cl
         )}
       </div>
 
-      <Link to={comicPath(comic.url)} state={listInfo} className="absolute inset-0" aria-label={comic.title} />
+      <Link to={target} state={listInfo} className="absolute inset-0" aria-label={comic.title} />
     </div>
   );
 };

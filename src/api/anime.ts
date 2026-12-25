@@ -1,5 +1,6 @@
 // ─── Anime: backend AniWan /api/v2/hianime/* ──────────────────────────────────
 
+import { LATEST_EPISODE, watchPath } from "@/lib/routes";
 import { API_BASE_URL, apiRequest, unwrapData, handleApiError } from "./client";
 import type {
   AnimeAboutInfo,
@@ -175,6 +176,7 @@ export const fetchReleaseSchedule = async (day: string) => {
         image_url: "",
         rating: "N/A",
         time: anime.time,
+        episode: anime.episode ? `Eps ${anime.episode}` : "N/A",
         genres: [] as string[],
         type: "TV",
       })),
@@ -321,6 +323,8 @@ export const fetchLatestAnime = async (page = 1) => {
     anime_list: result.animes.map(
       (anime): LatestAnime => ({
         ...toCard(anime),
+        // Rilisan terbaru langsung membuka pemutar, bukan halaman detail.
+        url: watchPath(anime.id, LATEST_EPISODE),
         episode: episodeLabel(anime),
         views: "N/A",
         duration: anime.duration || "N/A",

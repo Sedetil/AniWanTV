@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Play, Star } from "lucide-react";
+import { Clock, Play, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -35,8 +35,10 @@ const AnimeCard = ({
 
   const fallbackImage = "/placeholder.svg";
 
-  const hasEpisode = anime.episode && anime.episode !== "N/A";
-  const hasMeta = [anime.views, anime.duration].some((v) => v && v !== "N/A");
+  const hasRank = anime.rank && anime.rank !== "N/A";
+  // Kartu Top Anime cukup menampilkan peringkatnya.
+  const hasEpisode = !hasRank && anime.episode && anime.episode !== "N/A";
+  const hasMeta = [anime.time, anime.views, anime.duration].some((v) => v && v !== "N/A");
   
   // Check if anime has rating from search results
   const hasRating = anime.rating && anime.rating !== "N/A";
@@ -92,7 +94,7 @@ const AnimeCard = ({
           </Button>
         </div>
 
-        {/* Episode terakhir yang sudah rilis */}
+        {/* Episode terakhir yang sudah rilis (di Jadwal: episode yang akan tayang) */}
         {hasEpisode && (
           <Badge
             variant="secondary"
@@ -103,7 +105,7 @@ const AnimeCard = ({
         )}
 
         {/* Rank Badge */}
-        {anime.rank && anime.rank !== "N/A" && (
+        {hasRank && (
           <Badge
             variant="secondary"
             className="absolute top-2 right-2 bg-primary/80 text-xs font-medium"
@@ -135,6 +137,13 @@ const AnimeCard = ({
         {/* Views and Duration (for Latest Anime) */}
         {hasMeta && (
           <div className="flex items-center mt-1 text-xs text-muted-foreground">
+            {/* Jam tayang (halaman Jadwal) */}
+            {anime.time && (
+              <span className="mr-2 flex items-center gap-1 font-medium text-foreground/80">
+                <Clock className="h-3 w-3" />
+                {anime.time}
+              </span>
+            )}
             {anime.views && anime.views !== "N/A" && (
               <span>{anime.views} views</span>
             )}
