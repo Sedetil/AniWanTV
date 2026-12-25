@@ -314,6 +314,26 @@ const ComicDetails = () => {
                         </div>
                       )}
 
+                      {data.age_rating && (
+                        <div className="flex items-center p-3 gap-3">
+                          <Info className="h-4 w-4 text-primary" />
+                          <div className="flex flex-col">
+                            <span className="text-xs text-muted-foreground">Age Rating</span>
+                            <span className="text-sm font-medium">{data.age_rating}</span>
+                          </div>
+                        </div>
+                      )}
+
+                      {data.release_year && (
+                        <div className="flex items-center p-3 gap-3">
+                          <Calendar className="h-4 w-4 text-primary" />
+                          <div className="flex flex-col">
+                            <span className="text-xs text-muted-foreground">Released</span>
+                            <span className="text-sm font-medium">{data.release_year}</span>
+                          </div>
+                        </div>
+                      )}
+
                       {known(data.last_updated) && (
                         <div className="flex items-center p-3 gap-3">
                           <Calendar className="h-4 w-4 text-primary" />

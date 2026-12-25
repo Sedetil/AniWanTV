@@ -52,6 +52,10 @@ export interface ComicDetails {
   chapters: ComicChapter[];
   related_comics: ComicBasic[];
   last_updated: string;
+  /** Batas umur, hanya dari Server 1: "Semua Umur" atau "17+". */
+  age_rating?: string | null;
+  /** Tahun rilis, hanya dari Server 2. */
+  release_year?: string | null;
 }
 
 export interface ChapterImage {
