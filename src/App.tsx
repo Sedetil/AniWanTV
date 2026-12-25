@@ -10,6 +10,9 @@ import { ThemeProvider } from "next-themes";
 import Index from "./pages/Index";
 import ConditionalBottomNavigation from "./components/ConditionalBottomNavigation";
 import InstallPrompt from "./components/InstallPrompt";
+import MaintenanceScreen from "./components/notice/MaintenanceScreen";
+import NoticeCenter from "./components/notice/NoticeCenter";
+import { useNotices } from "./hooks/useNotices";
 
 // Halaman selain beranda dimuat saat dibuka (code-splitting): hls.js, pembaca
 // komik, dll. tidak ikut diunduh di kunjungan pertama.
@@ -104,6 +107,12 @@ const AppWithTransitions = () => {
 
 const AppRoutes = () => {
   const location = useLocation();
+  const { maintenance, isFetching, refetch } = useNotices();
+
+  // Halaman dilepas seluruhnya supaya video yang sedang diputar ikut berhenti.
+  if (maintenance) {
+    return <MaintenanceScreen notice={maintenance} checking={isFetching} onRetry={refetch} />;
+  }
   
   return (
     <>
@@ -142,6 +151,7 @@ const AppRoutes = () => {
       </div>
       <ConditionalBottomNavigation />
       <InstallPrompt />
+      <NoticeCenter />
     </>
   );
 };
