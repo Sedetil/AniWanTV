@@ -1088,10 +1088,28 @@ const VideoPlayer = ({
   }, [resetControlsTimer]);
 
   // Handle video click for play/pause
-  // HP (ala YouTube): tap = tampil/sembunyikan kontrol; tap dua kali di sisi
-  // kiri/kanan = mundur/maju 10 detik. Desktop: klik = play/pause.
-  const lastTapRef = useRef<{ time: number; side: "left" | "right" } | null>(null);
-  const [seekFlash, setSeekFlash] = useState<{ side: "left" | "right"; key: number } | null>(null);
+  // HP (ala YouTube): tap = tampil/sembunyikan kontrol; tap dua kali di sisi kiri/kanan
+  // = mundur/maju 10 detik, dan tiap tap lanjutan menambah 10 detik lagi tanpa
+  // memunculkan kontrol. Desktop: klik = play/pause.
+  const tapRef = useRef({
+    side: "left" as "left" | "right",
+    /** Menunggu: tap tunggal, atau tap pertama dari tap dua kali. */
+    single: null as ReturnType<typeof setTimeout> | null,
+    /** Selama belum lewat, tap berikutnya dihitung lompatan. */
+    seekUntil: 0,
+    pendingSeconds: 0,
+    commit: null as ReturnType<typeof setTimeout> | null,
+  });
+  const [seekFlash, setSeekFlash] = useState<{ side: "left" | "right"; seconds: number } | null>(null);
+  const toggleControlsRef = useRef<() => void>(() => undefined);
+  toggleControlsRef.current = () => {
+    if (showControls && isPlaying) {
+      if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+      setShowControls(false);
+    } else {
+      resetControlsTimer();
+    }
+  };
   const handleVideoClick = useCallback((e: React.MouseEvent<HTMLVideoElement>) => {
     e.stopPropagation();
     const byTouch = isMobile || (e.nativeEvent as PointerEvent).pointerType === "touch";
@@ -1101,26 +1119,47 @@ const VideoPlayer = ({
     }
     const rect = e.currentTarget.getBoundingClientRect();
     const side = e.clientX - rect.left < rect.width / 2 ? "left" : "right";
+    const tap = tapRef.current;
     const now = Date.now();
-    const last = lastTapRef.current;
-    if (last && now - last.time < 300 && last.side === side) {
-      skip(side === "left" ? -10 : 10, showControls);
-      setSeekFlash({ side, key: now });
-      lastTapRef.current = { time: now, side }; // tap beruntun terus melompat
+    const seeking = now < tap.seekUntil;
+    if (!seeking && !(tap.single && tap.side === side)) {
+      // Tap pertama: ditunda sebentar, siapa tahu disusul tap kedua.
+      if (tap.single) clearTimeout(tap.single);
+      tap.side = side;
+      tap.single = setTimeout(() => {
+        tap.single = null;
+        toggleControlsRef.current();
+      }, 280);
       return;
     }
-    lastTapRef.current = { time: now, side };
-    if (showControls && isPlaying) {
-      if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
-      setShowControls(false);
-    } else {
-      resetControlsTimer();
-    }
-  }, [isMobile, togglePlay, skip, showControls, isPlaying, resetControlsTimer]);
+    if (tap.single) clearTimeout(tap.single);
+    tap.single = null;
+    tap.side = side;
+    tap.seekUntil = now + 800;
+    if (controlsTimeoutRef.current) clearTimeout(controlsTimeoutRef.current);
+    setShowControls(false);
+    setSeekFlash((prev) => ({ side, seconds: seeking && prev?.side === side ? prev.seconds + 10 : 10 }));
+    // Tap beruntun digabung menjadi satu lompatan, supaya buffer tidak dimuat ulang tiap tap.
+    tap.pendingSeconds += side === "left" ? -10 : 10;
+    if (tap.commit) clearTimeout(tap.commit);
+    tap.commit = setTimeout(() => {
+      tap.commit = null;
+      skip(tap.pendingSeconds, false);
+      tap.pendingSeconds = 0;
+    }, 300);
+  }, [isMobile, togglePlay, skip]);
+
+  useEffect(() => {
+    const tap = tapRef.current;
+    return () => {
+      if (tap.single) clearTimeout(tap.single);
+      if (tap.commit) clearTimeout(tap.commit);
+    };
+  }, []);
 
   useEffect(() => {
     if (!seekFlash) return;
-    const t = setTimeout(() => setSeekFlash(null), 600);
+    const t = setTimeout(() => setSeekFlash(null), 800);
     return () => clearTimeout(t);
   }, [seekFlash]);
 
@@ -1563,9 +1602,10 @@ const VideoPlayer = ({
       
       {/* Buffering indicator */}
       <AnimatePresence>
-        {isBuffering && !isLoading && (
+        {/* HP saat kontrol tampil: pojok ini berisi tombol, tandanya pindah ke tombol tengah. */}
+        {isBuffering && !isLoading && !(isMobile && showControls && !isLocked) && (
           <motion.div
-            className={cn("absolute right-4 z-20", isMobile ? "top-14" : "top-4")}
+            className="absolute top-4 right-4 z-20"
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -2055,10 +2095,13 @@ const VideoPlayer = ({
                 resetControlsTimer();
               }}
               className={cn(
-                "pointer-events-auto rounded-full bg-black/40 text-white hover:bg-black/60 hover:text-white",
+                "pointer-events-auto relative rounded-full bg-black/40 text-white hover:bg-black/60 hover:text-white",
                 isFullscreen ? "h-16 w-16 [&_svg]:size-9" : "h-12 w-12 [&_svg]:size-6"
               )}
             >
+              {isBuffering && (
+                <span className="absolute inset-0 animate-spin rounded-full border-2 border-white/20 border-t-white" />
+              )}
               {isPlaying ? <Pause className="fill-current" /> : <Play className="ml-0.5 fill-current" />}
             </Button>
             <Button
@@ -2081,7 +2124,7 @@ const VideoPlayer = ({
       <AnimatePresence>
         {seekFlash && (
           <motion.div
-            key={seekFlash.key}
+            key={seekFlash.side}
             className={cn(
               "pointer-events-none absolute inset-y-0 z-30 flex w-1/3 items-center justify-center",
               seekFlash.side === "left" ? "left-0 rounded-r-full" : "right-0 rounded-l-full"
@@ -2094,7 +2137,8 @@ const VideoPlayer = ({
           >
             <span className="flex items-center gap-1 text-sm font-semibold text-white">
               {seekFlash.side === "left" ? <RotateCcw className="h-4 w-4" /> : <RotateCw className="h-4 w-4" />}
-              {seekFlash.side === "left" ? "-10 dtk" : "+10 dtk"}
+              {seekFlash.side === "left" ? "-" : "+"}
+              {seekFlash.seconds} dtk
             </span>
           </motion.div>
         )}
