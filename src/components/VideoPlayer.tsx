@@ -30,11 +30,15 @@ import {
   SlidersHorizontal,
   RotateCcw,
   RotateCw,
+  Lock,
+  ListVideo,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useTouchScreen } from "@/hooks/useTouchScreen";
+import PlayerLock from "@/components/PlayerLock";
 import PlayerPoster from "@/components/PlayerPoster";
 import { useSeekPreview, type Storyboard } from "@/hooks/useSeekPreview";
 import { canPlayHlsNatively, isHlsUrl } from "@/lib/hls";
@@ -70,6 +74,9 @@ interface VideoPlayerProps {
   onProgress?: (currentTime: number, duration: number) => void;
   onError?: () => void;
   onEnded?: () => void;
+  /** Tombol "Episode" & "Berikutnya" di layar penuh HP; tanpa ini tombolnya tidak tampil. */
+  onShowEpisodes?: () => void;
+  onNextEpisode?: () => void;
   maxRetries?: number;
 }
 
@@ -250,6 +257,7 @@ const SettingsPanel = ({
   subtitleSettings,
   onSubtitleSettingsChange,
   onPageChange,
+  initialPage = "main",
 }: {
   playbackSpeed: number;
   onSpeedChange: (speed: number) => void;
@@ -263,8 +271,9 @@ const SettingsPanel = ({
   onSubtitleSettingsChange: (settings: Partial<SubtitleSettings>) => void;
   /** Dipakai player untuk menampilkan contoh subtitle saat gaya diatur. */
   onPageChange?: (page: SettingsPage) => void;
+  initialPage?: SettingsPage;
 }) => {
-  const [page, setPageState] = useState<SettingsPage>("main");
+  const [page, setPageState] = useState<SettingsPage>(initialPage);
   const setPage = (next: SettingsPage) => {
     setPageState(next);
     onPageChange?.(next);
@@ -413,6 +422,8 @@ const VideoPlayer = ({
   onProgress,
   onError,
   onEnded,
+  onShowEpisodes,
+  onNextEpisode,
   maxRetries = 3
 }: VideoPlayerProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -453,7 +464,16 @@ const VideoPlayer = ({
   const [retryCount, setRetryCount] = useState(0);
   const [isRetrying, setIsRetrying] = useState(false);
   
-  const isMobile = useIsMobile();
+  // Kontrol ala HP: layar sempit, atau layar sentuh selebar apa pun (HP landscape).
+  const isNarrow = useIsMobile();
+  const isTouch = useTouchScreen();
+  const isMobile = isNarrow || isTouch;
+  const [isLocked, setIsLocked] = useState(false);
+  const [settingsPage, setSettingsPage] = useState<SettingsPage>("main");
+  const openSettings = (page: SettingsPage) => {
+    setSettingsPage(page);
+    setSettingsMenuOpen(true);
+  };
   // Di HP selain layar penuh, menu setting tampil sebagai panel dari bawah layar.
   const settingsAsSheet = isMobile && !isFullscreen;
 
@@ -1031,9 +1051,10 @@ const VideoPlayer = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [settingsMenuOpen, isPlaying]);
 
-  // Handle mouse movement
-  const handleMouseMove = useCallback(() => {
-    resetControlsTimer();
+  // Hanya mouse sungguhan. Browser HP juga mengirim gerakan mouse palsu tepat sebelum
+  // tap; bila ikut dihitung, kontrol muncul lalu langsung disembunyikan oleh tap-nya.
+  const handleMouseMove = useCallback((e: PointerEvent) => {
+    if (e.pointerType === "mouse") resetControlsTimer();
   }, [resetControlsTimer]);
 
   // Handle video click for play/pause
@@ -1043,7 +1064,8 @@ const VideoPlayer = ({
   const [seekFlash, setSeekFlash] = useState<{ side: "left" | "right"; key: number } | null>(null);
   const handleVideoClick = useCallback((e: React.MouseEvent<HTMLVideoElement>) => {
     e.stopPropagation();
-    if (!isMobile) {
+    const byTouch = isMobile || (e.nativeEvent as PointerEvent).pointerType === "touch";
+    if (!byTouch) {
       togglePlay();
       return;
     }
@@ -1083,8 +1105,8 @@ const VideoPlayer = ({
   useEffect(() => {
     const container = containerRef.current;
     if (container) {
-      container.addEventListener("mousemove", handleMouseMove);
-      container.addEventListener("mouseenter", handleMouseMove);
+      container.addEventListener("pointermove", handleMouseMove);
+      container.addEventListener("pointerenter", handleMouseMove);
     }
     
     return () => {
@@ -1092,8 +1114,8 @@ const VideoPlayer = ({
         clearTimeout(controlsTimeoutRef.current);
       }
       if (container) {
-        container.removeEventListener("mousemove", handleMouseMove);
-        container.removeEventListener("mouseenter", handleMouseMove);
+        container.removeEventListener("pointermove", handleMouseMove);
+        container.removeEventListener("pointerenter", handleMouseMove);
       }
     };
   }, [handleMouseMove]);
@@ -1243,6 +1265,7 @@ const VideoPlayer = ({
         document.fullscreenElement || (document as Document & { webkitFullscreenElement?: Element | null }).webkitFullscreenElement
       );
       setIsFullscreen(isCurrentlyFullscreen);
+      if (!isCurrentlyFullscreen) setIsLocked(false);
       // Keluar fullscreen (tombol kembali / gestur): lepas kunci landscape.
       if (!isCurrentlyFullscreen) unlockOrientation();
     };
@@ -1267,7 +1290,9 @@ const VideoPlayer = ({
   // Handle keyboard shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (!videoRef.current) return;
+      if (!videoRef.current || isLocked) return;
+      // Sedang mengetik (komentar, pencarian): huruf dan spasi bukan pintasan pemutar.
+      if ((e.target as Element | null)?.closest?.("input, textarea, select, [contenteditable=true]")) return;
       
       switch (e.key) {
         case " ":
@@ -1305,7 +1330,7 @@ const VideoPlayer = ({
     
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [togglePlay, skip, handleVolumeChange, toggleMute, toggleFullscreen, toggleTheaterMode, toggleMiniPlayer, volume]);
+  }, [togglePlay, skip, handleVolumeChange, toggleMute, toggleFullscreen, toggleTheaterMode, toggleMiniPlayer, volume, isLocked]);
 
   return (
     <div
@@ -1360,7 +1385,7 @@ const VideoPlayer = ({
         const edge = (subtitleSettings.margin / 100) * h;
         // Gradien bar kontrol cukup tinggi; teks boleh menumpang di bagian atasnya.
         // (di HP bagian atas bar kontrol hanya gradien pt-6, jadi boleh ditumpangi lebih banyak).
-        const controlsClearance = showControls ? Math.max(0, controlsHeight - (isMobile ? 30 : 12)) : 0;
+        const controlsClearance = showControls && !isLocked ? Math.max(0, controlsHeight - (isMobile ? 30 : 12)) : 0;
         const offset = subtitleSettings.position === "top" ? Math.max(edge, 8) : edge + controlsClearance;
         const pad = subtitleSettings.padding;
         return (
@@ -1428,6 +1453,7 @@ const VideoPlayer = ({
             onSubtitleChange={handleSubtitleChange}
             subtitleSettings={subtitleSettings}
             onSubtitleSettingsChange={handleSubtitleSettingsChange}
+            initialPage={settingsPage}
             onPageChange={(pg) => setSubtitlePreview(pg === "subtitleStyle")}
           />
           </motion.div>
@@ -1469,7 +1495,8 @@ const VideoPlayer = ({
                   onSubtitleChange={handleSubtitleChange}
                   subtitleSettings={subtitleSettings}
                   onSubtitleSettingsChange={handleSubtitleSettingsChange}
-                  onPageChange={(pg) => setSubtitlePreview(pg === "subtitleStyle")}
+                  initialPage={settingsPage}
+            onPageChange={(pg) => setSubtitlePreview(pg === "subtitleStyle")}
                 />
                 </motion.div>
               </div>
@@ -1500,7 +1527,7 @@ const VideoPlayer = ({
       <AnimatePresence>
         {isBuffering && !isLoading && (
           <motion.div
-            className="absolute top-4 right-4 z-20"
+            className={cn("absolute right-4 z-20", isMobile && isFullscreen ? "top-14" : "top-4")}
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
@@ -1597,7 +1624,7 @@ const VideoPlayer = ({
       
       {/* Video controls */}
       <AnimatePresence>
-        {showControls && (
+        {showControls && !isLocked && (
           <motion.div
             ref={controlsRef}
             className={cn(
@@ -1629,20 +1656,37 @@ const VideoPlayer = ({
                   >
                     {isMuted || volume === 0 ? <VolumeX className="h-5 w-5" /> : <Volume2 className="h-5 w-5" />}
                   </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-white hover:text-primary hover:bg-white/20 h-10 w-10"
-                    data-settings-menu
-                    aria-label="Pengaturan"
-                    aria-expanded={settingsMenuOpen}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setSettingsMenuOpen(!settingsMenuOpen);
-                    }}
-                  >
-                    <Settings className="h-5 w-5" />
-                  </Button>
+                  {!isFullscreen && (
+                    <>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label="Kunci layar"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setIsLocked(true);
+                        }}
+                        className="text-white hover:text-primary hover:bg-white/20 h-10 w-10"
+                      >
+                        <Lock className="h-5 w-5" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="text-white hover:text-primary hover:bg-white/20 h-10 w-10"
+                        data-settings-menu
+                        aria-label="Pengaturan"
+                        aria-expanded={settingsMenuOpen}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (settingsMenuOpen) setSettingsMenuOpen(false);
+                          else openSettings("main");
+                        }}
+                      >
+                        <Settings className="h-5 w-5" />
+                      </Button>
+                    </>
+                  )}
                   <Button
                     variant="ghost"
                     size="icon"
@@ -1734,7 +1778,44 @@ const VideoPlayer = ({
               )}
             </div>
 
-            {isMobile ? null : (
+            {isMobile ? (
+              // Layar penuh di HP: tombol berlabel seperti di aplikasi.
+              isFullscreen && (
+                <div className="z-40 flex items-start justify-evenly pb-2 pt-1">
+                  {[
+                    { icon: Gauge, label: `Kecepatan (${playbackSpeed}x)`, onClick: () => openSettings("speed"), menu: true },
+                    { icon: Lock, label: "Kunci", onClick: () => setIsLocked(true) },
+                    onShowEpisodes && {
+                      icon: ListVideo,
+                      label: "Episode",
+                      onClick: async () => {
+                        await toggleFullscreen();
+                        onShowEpisodes();
+                      },
+                    },
+                    subtitles.length > 0 && { icon: Captions, label: "Subtitle", onClick: () => openSettings("subtitle"), menu: true },
+                    onNextEpisode && { icon: SkipForward, label: "Berikutnya", onClick: onNextEpisode },
+                  ].map(
+                    (action) =>
+                      action && (
+                        <button
+                          key={action.label}
+                          type="button"
+                          {...(action.menu ? { "data-settings-menu": "" } : {})}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void action.onClick();
+                          }}
+                          className="flex min-w-16 flex-col items-center gap-1 rounded-md px-2 py-1.5 text-[11px] font-medium text-white active:bg-white/20"
+                        >
+                          <action.icon className="h-5 w-5" />
+                          {action.label}
+                        </button>
+                      )
+                  )}
+                </div>
+              )
+            ) : (
               // Desktop layout with horizontal controls
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-3">
@@ -1874,7 +1955,8 @@ const VideoPlayer = ({
                       aria-expanded={settingsMenuOpen}
                       onClick={(e) => {
                         e.stopPropagation();
-                        setSettingsMenuOpen(!settingsMenuOpen);
+                        if (settingsMenuOpen) setSettingsMenuOpen(false);
+                        else openSettings("main");
                       }}
                     >
                       <Settings className="h-4 w-4" />
@@ -1917,9 +1999,53 @@ const VideoPlayer = ({
         )}
       </AnimatePresence>
       
+      {/* Layar penuh di HP: kembali, judul, dan pengaturan di atas seperti di aplikasi. */}
+      <AnimatePresence>
+        {isMobile && isFullscreen && showControls && !isLocked && (
+          <motion.div
+            className="absolute inset-x-0 top-0 z-20 flex items-center gap-2 bg-gradient-to-b from-black/80 to-transparent px-3 pb-6 pt-2"
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            transition={{ duration: 0.3 }}
+          >
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Kembali"
+              onClick={toggleFullscreen}
+              className="h-10 w-10 shrink-0 text-white hover:bg-white/20 hover:text-primary"
+            >
+              <ChevronLeft className="h-6 w-6" />
+            </Button>
+            <p className="min-w-0 flex-1 truncate text-center text-sm font-semibold text-white">{title}</p>
+            <Button
+              variant="ghost"
+              size="icon"
+              data-settings-menu
+              aria-label="Pengaturan"
+              aria-expanded={settingsMenuOpen}
+              onClick={() => openSettings("main")}
+              className="h-10 w-10 shrink-0 text-white hover:bg-white/20 hover:text-primary"
+            >
+              <Settings className="h-5 w-5" />
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {isLocked && !error && (
+        <PlayerLock
+          onUnlock={() => {
+            setIsLocked(false);
+            resetControlsTimer();
+          }}
+        />
+      )}
+
       {/* HP: tombol tengah (mundur 10 dtk, play/pause, maju 10 dtk) mengikuti kontrol. */}
       <AnimatePresence>
-        {isMobile && (showControls || !isPlaying) && !isLoading && !error && (
+        {isMobile && (showControls || !isPlaying) && !isLocked && !settingsMenuOpen && !isLoading && !error && (
           <motion.div
             className="absolute inset-0 z-30 flex items-center justify-center gap-10 pointer-events-none"
             initial={{ opacity: 0 }}

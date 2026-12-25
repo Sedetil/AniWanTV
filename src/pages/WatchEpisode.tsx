@@ -60,6 +60,7 @@ const WatchEpisode = () => {
   const [category, setCategory] = useState<EpisodeCategory>("sub");
   const [serverName, setServerName] = useState<string | null>(null);
   const [quality, setQuality] = useState<string | null>(null);
+  const episodesPanelRef = useRef<HTMLElement>(null);
 
   // ─── Data anime & episode ────────────────────────────────────────────────
   const infoQuery = useQuery({
@@ -335,6 +336,8 @@ const WatchEpisode = () => {
               startTime={progressQuery.data?.lastPosition}
               onProgress={handleProgress}
               onEnded={() => next && navigate(watchPath(animeId, next.episodeId))}
+              onNextEpisode={next ? () => navigate(watchPath(animeId, next.episodeId)) : undefined}
+              onShowEpisodes={() => episodesPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
             />
           ) : isDonghuaId(animeId) && sourcesQuery.data?.iframe?.startsWith("https://") ? (
             // Server tanpa video langsung (mis. donghua Rumble/Dailymotion): pemutar embed-nya.
@@ -418,7 +421,7 @@ const WatchEpisode = () => {
         </div>
 
         {/* Daftar episode */}
-        <aside className="w-full lg:col-start-2 lg:row-span-2 lg:row-start-1">
+        <aside ref={episodesPanelRef} className="w-full scroll-mt-20 lg:col-start-2 lg:row-span-2 lg:row-start-1">
           <div className="rounded-lg border border-border bg-card">
             <div className="flex items-center justify-between gap-2 p-3 border-b border-border">
               <h2 className="font-semibold text-foreground">Episode ({episodes.length})</h2>
