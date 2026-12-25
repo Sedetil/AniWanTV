@@ -69,7 +69,7 @@ const Carousel3D: React.FC<Carousel3DProps> = ({
   // Check if item is anime or comic and its type
   const getItemType = (item: TopAnime | LatestAnime | (LatestComic & { rating: string }) | PopularComic) => {
     const isTopAnime = "rating" in item && !("type" in item);
-    const isLatestAnime = "episode" in item && !("image" in item);
+    const isLatestAnime = "episode" in item && !("rating" in item);
     const isLatestComic = "type" in item && "latest_chapter" in item;
     const isPopularComic = "type" in item && "author" in item;
 
@@ -85,7 +85,7 @@ const Carousel3D: React.FC<Carousel3DProps> = ({
       const comicItem = item as LatestComic & { rating: string } | PopularComic;
       return comicPath(comicItem.url);
     }
-    return (item as any).url.split(".tv")[1];
+    return item.url;
   };
 
   // Get item title based on type
@@ -100,9 +100,11 @@ const Carousel3D: React.FC<Carousel3DProps> = ({
 
   // Get item badge based on type
   const getItemBadge = (item: TopAnime | LatestAnime | (LatestComic & { rating: string }) | PopularComic) => {
-    const type = getItemType(item);
-    if (type === "latest-anime" && (item as LatestAnime).episode !== "N/A") {
-      return { text: `Episode ${(item as LatestAnime).episode}`, className: "bg-primary/80" };
+    if ("episode" in item && item.episode && item.episode !== "N/A") {
+      return { text: item.episode, className: "bg-primary/80" };
+    }
+    if ("latest_chapter" in item && item.latest_chapter && item.latest_chapter !== "N/A") {
+      return { text: item.latest_chapter, className: "bg-primary/80" };
     }
     return null;
   };

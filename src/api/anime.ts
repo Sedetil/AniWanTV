@@ -299,12 +299,19 @@ const toCard = (anime: AnimeBasic) => ({
   image_url: anime.poster,
 });
 
+/** "Eps 12" dari jumlah episode yang sudah rilis; "N/A" = tidak ditampilkan. */
+const episodeLabel = (anime: AnimeBasic) => {
+  const count = anime.episodes?.sub || anime.episodes?.dub;
+  return count ? `Eps ${count}` : "N/A";
+};
+
 export const fetchTopAnime = async (): Promise<TopAnime[]> => {
   const home = await fetchAnimeHomePage();
   return home.mostPopularAnimes.map((anime, i) => ({
     ...toCard(anime),
     rating: anime.rating || "N/A",
     rank: String(i + 1),
+    episode: episodeLabel(anime),
   }));
 };
 
@@ -314,7 +321,7 @@ export const fetchLatestAnime = async (page = 1) => {
     anime_list: result.animes.map(
       (anime): LatestAnime => ({
         ...toCard(anime),
-        episode: anime.episodes ? `Eps ${anime.episodes.sub || anime.episodes.dub || "?"}` : "N/A",
+        episode: episodeLabel(anime),
         views: "N/A",
         duration: anime.duration || "N/A",
         rank: null,

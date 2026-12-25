@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Play, Star } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import ScrollRow, { ROW_CARD } from "@/components/ScrollRow";
 import { cn } from "@/lib/utils";
 import { normalizeBookmarkId, useBookmarkState } from "@/services/bookmarks";
 import { fetchTopRated, reviewContentId, type ContentType, type ReviewSummary } from "@/api/community";
@@ -63,13 +64,13 @@ const CommunityPicks = () => {
         </div>
       </div>
 
-      <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 scrollbar-hide">
+      <ScrollRow>
         {loading && !items.length
           ? Array.from({ length: 6 }).map((_, i) => (
               <Skeleton key={i} className="aspect-[3/4] w-36 sm:w-40 md:w-44 shrink-0 rounded-lg" />
             ))
           : items.map((item) => <PickCard key={`${item.type}:${item.id}`} item={item} />)}
-      </div>
+      </ScrollRow>
     </section>
   );
 };
@@ -77,7 +78,7 @@ const CommunityPicks = () => {
 const PickCard = ({ item }: { item: ReviewSummary }) => {
   const cover = useCover(item.type === "anime" ? "anime" : "comic", item.id, item.title, item.imageUrl);
   return (
-    <Link to={href(item)} className="group w-36 sm:w-40 md:w-44 shrink-0 snap-start" aria-label={item.title}>
+    <Link to={href(item)} className={cn("group", ROW_CARD)} aria-label={item.title}>
       <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-muted">
         {cover.src ? (
           <img

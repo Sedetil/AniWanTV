@@ -35,9 +35,8 @@ const AnimeCard = ({
 
   const fallbackImage = "/placeholder.svg";
 
-  // Check if anime has rating (TopAnime) or episode (LatestAnime)
-  const isTopAnime = "rating" in anime;
-  const isLatestAnime = "episode" in anime;
+  const hasEpisode = anime.episode && anime.episode !== "N/A";
+  const hasMeta = [anime.views, anime.duration].some((v) => v && v !== "N/A");
   
   // Check if anime has rating from search results
   const hasRating = anime.rating && anime.rating !== "N/A";
@@ -93,11 +92,11 @@ const AnimeCard = ({
           </Button>
         </div>
 
-        {/* Episode Badge (for Latest Anime) */}
-        {isLatestAnime && anime.episode !== "N/A" && (
+        {/* Episode terakhir yang sudah rilis */}
+        {hasEpisode && (
           <Badge
             variant="secondary"
-            className="absolute top-2 left-2 bg-accent/80 text-xs font-medium"
+            className="absolute bottom-2 left-2 border-0 bg-black/80 px-2 text-xs font-semibold text-white hover:bg-black/80"
           >
             {anime.episode}
           </Badge>
@@ -134,7 +133,7 @@ const AnimeCard = ({
         )}
 
         {/* Views and Duration (for Latest Anime) */}
-        {isLatestAnime && (
+        {hasMeta && (
           <div className="flex items-center mt-1 text-xs text-muted-foreground">
             {anime.views && anime.views !== "N/A" && (
               <span>{anime.views} views</span>

@@ -15,6 +15,9 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import HeroSection from "@/components/HeroSection";
 import AnimeGrid from "@/components/AnimeGrid";
+import AnimeCard from "@/components/AnimeCard";
+import AnimeCardSkeleton from "@/components/AnimeCardSkeleton";
+import ScrollRow, { ROW_CARD } from "@/components/ScrollRow";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "react-router-dom";
@@ -153,18 +156,24 @@ const Index = () => {
             viewport={{ once: true, amount: 0.2 }}
             transition={{ duration: 0.6, delay: 0.1 }}
           >
-            <AnimeGrid
-              title={
-                <div className="text-2xl md:text-3xl font-bold relative">
-                  Top Anime
-                  <span className="absolute -bottom-2 left-0 w-16 h-1 bg-primary rounded-full"></span>
-                </div>
-              }
-              animeList={topAnime || []}
-              loading={topLoading}
-              aspectRatio="portrait"
-              viewType="grid"
-            />
+            <div className="mb-6 flex items-center justify-between">
+              <h2 className="text-2xl md:text-3xl font-bold relative">
+                Top Anime
+                <span className="absolute -bottom-2 left-0 w-16 h-1 bg-primary rounded-full"></span>
+              </h2>
+              <Link to="/top" className="text-sm font-medium text-primary hover:underline flex items-center">
+                View All <i className="fas fa-arrow-right ml-1 text-xs"></i>
+              </Link>
+            </div>
+            <ScrollRow>
+              {topLoading
+                ? Array.from({ length: 6 }).map((_, i) => <AnimeCardSkeleton key={i} className={ROW_CARD} />)
+                : topAnime?.map((anime) => (
+                    <div key={anime.url} className={ROW_CARD}>
+                      <AnimeCard anime={anime} />
+                    </div>
+                  ))}
+            </ScrollRow>
           </motion.section>
           
           {/* Obrolan komunitas (pratinjau chat, sama dengan Beranda aplikasi) */}
@@ -303,10 +312,10 @@ const Index = () => {
               </Link>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 md:gap-4 overflow-x-hidden">
+            <ScrollRow>
               {popularComicsLoading
                 ? Array.from({ length: 6 }).map((_, index) => (
-                    <Card key={index} className="overflow-hidden">
+                    <Card key={index} className={`overflow-hidden ${ROW_CARD}`}>
                       <CardContent className="p-0">
                         <Skeleton className="h-48 md:h-56 w-full" />
                         <div className="p-2 md:p-3">
@@ -316,11 +325,11 @@ const Index = () => {
                       </CardContent>
                     </Card>
                   ))
-                : popularComics?.slice(0, 6).map((comic) => (
+                : popularComics?.slice(0, 12).map((comic) => (
                     <Link
                       key={comic.url}
                       to={comicPath(comic.url)}
-                      className="block"
+                      className={ROW_CARD}
                     >
                       <Card className="overflow-hidden hover:shadow-lg hover:scale-[1.02] transition-all duration-300 h-full bg-card/80 backdrop-blur-sm border border-muted/50">
                         <CardContent className="p-0 relative">
@@ -351,9 +360,9 @@ const Index = () => {
                               {comic.title}
                             </h3>
                             <div className="flex items-center text-xs text-muted-foreground">
-                              <span className="flex items-center bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-md">
+                              <span className="flex min-w-0 items-center bg-gray-100 dark:bg-gray-800 px-2 py-1 rounded-md">
                                 <i className="fas fa-user mr-1 text-xs"></i>
-                                {comic.author || 'Unknown Author'}
+                                <span className="truncate">{comic.author || 'Unknown Author'}</span>
                               </span>
                             </div>
                           </div>
@@ -361,7 +370,7 @@ const Index = () => {
                       </Card>
                     </Link>
                   ))}
-            </div>
+            </ScrollRow>
           </motion.section>
 
         </div>

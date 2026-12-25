@@ -7,6 +7,7 @@ export interface TopAnime {
   image_url: string;
   rating: string;
   rank: string;
+  episode?: string;
 }
 
 export interface LatestAnime {
