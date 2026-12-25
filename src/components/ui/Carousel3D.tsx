@@ -98,17 +98,6 @@ const Carousel3D: React.FC<Carousel3DProps> = ({
     return (item as TopAnime | LatestAnime | (LatestComic & { rating: string }) | PopularComic).image_url;
   };
 
-  // Get item badge based on type
-  const getItemBadge = (item: TopAnime | LatestAnime | (LatestComic & { rating: string }) | PopularComic) => {
-    if ("episode" in item && item.episode && item.episode !== "N/A") {
-      return { text: item.episode, className: "bg-primary/80" };
-    }
-    if ("latest_chapter" in item && /\d/.test(item.latest_chapter ?? "")) {
-      return { text: item.latest_chapter, className: "bg-primary/80" };
-    }
-    return null;
-  };
-
   // Get item metadata based on type
   const getItemMetadata = (item: TopAnime | LatestAnime | (LatestComic & { rating: string }) | PopularComic) => {
     const type = getItemType(item);
@@ -294,7 +283,6 @@ const Carousel3D: React.FC<Carousel3DProps> = ({
   const item = items[currentIndex];
   const image = getItemImage(item) && getItemImage(item) !== "N/A" ? getItemImage(item) : "";
   const isComic = getItemType(item) === "comic";
-  const badge = getItemBadge(item);
   const metadata = getItemMetadata(item);
   const colorTransition = { transition: "background-color 900ms ease" };
 
@@ -397,9 +385,6 @@ const Carousel3D: React.FC<Carousel3DProps> = ({
               animate={{ opacity: 1, y: 0, transition: { duration: 0.45, delay: 0.15 } }}
               exit={{ opacity: 0, y: -8, transition: { duration: 0.2 } }}
             >
-              {badge && (
-                <span className="mb-3 inline-block rounded-full bg-primary/90 px-3 py-1 text-xs font-semibold">{badge.text}</span>
-              )}
               <h1 className="mb-3 line-clamp-3 text-3xl font-extrabold leading-tight drop-shadow-lg md:text-5xl">
                 {getItemTitle(item)}
               </h1>
