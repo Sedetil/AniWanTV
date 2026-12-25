@@ -17,7 +17,7 @@ export interface Notice {
 /** Notice aktif dari dashboard admin, sudah terurut dari yang terpenting. */
 export async function getNotices(signal?: AbortSignal): Promise<Notice[]> {
   const data = await apiRequest<Partial<Notice> & { show_notice?: boolean; notices?: Notice[] }>(
-    `/api/v2/app-notice?t=${Date.now()}`,
+    `/api/v2/app-notice?platform=web&t=${Date.now()}`,
     { signal }
   );
   // Backend versi lama hanya mengirim satu notice di tingkat atas.
