@@ -286,79 +286,82 @@ const WatchEpisode = () => {
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
         {/* Pemutar */}
         <div className="min-w-0 space-y-4 lg:col-start-1 lg:row-start-1">
-          {isLocked ? (
-            <div className="w-full aspect-video rounded-lg border border-white/10 bg-gradient-to-b from-black to-zinc-900 flex items-center justify-center p-6">
-              <div className="max-w-md text-center space-y-4">
-                <Lock className="h-10 w-10 mx-auto text-primary" />
-                <h2 className="text-xl font-semibold text-white">Episode {current.number} terkunci</h2>
-                <p className="text-sm text-gray-400">
-                  Episode 1–{freeLimit} gratis. Episode berikutnya bisa ditonton dengan Premium, atau dibuka
-                  selama 24 jam memakai 1 tiket.
-                </p>
-                {!user ? (
-                  <Button onClick={goToLogin}>Masuk untuk membuka</Button>
-                ) : ticketCount > 0 ? (
-                  <Button onClick={handleUnlock} disabled={unlock.isPending} className="gap-2">
-                    {unlock.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Ticket className="h-4 w-4" />}
-                    Buka 24 jam (1 tiket, sisa {ticketCount})
-                  </Button>
-                ) : (
-                  <div className="space-y-3">
-                    <p className="text-sm text-amber-400">Tiket kamu habis.</p>
-                    <p className="text-xs text-gray-400">
-                      Tiket gratis didapat dari iklan berhadiah di aplikasi Android; Premium juga dibeli lewat aplikasi.
-                    </p>
-                    <a href={APP_DOWNLOAD_URL}>
-                      <Button variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">Download aplikasi</Button>
-                    </a>
-                  </div>
-                )}
+          {/* HP: pemutar selebar layar (px-4 halaman ditiadakan), tanpa sudut membulat. */}
+          <div className="max-sm:-mx-4 max-sm:[&>*]:rounded-none">
+            {isLocked ? (
+              <div className="w-full aspect-video rounded-lg border border-white/10 bg-gradient-to-b from-black to-zinc-900 flex items-center justify-center p-6">
+                <div className="max-w-md text-center space-y-4">
+                  <Lock className="h-10 w-10 mx-auto text-primary" />
+                  <h2 className="text-xl font-semibold text-white">Episode {current.number} terkunci</h2>
+                  <p className="text-sm text-gray-400">
+                    Episode 1–{freeLimit} gratis. Episode berikutnya bisa ditonton dengan Premium, atau dibuka
+                    selama 24 jam memakai 1 tiket.
+                  </p>
+                  {!user ? (
+                    <Button onClick={goToLogin}>Masuk untuk membuka</Button>
+                  ) : ticketCount > 0 ? (
+                    <Button onClick={handleUnlock} disabled={unlock.isPending} className="gap-2">
+                      {unlock.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Ticket className="h-4 w-4" />}
+                      Buka 24 jam (1 tiket, sisa {ticketCount})
+                    </Button>
+                  ) : (
+                    <div className="space-y-3">
+                      <p className="text-sm text-amber-400">Tiket kamu habis.</p>
+                      <p className="text-xs text-gray-400">
+                        Tiket gratis didapat dari iklan berhadiah di aplikasi Android; Premium juga dibeli lewat aplikasi.
+                      </p>
+                      <a href={APP_DOWNLOAD_URL}>
+                        <Button variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">Download aplikasi</Button>
+                      </a>
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          ) : sourcesQuery.isLoading || serversQuery.isLoading || (!tickets.isFetched && access === "locked") || progressQuery.isLoading ? (
-            <div className="w-full aspect-video bg-black rounded-lg flex items-center justify-center">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-            </div>
-          ) : activeSource ? (
-            <VideoPlayer
-              // Tanpa URL di key: ganti kualitas hanya mengganti src (posisi tonton tetap).
-              key={`${current.episodeId}|${activeServer}|${activeCategory}`}
-              src={activeSource.url}
-              previewSrc={previewSource?.url}
-              storyboard={sourcesQuery.data?.storyboard}
-              title={`${title} - Episode ${current.number}`}
-              poster={poster}
-              thumbnail={sourcesQuery.data?.thumbnail}
-              subtitles={subtitles}
-              qualities={sources.map((s) => s.quality)}
-              quality={activeSource.quality}
-              onQualityChange={setQuality}
-              startTime={progressQuery.data?.lastPosition}
-              onProgress={handleProgress}
-              onEnded={() => next && navigate(watchPath(animeId, next.episodeId))}
-              onNextEpisode={next ? () => navigate(watchPath(animeId, next.episodeId)) : undefined}
-              onShowEpisodes={() => episodesPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            />
-          ) : isDonghuaId(animeId) && sourcesQuery.data?.iframe?.startsWith("https://") ? (
-            // Server tanpa video langsung (mis. donghua Rumble/Dailymotion): pemutar embed-nya.
-            <div className="w-full aspect-video bg-black rounded-lg overflow-hidden">
-              <iframe
-                key={`${current.episodeId}|${activeServer}`}
-                src={sourcesQuery.data.iframe}
+            ) : sourcesQuery.isLoading || serversQuery.isLoading || (!tickets.isFetched && access === "locked") || progressQuery.isLoading ? (
+              <div className="w-full aspect-video bg-black rounded-lg flex items-center justify-center">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+              </div>
+            ) : activeSource ? (
+              <VideoPlayer
+                // Tanpa URL di key: ganti kualitas hanya mengganti src (posisi tonton tetap).
+                key={`${current.episodeId}|${activeServer}|${activeCategory}`}
+                src={activeSource.url}
+                previewSrc={previewSource?.url}
+                storyboard={sourcesQuery.data?.storyboard}
                 title={`${title} - Episode ${current.number}`}
-                className="w-full h-full border-0"
-                allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
-                allowFullScreen
-                referrerPolicy="origin"
+                poster={poster}
+                thumbnail={sourcesQuery.data?.thumbnail}
+                subtitles={subtitles}
+                qualities={sources.map((s) => s.quality)}
+                quality={activeSource.quality}
+                onQualityChange={setQuality}
+                startTime={progressQuery.data?.lastPosition}
+                onProgress={handleProgress}
+                onEnded={() => next && navigate(watchPath(animeId, next.episodeId))}
+                onNextEpisode={next ? () => navigate(watchPath(animeId, next.episodeId)) : undefined}
+                onShowEpisodes={() => episodesPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
               />
-            </div>
-          ) : (
-            <div className="w-full aspect-video bg-black rounded-lg flex items-center justify-center text-center p-6">
-              <p className="text-gray-400">
-                {sourcesQuery.error ? "Sumber video gagal dimuat. Coba server lain." : "Tidak ada sumber video untuk episode ini."}
-              </p>
-            </div>
-          )}
+            ) : isDonghuaId(animeId) && sourcesQuery.data?.iframe?.startsWith("https://") ? (
+              // Server tanpa video langsung (mis. donghua Rumble/Dailymotion): pemutar embed-nya.
+              <div className="w-full aspect-video bg-black rounded-lg overflow-hidden">
+                <iframe
+                  key={`${current.episodeId}|${activeServer}`}
+                  src={sourcesQuery.data.iframe}
+                  title={`${title} - Episode ${current.number}`}
+                  className="w-full h-full border-0"
+                  allow="autoplay; fullscreen; encrypted-media; picture-in-picture"
+                  allowFullScreen
+                  referrerPolicy="origin"
+                />
+              </div>
+            ) : (
+              <div className="w-full aspect-video bg-black rounded-lg flex items-center justify-center text-center p-6">
+                <p className="text-gray-400">
+                  {sourcesQuery.error ? "Sumber video gagal dimuat. Coba server lain." : "Tidak ada sumber video untuk episode ini."}
+                </p>
+              </div>
+            )}
+          </div>
 
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
