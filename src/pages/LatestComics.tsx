@@ -3,16 +3,9 @@ import { fetchLatestComics } from "@/api/animeApi";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-
-// Import gambar bendera
-import japanFlag from "@/assets/images/japan-flag.png";
-import koreaFlag from "@/assets/images/korea-flag.png";
-import chinaFlag from "@/assets/images/china-flag.png";
-import { comicPath } from "@/lib/comicRoutes";
+import AnimeCardSkeleton from "@/components/AnimeCardSkeleton";
+import ComicCard from "@/components/ComicCard";
 import ComicServerToggle from "@/components/ComicServerToggle";
 import { useComicProvider } from "@/hooks/useComicProvider";
 import { useAuth } from "@/contexts/AuthContext";
@@ -26,34 +19,6 @@ const LatestComics = () => {
     queryKey: ["latestComics", user?.uid ?? "guest", page, comicProvider],
     queryFn: () => fetchLatestComics(page, comicProvider),
   });
-
-  // Fungsi untuk mendapatkan gambar bendera berdasarkan tipe komik
-  const getFlagImage = (type) => {
-    switch (type) {
-      case "Manga":
-        return japanFlag;
-      case "Manhwa":
-        return koreaFlag;
-      case "Manhua":
-        return chinaFlag;
-      default:
-        return null;
-    }
-  };
-
-  // Fungsi untuk mendapatkan alt text bendera
-  const getFlagAltText = (type) => {
-    switch (type) {
-      case "Manga":
-        return "Japan Flag";
-      case "Manhwa":
-        return "South Korea Flag";
-      case "Manhua":
-        return "China Flag";
-      default:
-        return "Flag";
-    }
-  };
 
   // Fungsi untuk menangani perubahan halaman
   const handlePageChange = (newPage) => {
@@ -112,76 +77,8 @@ const LatestComics = () => {
 
           <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3 md:gap-4">
             {isLoading
-              ? Array.from({ length: 10 }).map((_, index) => (
-                  <Card key={index} className="overflow-hidden">
-                    <CardContent className="p-0">
-                      <Skeleton className="h-[180px] sm:h-[220px] md:h-[260px] lg:h-[280px] w-full" />
-                      <div className="p-2 sm:p-3 md:p-4">
-                        <Skeleton className="h-3 sm:h-4 w-3/4 mb-1 sm:mb-2" />
-                        <Skeleton className="h-2 sm:h-3 w-1/2" />
-                      </div>
-                    </CardContent>
-                  </Card>
-                ))
-              : data?.comic_list.map((comic) => (
-                  <Link
-                    key={comic.url}
-                    to={comicPath(comic.url)}
-                    className="block"
-                  >
-                    <Card className="overflow-hidden hover:shadow-lg transition-shadow h-full">
-                      <CardContent className="p-0 relative">
-                        {/* Ikon fire di pojok kiri atas */}
-                        {comic.is_hot && (
-                          <span className="absolute top-1 sm:top-2 left-1 sm:left-2 bg-red-500 text-white rounded-full p-1 w-5 h-5 sm:w-6 sm:h-6 flex items-center justify-center z-10 shadow-md">
-                            <i className="fas fa-fire-alt text-[10px] sm:text-xs"></i>
-                          </span>
-                        )}
-                        <div className="relative">
-                          <img
-                            src={comic.image_url}
-                            alt={comic.title}
-                            className="w-full h-[180px] sm:h-[220px] md:h-[260px] lg:h-[280px] object-cover"
-                            loading="lazy"
-                          />
-                          {/* Overlay gradient untuk meningkatkan keterbacaan teks */}
-                          <div className="absolute bottom-0 left-0 right-0 h-12 sm:h-16 bg-gradient-to-t from-black/70 to-transparent"></div>
-                          {/* Chapter update di bagian bawah gambar */}
-                          <div className="absolute bottom-1 sm:bottom-2 left-1 sm:left-2 right-1 sm:right-2 flex justify-between items-center">
-                            <span className="text-[10px] sm:text-xs text-white font-medium px-1 sm:px-2 py-0.5 sm:py-1 bg-black/50 rounded-md">
-                              {comic.latest_chapter}
-                            </span>
-                            <span className="text-[10px] sm:text-xs text-white px-1 sm:px-2 py-0.5 sm:py-1 bg-black/50 rounded-md">
-                              {comic.update_time}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="p-2 sm:p-3">
-                          <h3 className="font-semibold line-clamp-2 mb-1 sm:mb-2 text-xs sm:text-sm">
-                            {comic.title}
-                          </h3>
-                          <div className="flex flex-wrap gap-1 sm:gap-2 text-[10px] sm:text-xs">
-                            <span className="flex items-center bg-gray-100 dark:bg-gray-800 px-1 sm:px-2 py-0.5 sm:py-1 rounded-md">
-                              {getFlagImage(comic.type) && (
-                                <img
-                                  src={getFlagImage(comic.type)}
-                                  alt={getFlagAltText(comic.type)}
-                                  className="w-3 sm:w-4 h-2 sm:h-3 mr-0.5 sm:mr-1 inline-block object-cover"
-                                />
-                              )}
-                              {comic.type}
-                            </span>
-                            {comic.is_colored && (
-                              <span className="bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300 px-1 sm:px-2 py-0.5 sm:py-1 rounded-md">
-                                Colored
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </Link>
-                ))}
+              ? Array.from({ length: 10 }).map((_, i) => <AnimeCardSkeleton key={i} />)
+              : data?.comic_list.map((comic) => <ComicCard key={comic.url} comic={comic} />)}
           </div>
 
           {/* Pagination */}

@@ -103,7 +103,7 @@ const Carousel3D: React.FC<Carousel3DProps> = ({
     if ("episode" in item && item.episode && item.episode !== "N/A") {
       return { text: item.episode, className: "bg-primary/80" };
     }
-    if ("latest_chapter" in item && item.latest_chapter && item.latest_chapter !== "N/A") {
+    if ("latest_chapter" in item && /\d/.test(item.latest_chapter ?? "")) {
       return { text: item.latest_chapter, className: "bg-primary/80" };
     }
     return null;
