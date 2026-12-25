@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation, Link } from "react-router-dom";
 import { fetchComicDetails } from "@/api/animeApi";
 import Header from "@/components/Header";
+import PageBreadcrumb from "@/components/PageBreadcrumb";
 import Footer from "@/components/Footer";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -195,12 +196,7 @@ const ComicDetails = () => {
 
       <main className="flex-1 pt-16 md:pt-20 lg:pt-24 relative z-10">
         <div className="container mx-auto px-4 py-6 md:py-8">
-          {/* Breadcrumb */}
-          <div className="flex items-center text-sm mb-6 text-muted-foreground">
-            <Link to="/" className="hover:text-primary transition-colors">Home</Link>
-            <ChevronRight className="h-4 w-4 mx-1" />
-            <span className="text-foreground font-medium truncate">{data.title}</span>
-          </div>
+          <PageBreadcrumb comic title={data.title} className="mb-6" />
 
           <div className="flex flex-col lg:flex-row gap-8 md:gap-10">
             {/* Comic Cover and Quick Info */}

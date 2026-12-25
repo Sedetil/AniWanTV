@@ -8,7 +8,6 @@ import {
   type AnimeEpisode,
 } from "@/api/animeApi";
 import {
-  ChevronLeft,
   Play,
   Calendar,
   Search,
@@ -24,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import Header from "@/components/Header";
+import PageBreadcrumb from "@/components/PageBreadcrumb";
 import Footer from "@/components/Footer";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { RatingBadge, ReviewsPanel } from "@/components/community/Reviews";
@@ -253,12 +253,7 @@ const AnimeDetails = () => {
       />
       <main className="flex-1 relative">
         <div className="container mx-auto px-4 py-8">
-          <div className="mb-6">
-            <Link to="/" className="inline-flex items-center text-muted-foreground hover:text-primary transition-colors">
-              <ChevronLeft className="mr-1 h-4 w-4" />
-              <span>Kembali ke beranda</span>
-            </Link>
-          </div>
+          <PageBreadcrumb animeId={animeId} title={title} className="mb-6" />
           <div className="flex flex-col md:flex-row gap-8">
             <div className="w-full md:w-1/3 lg:w-1/4 space-y-6">
               {/* HP: poster dibatasi agar tab Episode tidak terlalu jauh di bawah. */}

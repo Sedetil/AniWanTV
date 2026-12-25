@@ -19,6 +19,7 @@ import {
   type Subtitle,
 } from "@/api/animeApi";
 import Header from "@/components/Header";
+import PageBreadcrumb from "@/components/PageBreadcrumb";
 import VideoPlayer, { type VideoSubtitle } from "@/components/VideoPlayer";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -290,7 +291,7 @@ const WatchEpisode = () => {
   const ticketCount = tickets.data?.tickets ?? 0;
 
   return (
-    <Shell backTo={`/anime/${animeId}`}>
+    <Shell breadcrumb={<PageBreadcrumb animeId={animeId} title={title} episode={current.number} />}>
       {/* HP: pemutar → daftar episode → komentar. Desktop: komentar di bawah pemutar, daftar episode di kanan. */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_24rem]">
         {/* Pemutar */}
@@ -512,16 +513,12 @@ const WatchEpisode = () => {
   );
 };
 
-const Shell = ({ children, backTo }: { children: React.ReactNode; backTo?: string }) => (
+const Shell = ({ children, breadcrumb }: { children: React.ReactNode; breadcrumb?: React.ReactNode }) => (
   <div className="min-h-screen flex flex-col bg-background">
     <Header />
     <main className="flex-1 pt-20">
       <div className="container mx-auto px-4 py-6 space-y-4">
-        {backTo && (
-          <Link to={backTo} className="inline-flex items-center text-muted-foreground hover:text-primary transition-colors">
-            <ChevronLeft className="mr-1 h-4 w-4" /> Kembali ke anime
-          </Link>
-        )}
+        {breadcrumb}
         {children}
       </div>
     </main>

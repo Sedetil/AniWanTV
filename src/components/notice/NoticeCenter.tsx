@@ -66,7 +66,11 @@ const NoticeCenter = () => {
       {info && !/^\/(watch|read)\//.test(pathname) && (
         <div
           role="status"
-          className="fixed inset-x-3 top-20 z-40 md:top-24 mx-auto flex max-w-xl items-start gap-3 rounded-2xl border border-sky-500/50 bg-card p-4 pr-11 shadow-xl shadow-black/30 animate-fade-in"
+          className={cn(
+            "fixed inset-x-3 z-40 mx-auto flex max-w-xl items-start gap-3 rounded-2xl border border-sky-500/50 bg-card p-4 pr-11 shadow-xl shadow-black/30 animate-fade-in",
+            // Detail komik: breadcrumb tepat di bawah header, jadi banner turun sedikit.
+            pathname.startsWith("/comic/") ? "top-[7.5rem] md:top-40" : "top-20 md:top-24"
+          )}
         >
           <Info className="mt-0.5 h-5 w-5 shrink-0 text-sky-500" aria-hidden />
           <div className="min-w-0 text-sm">
