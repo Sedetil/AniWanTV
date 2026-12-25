@@ -43,11 +43,12 @@ const DIRECT_IMAGE_HOSTS = /(^|\.)(googleusercontent\.com|blogspot\.com|bp\.blog
 
 /**
  * `src` gambar halaman chapter. CDN gambar Komikindo menolak request browser
- * (403 karena Sec-Fetch-Site/Referer), jadi dilewatkan proxy backend
- * /api/v2/comics/image. Aplikasi Flutter tidak butuh ini karena request native
- * tidak membawa header browser. Shinigami dan Blogger dimuat langsung.
+ * (403 karena Sec-Fetch-Site/Referer), jadi backend mengirim link proxy
+ * bertanda tangan (`/api/v2/comics/image?t=...`). Shinigami dan Blogger dimuat
+ * langsung. Cabang terakhir hanya untuk backend lama yang belum mengirim link itu.
  */
 export const chapterImageSrc = (url: string, provider: ComicProviderId): string => {
+  if (url.startsWith("/api/")) return `${API_BASE_URL}${url}`;
   if (provider !== "komikindo") return url;
   try {
     const { hostname, protocol } = new URL(url);

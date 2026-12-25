@@ -122,7 +122,7 @@ export const fetchComicDetails = async (url: string): Promise<ComicDetails> => {
 
 /** Token opsional: backend menghitung chapter yang dibaca untuk misi harian. */
 export const fetchChapterImages = (chapterUrl: string): Promise<ChapterImages> =>
-  getComics<ChapterImages>(`/chapter-images?url=${encodeURIComponent(chapterUrl)}`, "optional");
+  getComics<ChapterImages>(`/chapter-images?proxy=1&url=${encodeURIComponent(chapterUrl)}`, "optional");
 
 /** Pencarian: gagal → hasil kosong (tanpa toast), karena dipanggil saat mengetik. */
 export const searchComics = async (query: string, provider?: string): Promise<ComicBasic[]> => {
