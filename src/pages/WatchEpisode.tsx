@@ -289,6 +289,15 @@ const WatchEpisode = () => {
 
   const freeLimit = tickets.data?.freeEpisodesLimit ?? 2;
   const ticketCount = tickets.data?.tickets ?? 0;
+  // Jalan keluar dari layar terkunci: episode pertama yang bisa langsung ditonton.
+  const freeEpisode = episodes.find((ep) => ep.number <= freeLimit && ep.episodeId !== current.episodeId);
+  const freeEpisodeButton = freeEpisode && (
+    <Button asChild variant="outline" className="gap-2 border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">
+      <Link to={watchPath(animeId, freeEpisode.episodeId)}>
+        <Play className="h-4 w-4" /> Tonton episode {freeEpisode.number} gratis
+      </Link>
+    </Button>
+  );
 
   return (
     <Shell breadcrumb={<PageBreadcrumb animeId={animeId} title={title} episode={current.number} />}>
@@ -308,7 +317,10 @@ const WatchEpisode = () => {
                     selama 24 jam memakai 1 tiket.
                   </p>
                   {!user ? (
-                    <Button onClick={goToLogin}>Masuk untuk membuka</Button>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <Button onClick={goToLogin}>Masuk untuk membuka</Button>
+                      {freeEpisodeButton}
+                    </div>
                   ) : ticketCount > 0 ? (
                     <Button onClick={handleUnlock} disabled={unlock.isPending} className="gap-2">
                       {unlock.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Ticket className="h-4 w-4" />}
@@ -320,9 +332,12 @@ const WatchEpisode = () => {
                       <p className="text-xs text-gray-400">
                         Tiket gratis didapat dari iklan berhadiah di aplikasi Android; Premium juga dibeli lewat aplikasi.
                       </p>
-                      <a href={APP_DOWNLOAD_URL}>
-                        <Button variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">Download aplikasi</Button>
-                      </a>
+                      <div className="flex flex-wrap items-center justify-center gap-2">
+                        <a href={APP_DOWNLOAD_URL}>
+                          <Button variant="outline" className="border-white/20 bg-transparent text-white hover:bg-white/10 hover:text-white">Download aplikasi</Button>
+                        </a>
+                        {freeEpisodeButton}
+                      </div>
                     </div>
                   )}
                 </div>

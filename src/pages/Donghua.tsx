@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useHistoryState } from "@/hooks/useScrollMemory";
 import { useQuery } from "@tanstack/react-query";
 import { fetchDonghuaCategory, fetchDonghuaHome, donghuaToCard, type DonghuaCategory } from "@/api/animeApi";
 import Header from "@/components/Header";
@@ -16,8 +17,8 @@ const TABS = [
 type TabValue = (typeof TABS)[number]["value"];
 
 const Donghua = () => {
-  const [tab, setTab] = useState<TabValue>("recently-updated");
-  const [page, setPage] = useState(1);
+  const [tab, setTab] = useHistoryState<TabValue>("tab", "recently-updated");
+  const [page, setPage] = useHistoryState("page", 1);
   // Jumlah halaman terakhir yang diketahui: pagination tetap tampil selama halaman baru dimuat.
   const [totalPages, setTotalPages] = useState(1);
   const isCategory = tab !== "recommended";

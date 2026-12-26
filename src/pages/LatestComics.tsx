@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { fetchLatestComics } from "@/api/animeApi";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
-import { useState } from "react";
+import { useHistoryState } from "@/hooks/useScrollMemory";
 import { Button } from "@/components/ui/button";
 import AnimeCardSkeleton from "@/components/AnimeCardSkeleton";
 import ComicCard from "@/components/ComicCard";
@@ -13,7 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 const LatestComics = () => {
   const [comicProvider] = useComicProvider();
   const { user } = useAuth();
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useHistoryState("page", 1);
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ["latestComics", user?.uid ?? "guest", page, comicProvider],

@@ -152,7 +152,7 @@ const Header = () => {
             : "border-border bg-card/80 shadow-md shadow-black/20 backdrop-blur-md"
         )}
       >
-        <div className="flex h-14 items-center justify-between gap-4 pl-5 pr-2 md:h-[4.25rem] md:pl-6 md:pr-3">
+        <div className="flex h-14 items-center justify-between gap-2 pl-4 pr-1.5 sm:gap-4 sm:pl-5 sm:pr-2 md:h-[4.25rem] md:pl-6 md:pr-3">
           <Link to="/" className="flex items-center shrink-0" aria-label="AniWanTV - Beranda">
             <BrandLogo />
           </Link>
@@ -245,7 +245,13 @@ const Header = () => {
           </TooltipProvider>
 
           {/* Mobile */}
-          <div className="flex items-center gap-1 lg:hidden">
+          <div className="flex items-center gap-0.5 sm:gap-1 lg:hidden">
+            {/* Layar sangat sempit (<350px) tidak muat; pencarian tetap ada di menu. */}
+            <Button variant="ghost" size="icon" asChild className="rounded-full max-[349px]:hidden">
+              <Link to="/search" aria-label="Cari" className={cn(isActive("/search") && "text-primary")}>
+                <Search className="h-5 w-5" />
+              </Link>
+            </Button>
             <AccountMenu />
             <Button
               variant="ghost"

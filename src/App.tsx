@@ -13,6 +13,7 @@ import InstallPrompt from "./components/InstallPrompt";
 import MaintenanceScreen from "./components/notice/MaintenanceScreen";
 import NoticeCenter from "./components/notice/NoticeCenter";
 import { useNotices } from "./hooks/useNotices";
+import { useScrollMemory } from "./hooks/useScrollMemory";
 
 // Halaman selain beranda dimuat saat dibuka (code-splitting): hls.js, pembaca
 // komik, dll. tidak ikut diunduh di kunjungan pertama.
@@ -84,9 +85,6 @@ const PageWrapper = ({ children }: { children: React.ReactNode }) => (
   </motion.div>
 );
 
-/** Gulir ke atas setelah halaman lama selesai menghilang (bukan saat masih animasi keluar). */
-const scrollToTop = () => window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-
 const AppWithTransitions = () => {
   return (
     <QueryClientProvider client={queryClient}>
@@ -108,6 +106,8 @@ const AppWithTransitions = () => {
 const AppRoutes = () => {
   const location = useLocation();
   const { maintenance, isFetching, refetch } = useNotices();
+  // Dijalankan setelah halaman lama selesai menghilang (bukan saat masih animasi keluar).
+  const settleScroll = useScrollMemory();
 
   // Halaman dilepas seluruhnya supaya video yang sedang diputar ikut berhenti.
   if (maintenance) {
@@ -118,7 +118,7 @@ const AppRoutes = () => {
     <>
       <div className="min-h-screen pb-safe-area md:pb-0">
         <MotionConfig reducedMotion="user">
-        <AnimatePresence mode="wait" initial={false} onExitComplete={scrollToTop}>
+        <AnimatePresence mode="wait" initial={false} onExitComplete={settleScroll}>
           <Routes location={location} key={location.pathname}>
             <Route path="/" element={<PageWrapper><Index /></PageWrapper>} />
             <Route path="/latest" element={<PageWrapper><LatestAnime /></PageWrapper>} />

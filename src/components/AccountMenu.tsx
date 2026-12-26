@@ -32,10 +32,10 @@ const AccountMenu = () => {
       <Button
         asChild
         size="sm"
-        className="h-9 rounded-full px-4 font-semibold shadow-md shadow-primary/30"
+        className="h-9 rounded-full px-3 font-semibold sm:px-4 shadow-md shadow-primary/30"
       >
         <Link to="/login" state={{ from: location.pathname + location.search }}>
-          <LogIn className="h-4 w-4" /> Masuk
+          <LogIn className="hidden h-4 w-4 sm:block" /> Masuk
         </Link>
       </Button>
     );

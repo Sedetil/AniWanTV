@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { motion } from "framer-motion";
-import { ChevronRight, Calendar, Star, User, Book, Info, Search, TrendingUp, Bookmark as BookmarkIcon, BookmarkCheck } from "lucide-react";
+import { BookOpen, ChevronRight, Calendar, Star, User, Book, Info, Search, TrendingUp, Bookmark as BookmarkIcon, BookmarkCheck } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RatingBadge, ReviewsPanel } from "@/components/community/Reviews";
 import { reviewContentId } from "@/api/community";
@@ -37,6 +37,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import ListControls from "@/components/ListControls";
 import { useListPrefs } from "@/hooks/useListPrefs";
+import { useHistoryState } from "@/hooks/useScrollMemory";
 import { COMIC_FLAGS, known, type ComicListInfo } from "@/lib/comicInfo";
 import { chapterPath, comicApiUrl, comicPath, isShinigami, providerOf } from "@/lib/comicRoutes";
 import { extractChapterNumber as chapterNumberOf, getComicChapterProgress, normalizeChapterNum, normalizeComicSlug } from "@/services/comicProgress";
@@ -56,7 +57,7 @@ const ComicDetails = () => {
   const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const { layout, newestFirst, update: updateListPrefs } = useListPrefs("comic");
-  const [detailTab, setDetailTab] = useState("synopsis");
+  const [detailTab, setDetailTab] = useHistoryState("tab", "synopsis");
   const [selectedCategory, setSelectedCategory] = useState<BookmarkType["category"]>("Ingin Dibaca");
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
 
@@ -172,6 +173,9 @@ const ComicDetails = () => {
 
   if (!data) return null;
 
+  const progressOf = (chapter: { title: string; url: string }) =>
+    chapterProgress?.[normalizeChapterNum(chapterNumberOf(chapter.title, chapter.url))];
+
   // Sumbernya mengurutkan dari chapter terbaru.
   const foundChapters = (data.chapters ?? []).filter((chapter) =>
     chapter.title.toLowerCase().includes(searchQuery.toLowerCase())
@@ -180,6 +184,44 @@ const ComicDetails = () => {
 
   // Determine the latest chapter for highlighting
   const latestChapter = data.chapters && data.chapters.length > 0 ? data.chapters[0] : null;
+
+  // Tombol utama: lanjut dari chapter yang terakhir dibaca (atau berikutnya bila sudah selesai), selain itu chapter pertama.
+  const allChapters = data.chapters ?? [];
+  let lastReadIndex = -1;
+  let lastReadAt = "";
+  allChapters.forEach((chapter, index) => {
+    const progress = progressOf(chapter);
+    if (progress && progress.lastReadAt > lastReadAt) {
+      lastReadAt = progress.lastReadAt;
+      lastReadIndex = index;
+    }
+  });
+  const lastRead = allChapters[lastReadIndex];
+  const resumeChapter = lastRead && progressOf(lastRead)?.isCompleted ? allChapters[lastReadIndex - 1] ?? lastRead : lastRead;
+  const startChapter = resumeChapter ?? allChapters[allChapters.length - 1];
+
+  const statusClass =
+    data.status?.toLowerCase() === "ongoing"
+      ? "bg-green-500 hover:bg-green-600"
+      : data.status?.toLowerCase() === "completed"
+        ? "bg-blue-500 hover:bg-blue-600"
+        : "bg-amber-500 hover:bg-amber-600";
+
+  // Judul + tombol utama. HP: di samping/bawah cover; desktop: di atas tab.
+  const heading = (
+    <>
+      <h1 className="text-2xl md:text-4xl font-bold mb-2 text-foreground [overflow-wrap:anywhere]">{data.title}</h1>
+      {reviewId && <RatingBadge type="komik" id={reviewId} onClick={() => setDetailTab("reviews")} />}
+    </>
+  );
+  const startButton = startChapter && (
+    <Button asChild size="lg" className="w-full gap-3 px-8 text-base lg:w-auto">
+      <Link to={chapterPath(startChapter.url)} onClick={() => handleChapterClick(startChapter)}>
+        <BookOpen className="h-5 w-5" />
+        {resumeChapter ? `Lanjut baca ${resumeChapter.title}` : "Mulai baca"}
+      </Link>
+    </Button>
+  );
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
@@ -201,11 +243,13 @@ const ComicDetails = () => {
           <div className="flex flex-col lg:flex-row gap-8 md:gap-10">
             {/* Comic Cover and Quick Info */}
             <div className="w-full lg:w-[300px] flex flex-col">
+              {/* HP: cover kecil di samping judul supaya tombol baca terlihat tanpa menggulir. */}
+              <div className="flex items-center gap-4 lg:block">
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5 }}
-                className="relative aspect-[2/3] w-full lg:w-[300px] overflow-hidden rounded-2xl shadow-lg group"
+                className="relative aspect-[2/3] w-28 shrink-0 md:w-40 lg:w-[300px] overflow-hidden rounded-2xl shadow-lg group"
               >
                 <img
                   src={data.image_url}
@@ -220,21 +264,15 @@ const ComicDetails = () => {
                 </div> */}
 
                 {data.status && (
-                  <div className="absolute top-3 right-3">
-                    <Badge className={`px-3 py-1 text-xs font-medium ${
-                      data.status.toLowerCase() === 'ongoing'
-                        ? 'bg-green-500 hover:bg-green-600'
-                        : data.status.toLowerCase() === 'completed'
-                          ? 'bg-blue-500 hover:bg-blue-600'
-                          : 'bg-amber-500 hover:bg-amber-600'
-                    }`}>
+                  <div className="absolute top-3 right-3 hidden lg:block">
+                    <Badge className={`px-3 py-1 text-xs font-medium ${statusClass}`}>
                       {data.status}
                     </Badge>
                   </div>
                 )}
 
                 {known(data.rating) && (
-                  <div className="absolute top-3 left-3">
+                  <div className="absolute top-3 left-3 hidden lg:block">
                     <Badge variant="secondary" className="flex items-center gap-1 px-2 py-1 backdrop-blur-md bg-black/50 text-white border-0">
                       <Star className="h-3 w-3 fill-amber-400 text-amber-400" />
                       <span>{data.rating}</span>
@@ -242,6 +280,19 @@ const ComicDetails = () => {
                   </div>
                 )}
               </motion.div>
+                <div className="min-w-0 flex-1 lg:hidden">
+                  {heading}
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {known(data.rating) && (
+                      <span className="flex items-center gap-1 text-sm font-medium">
+                        <Star className="h-4 w-4 fill-amber-400 text-amber-400" /> {data.rating}
+                      </span>
+                    )}
+                    {data.status && <Badge className={`px-3 py-1 text-xs font-medium ${statusClass}`}>{data.status}</Badge>}
+                  </div>
+                </div>
+              </div>
+              {startButton && <div className="mt-6 lg:hidden">{startButton}</div>}
 
               <motion.div
                 initial={{ opacity: 0, y: 20 }}
@@ -430,12 +481,10 @@ const ComicDetails = () => {
               transition={{ duration: 0.5, delay: 0.2 }}
               className="flex-1"
             >
-              <h1 className="text-2xl md:text-4xl font-bold mb-2 text-foreground">{data.title}</h1>
-              {reviewId && (
-                <div className="mb-3">
-                  <RatingBadge type="komik" id={reviewId} onClick={() => setDetailTab("reviews")} />
-                </div>
-              )}
+              <div className="mb-5 hidden space-y-4 lg:block">
+                <div>{heading}</div>
+                {startButton}
+              </div>
 
               {data.alternative_titles?.length > 0 && (
                 <div className="mb-4">
@@ -520,7 +569,7 @@ const ComicDetails = () => {
                           {shownChapters.map((chapter) => {
                             // Check if this is the latest chapter
                             const isLatest = chapter === latestChapter;
-                            const progress = chapterProgress?.[normalizeChapterNum(chapterNumberOf(chapter.title, chapter.url))];
+                            const progress = progressOf(chapter);
 
                             if (layout === "grid") {
                               return (

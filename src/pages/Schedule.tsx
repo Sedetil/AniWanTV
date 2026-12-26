@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { useHistoryState } from "@/hooks/useScrollMemory";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { fetchAnimeAboutInfo, fetchReleaseSchedule } from "@/api/animeApi";
 import Header from "@/components/Header";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar, Clock } from "lucide-react";
 
 const Schedule = () => {
-  const [selectedDay, setSelectedDay] = useState(getCurrentDay);
+  const [selectedDay, setSelectedDay] = useHistoryState("day", getCurrentDay);
 
   function getCurrentDay() {
     const days = [

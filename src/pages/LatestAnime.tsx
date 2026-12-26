@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useHistoryState } from "@/hooks/useScrollMemory";
 import { useQuery } from "@tanstack/react-query";
 import { fetchLatestAnime } from "@/api/animeApi";
 import Header from "@/components/Header";
@@ -6,7 +7,7 @@ import Footer from "@/components/Footer";
 import AnimeGrid from "@/components/AnimeGrid";
 
 const LatestAnime = () => {
-  const [currentPage, setCurrentPage] = useState(1);
+  const [currentPage, setCurrentPage] = useHistoryState("page", 1);
   // Jumlah halaman terakhir yang diketahui: pagination tetap tampil selama halaman baru dimuat.
   const [totalPages, setTotalPages] = useState(1);
 

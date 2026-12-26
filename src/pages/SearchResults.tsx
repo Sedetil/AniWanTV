@@ -97,6 +97,8 @@ const SearchResults = () => {
                 type="text"
                 placeholder="Search anime, comics, or donghua..."
                 value={searchQuery}
+                // Dibuka dari ikon cari: langsung bisa mengetik.
+                autoFocus={!initialQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pr-8"
               />

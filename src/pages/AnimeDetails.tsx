@@ -43,6 +43,7 @@ import { getEpisodeAccess, useIsPremium, useTicketStatus } from "@/hooks/useTick
 import ListControls from "@/components/ListControls";
 import { ageLabel, scoreLabel } from "@/lib/ratings";
 import { useListPrefs } from "@/hooks/useListPrefs";
+import { useHistoryState } from "@/hooks/useScrollMemory";
 import { watchPath } from "@/lib/routes";
 import { toast } from "sonner";
 
@@ -95,7 +96,7 @@ const splitRanges = (episodes: AnimeEpisode[]) => {
 
 const AnimeDetails = () => {
   const { animeId = "" } = useParams();
-  const [activeTab, setActiveTab] = useState("overview");
+  const [activeTab, setActiveTab] = useHistoryState("tab", "overview");
   const bookmark = useBookmark(animeId);
   const [bookmarkBusy, setBookmarkBusy] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<BookmarkType["category"]>("Ingin Ditonton");
@@ -240,6 +241,25 @@ const AnimeDetails = () => {
   const score = scoreLabel(moreInfo.malscore);
   const age = ageLabel(info.stats.rating);
 
+  // Judul + tombol utama. HP: di samping/bawah poster; desktop: di atas tab.
+  const startEpisode = lastWatchedEpisode ?? episodes[0];
+  const heading = (
+    <>
+      <h1 className="text-2xl md:text-3xl font-bold mb-2 [overflow-wrap:anywhere]">{title}</h1>
+      <div className="min-h-[1px]">
+        <RatingBadge type="anime" id={reviewContentId(animeId)} onClick={() => setActiveTab("reviews")} />
+      </div>
+    </>
+  );
+  const startButton = startEpisode && (
+    <Button asChild size="lg" className="w-full gap-3 px-8 text-base md:w-auto">
+      <Link to={watchPath(animeId, startEpisode.episodeId)} onClick={() => handleEpisodeClick(startEpisode)}>
+        <Play className="h-5 w-5" />
+        {lastWatchedEpisode ? `Lanjutkan Episode ${lastWatchedEpisode.number}` : "Mulai menonton"}
+      </Link>
+    </Button>
+  );
+
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
@@ -256,10 +276,14 @@ const AnimeDetails = () => {
           <PageBreadcrumb animeId={animeId} title={title} className="mb-6" />
           <div className="flex flex-col md:flex-row gap-8">
             <div className="w-full md:w-1/3 lg:w-1/4 space-y-6">
-              {/* HP: poster dibatasi agar tab Episode tidak terlalu jauh di bawah. */}
-              <div className="aspect-[2/3] w-full max-w-[220px] mx-auto md:max-w-none overflow-hidden rounded-lg shadow-lg border border-border">
-                <img src={poster} alt={title} className="w-full h-full object-cover" />
+              {/* HP: poster kecil di samping judul supaya tombol tonton terlihat tanpa menggulir. */}
+              <div className="flex items-center gap-4 md:block">
+                <div className="aspect-[2/3] w-28 shrink-0 md:w-full overflow-hidden rounded-lg shadow-lg border border-border">
+                  <img src={poster} alt={title} className="w-full h-full object-cover" />
+                </div>
+                <div className="min-w-0 flex-1 md:hidden">{heading}</div>
               </div>
+              {startButton && <div className="md:hidden">{startButton}</div>}
               <div className="space-y-4 text-sm">
                 {score && (
                   <div className="flex gap-2 items-center">
@@ -338,9 +362,9 @@ const AnimeDetails = () => {
             </div>
 
             <div className="flex-1">
-              <h1 className="text-3xl font-bold mb-2">{title}</h1>
-              <div className="mb-4 min-h-[1px]">
-                <RatingBadge type="anime" id={reviewContentId(animeId)} onClick={() => setActiveTab("reviews")} />
+              <div className="mb-6 hidden space-y-4 md:block">
+                <div>{heading}</div>
+                {startButton}
               </div>
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <TabsList className="mb-6">
@@ -360,16 +384,6 @@ const AnimeDetails = () => {
                       {info.description || "Sinopsis belum tersedia."}
                     </p>
                   </div>
-
-                  {episodes.length > 0 && (
-                    <div className="py-4">
-                      <Link to={watchPath(animeId, episodes[0].episodeId)} onClick={() => handleEpisodeClick(episodes[0])}>
-                        <Button size="lg" className="gap-3 px-8 py-3 text-base">
-                          <Play className="h-5 w-5" /> Mulai menonton
-                        </Button>
-                      </Link>
-                    </div>
-                  )}
 
                   {related.length > 0 && (
                     <div className="space-y-6 pt-6">
