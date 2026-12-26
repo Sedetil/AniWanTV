@@ -14,6 +14,52 @@
         document.documentElement.style.colorScheme = theme;
       })();
     </script>
+    <!-- Setelah web diperbarui, halaman lama masih meminta file /assets/* yang sudah tidak ada dan
+         layarnya kosong. Muat ulang sekali; kalau tetap gagal, tampilkan pesan. Ditulis di sini
+         karena file yang gagal bisa jadi bundel utamanya sendiri. -->
+    <script>
+      (function () {
+        var KEY = "aniwan_reloaded_at", busy = false;
+        function showMessage() {
+          var root = document.getElementById("root");
+          if (!root || root.children.length) return;
+          root.innerHTML =
+            '<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font-family:sans-serif">' +
+            "<p>Halaman gagal dimuat. Periksa koneksi, lalu muat ulang.</p>" +
+            '<button type="button" onclick="location.reload()" style="border:0;border-radius:999px;padding:12px 24px;background:#e50914;color:#fff;font-weight:600;cursor:pointer">Muat ulang</button></div>';
+        }
+        function recover() {
+          if (busy) return;
+          busy = true;
+          var last = Date.now();
+          try {
+            last = Number(sessionStorage.getItem(KEY)) || 0;
+            sessionStorage.setItem(KEY, String(Date.now()));
+          } catch (e) {}
+          // Tanpa sessionStorage atau baru saja dimuat ulang: jangan berulang terus.
+          if (!navigator.onLine || Date.now() - last < 60000) {
+            setTimeout(function () { busy = false; showMessage(); }, 800);
+            return;
+          }
+          var reload = function () { location.reload(); };
+          // Simpanan file lama di service worker ikut dibuang, siapa tahu isinya yang salah.
+          if (!window.caches) return reload();
+          caches.keys().then(function (keys) {
+            return Promise.all(keys.map(function (k) {
+              return k.indexOf("aniwan-assets-") === 0 ? caches.delete(k) : null;
+            }));
+          }).then(reload, reload);
+        }
+        // Bundel utama / CSS gagal dimuat (event error elemen tidak menggelembung, jadi capture).
+        window.addEventListener("error", function (e) {
+          var el = e.target;
+          if (!el || (el.tagName !== "SCRIPT" && el.tagName !== "LINK")) return;
+          if (String(el.src || el.href).indexOf(location.origin + "/assets/") === 0) recover();
+        }, true);
+        // Kode halaman (lazy import) gagal dimuat saat pindah halaman.
+        window.addEventListener("vite:preloadError", recover);
+      })();
+    </script>
     <style>
       html.dark { background: #121212; }
     </style>
