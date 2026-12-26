@@ -6,7 +6,7 @@
 //   GET /api/v2/animexin/search?q=&page= → bentuk SearchResponse
 //   GET /api/v2/animexin/category/<recently-updated|most-popular>?page= → bentuk CategoryResponse
 
-import { apiRequest, unwrapData } from "./client";
+import { apiRequest, decodeEntities, unwrapData } from "./client";
 import type { AnimeBasic, AnimeHomePage, CategoryResponse, SearchResponse } from "./types";
 
 const DONGHUA_PATH = "/api/v2/animexin";
@@ -30,7 +30,7 @@ const emptyHome = (): AnimeHomePage => ({
 /** Beranda donghua. Gagal → daftar kosong (tanpa toast). */
 export const fetchDonghuaHome = async (): Promise<AnimeHomePage> => {
   try {
-    return { ...emptyHome(), ...unwrapData<Partial<AnimeHomePage>>(await apiRequest(`${DONGHUA_PATH}/home`)) };
+    return { ...emptyHome(), ...decodeEntities(unwrapData<Partial<AnimeHomePage>>(await apiRequest(`${DONGHUA_PATH}/home`))) };
   } catch {
     return emptyHome();
   }
@@ -45,7 +45,7 @@ export const fetchDonghuaCategory = async (category: DonghuaCategory, page = 1):
     const params = new URLSearchParams({ page: String(page) });
     return {
       ...empty,
-      ...unwrapData<Partial<CategoryResponse>>(await apiRequest(`${DONGHUA_PATH}/category/${category}?${params}`)),
+      ...decodeEntities(unwrapData<Partial<CategoryResponse>>(await apiRequest(`${DONGHUA_PATH}/category/${category}?${params}`))),
     };
   } catch {
     return empty;
@@ -59,7 +59,7 @@ export const searchDonghua = async (query: string, page = 1): Promise<SearchResp
   if (!q) return empty;
   try {
     const params = new URLSearchParams({ q, page: String(page) });
-    return { ...empty, ...unwrapData<Partial<SearchResponse>>(await apiRequest(`${DONGHUA_PATH}/search?${params}`)) };
+    return { ...empty, ...decodeEntities(unwrapData<Partial<SearchResponse>>(await apiRequest(`${DONGHUA_PATH}/search?${params}`))) };
   } catch {
     return empty;
   }

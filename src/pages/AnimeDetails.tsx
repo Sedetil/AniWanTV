@@ -94,6 +94,15 @@ const splitRanges = (episodes: AnimeEpisode[]) => {
   return ranges;
 };
 
+const AIRING_STATUS: Record<string, string> = {
+  "Currently Airing": "Sedang tayang",
+  "Finished Airing": "Tamat",
+  "Not yet aired": "Belum tayang",
+};
+
+/** "Oct 20, 1999 to ?" → "Oct 20, 1999 – sekarang". */
+const airedLabel = (aired: string) => aired.replace(/ to \?$/, " – sekarang").replace(" to ", " – ");
+
 const AnimeDetails = () => {
   const { animeId = "" } = useParams();
   const [activeTab, setActiveTab] = useHistoryState("tab", "overview");
@@ -302,13 +311,13 @@ const AnimeDetails = () => {
                   <div className="flex gap-2 items-center">
                     <span className="text-muted-foreground">Tayang:</span>
                     <Calendar className="h-4 w-4" />
-                    <span>{moreInfo.aired}</span>
+                    <span>{airedLabel(moreInfo.aired)}</span>
                   </div>
                 )}
                 {moreInfo.status && moreInfo.status !== "Unknown" && (
                   <div className="flex gap-2 items-center">
                     <span className="text-muted-foreground">Status:</span>
-                    <span>{moreInfo.status}</span>
+                    <span>{AIRING_STATUS[moreInfo.status] ?? moreInfo.status}</span>
                   </div>
                 )}
                 {moreInfo.genres.length > 0 && (

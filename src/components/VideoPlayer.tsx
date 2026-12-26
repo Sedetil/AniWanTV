@@ -1594,7 +1594,7 @@ const VideoPlayer = ({
           >
             <div className="flex flex-col items-center space-y-3">
               <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
-              <p className="text-white text-sm">Loading...</p>
+              <p className="text-white text-sm">Memuat...</p>
             </div>
           </motion.div>
         )}
@@ -1683,7 +1683,7 @@ const VideoPlayer = ({
                   className="bg-primary hover:bg-primary/90"
                 >
                   <RefreshCw className="w-4 h-4 mr-2" />
-                  Try Again
+                  Coba lagi
                 </Button>
                 {onError && (
                   <Button
@@ -1691,7 +1691,7 @@ const VideoPlayer = ({
                     variant="outline"
                     className="border-white/20 text-white hover:bg-white/10"
                   >
-                    Try Another Source
+                    Coba server lain
                   </Button>
                 )}
               </div>

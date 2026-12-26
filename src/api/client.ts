@@ -115,6 +115,24 @@ export function unwrapData<T>(json: unknown): T {
   return json as T;
 }
 
+const ENTITIES: Record<string, string> = { amp: "&", quot: '"', apos: "'", lt: "<", gt: ">", nbsp: " " };
+
+/** Sumber anime menulis judul dengan entitas HTML ("Rock Lee &amp; His Ninja Pals"); jadikan teks biasa. */
+export function decodeEntities<T>(value: T): T {
+  if (typeof value === "string") {
+    return value.replace(/&(?:#(\d+)|#x([\da-f]+)|([a-z]+));/gi, (match, dec, hex, name) => {
+      if (name) return ENTITIES[name.toLowerCase()] ?? match;
+      const code = dec ? Number(dec) : parseInt(hex, 16);
+      return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : match;
+    }) as T;
+  }
+  if (Array.isArray(value)) return value.map(decodeEntities) as T;
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, decodeEntities(v)])) as T;
+  }
+  return value;
+}
+
 /** Tampilkan toast lalu lempar ulang (untuk fungsi yang memang harus gagal). */
 export const handleApiError = (error: unknown): never => {
   const message = error instanceof Error ? error.message : "Terjadi kesalahan";

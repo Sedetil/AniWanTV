@@ -1,7 +1,7 @@
 // ─── Anime: backend AniWan /api/v2/hianime/* ──────────────────────────────────
 
 import { LATEST_EPISODE, watchPath } from "@/lib/routes";
-import { API_BASE_URL, apiRequest, unwrapData, handleApiError } from "./client";
+import { API_BASE_URL, apiRequest, decodeEntities, unwrapData, handleApiError } from "./client";
 import type {
   AnimeAboutInfo,
   AnimeBasic,
@@ -41,7 +41,7 @@ const toClientUrl = (url: string): string => {
 /** GET dan ambil `data`; gagal → kembalikan `fallback` (untuk daftar/halaman utama). */
 async function getOr<T>(path: string, fallback: T, auth: "optional" | false = false): Promise<T> {
   try {
-    return unwrapData<T>(await apiRequest(path, { auth })) ?? fallback;
+    return decodeEntities(unwrapData<T>(await apiRequest(path, { auth }))) ?? fallback;
   } catch (error) {
     return fallback;
   }
@@ -208,8 +208,8 @@ export const fetchReleaseSchedule = async (day: string) => {
 // ─── Detail, episode, streaming (melempar error) ──────────────────────────────
 
 export const fetchAnimeAboutInfo = async (animeId: string): Promise<AnimeAboutInfo> => {
-  const data = unwrapData<AnimeAboutInfo>(
-    await apiRequest(`${HIANIME}/anime/${encodeURIComponent(animeId)}`)
+  const data = decodeEntities(
+    unwrapData<AnimeAboutInfo>(await apiRequest(`${HIANIME}/anime/${encodeURIComponent(animeId)}`))
   );
   return {
     ...data,
@@ -243,8 +243,8 @@ export const fetchAnimeQtipInfo = async (animeId: string): Promise<AnimeQtipInfo
 };
 
 export const fetchAnimeEpisodes = async (animeId: string): Promise<EpisodesResponse> => {
-  const data = unwrapData<Partial<EpisodesResponse>>(
-    await apiRequest(`${HIANIME}/anime/${encodeURIComponent(animeId)}/episodes`)
+  const data = decodeEntities(
+    unwrapData<Partial<EpisodesResponse>>(await apiRequest(`${HIANIME}/anime/${encodeURIComponent(animeId)}/episodes`))
   );
   return { totalEpisodes: data.totalEpisodes || 0, episodes: data.episodes || [] };
 };

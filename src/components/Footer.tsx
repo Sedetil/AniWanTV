@@ -55,7 +55,7 @@ const Footer = () => {
               </li>
               <li>
                 <Link to="/schedule" className="text-muted-foreground hover:text-primary transition-colors">
-                  Schedule
+                  Jadwal Rilis
                 </Link>
               </li>
             </ul>
@@ -83,6 +83,7 @@ const Footer = () => {
             <ThemeToggle />
             <a 
               href="https://github.com/Sedetil" 
+              aria-label="GitHub"
               target="_blank" 
               rel="noopener noreferrer"
               className="text-muted-foreground hover:text-primary transition-colors"

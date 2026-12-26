@@ -116,11 +116,11 @@ const Bookmarks = () => {
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center gap-2">
               <BookmarkIcon className="h-6 w-6 text-primary" />
-              <h1 className="text-2xl md:text-3xl font-bold">My Bookmarks</h1>
+              <h1 className="text-2xl md:text-3xl font-bold">Bookmark Saya</h1>
             </div>
             {status === "ready" && (
               <Badge variant="secondary" className="text-sm">
-                {bookmarks.length} items
+                {bookmarks.length} judul
               </Badge>
             )}
           </div>
@@ -153,33 +153,33 @@ const Bookmarks = () => {
           ) : bookmarks.length === 0 ? (
             <div className="text-center py-16">
               <BookmarkIcon className="h-16 w-16 mx-auto text-muted-foreground mb-4" />
-              <h2 className="text-xl font-semibold mb-2">No bookmarks yet</h2>
+              <h2 className="text-xl font-semibold mb-2">Belum ada bookmark</h2>
               <p className="text-muted-foreground mb-6">
-                Start bookmarking your favorite anime and comics to keep track of your progress.
+                Simpan anime dan komik favoritmu supaya mudah dilanjutkan.
               </p>
               <Link to="/">
-                <Button>Browse Anime & Comics</Button>
+                <Button>Jelajahi anime & komik</Button>
               </Link>
             </div>
           ) : (
             <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
               {/* HP: satu baris yang bisa digeser; tinggi h-10 bawaan membuat grid 2 kolom menimpa kartu. */}
               <TabsList className="flex w-full justify-start overflow-x-auto scrollbar-hide mb-6 lg:grid lg:grid-cols-9">
-                <TabsTrigger value="all">All</TabsTrigger>
+                <TabsTrigger value="all">Semua</TabsTrigger>
                 <TabsTrigger value="anime">Anime</TabsTrigger>
-                <TabsTrigger value="komik">Comics</TabsTrigger>
-                <TabsTrigger value="Sedang Dibaca">Reading</TabsTrigger>
-                <TabsTrigger value="Sedang Ditonton">Watching</TabsTrigger>
-                <TabsTrigger value="Favorit">Favorites</TabsTrigger>
-                <TabsTrigger value="Selesai">Completed</TabsTrigger>
-                <TabsTrigger value="Ingin Ditonton">Want to Watch</TabsTrigger>
-                <TabsTrigger value="Ingin Dibaca">Want to Read</TabsTrigger>
+                <TabsTrigger value="komik">Komik</TabsTrigger>
+                <TabsTrigger value="Sedang Dibaca">Sedang Dibaca</TabsTrigger>
+                <TabsTrigger value="Sedang Ditonton">Sedang Ditonton</TabsTrigger>
+                <TabsTrigger value="Favorit">Favorit</TabsTrigger>
+                <TabsTrigger value="Selesai">Selesai</TabsTrigger>
+                <TabsTrigger value="Ingin Ditonton">Ingin Ditonton</TabsTrigger>
+                <TabsTrigger value="Ingin Dibaca">Ingin Dibaca</TabsTrigger>
               </TabsList>
 
               <TabsContent value={activeTab} className="space-y-4">
                 {filteredBookmarks.length === 0 ? (
                   <div className="text-center py-8">
-                    <p className="text-muted-foreground">No bookmarks found in this category.</p>
+                    <p className="text-muted-foreground">Belum ada bookmark di kategori ini.</p>
                   </div>
                 ) : (
                   <motion.div

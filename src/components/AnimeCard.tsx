@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Clock, Play, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import { known } from "@/lib/comicInfo";
 import { Badge } from "@/components/ui/badge";
 import type { TopAnime, LatestAnime } from "@/api/animeApi";
 
@@ -38,7 +38,9 @@ const AnimeCard = ({
   const hasRank = anime.rank && anime.rank !== "N/A";
   // Kartu Top Anime cukup menampilkan peringkatnya.
   const hasEpisode = !hasRank && anime.episode && anime.episode !== "N/A";
-  const hasMeta = [anime.time, anime.views, anime.duration].some((v) => v && v !== "N/A");
+  const views = known(anime.views);
+  const duration = known(anime.duration);
+  const hasMeta = Boolean(anime.time || views || duration);
   
   // Check if anime has rating from search results
   const hasRating = anime.rating && anime.rating !== "N/A";
@@ -85,13 +87,9 @@ const AnimeCard = ({
 
         {/* Play Button Overlay */}
         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all duration-300 flex items-center justify-center opacity-0 group-hover:opacity-100">
-          <Button
-            size="icon"
-            variant="secondary"
-            className="h-8 w-8 rounded-full"
-          >
+          <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
             <Play className="h-4 w-4" />
-          </Button>
+          </span>
         </div>
 
         {/* Episode terakhir yang sudah rilis (di Jadwal: episode yang akan tayang) */}
@@ -144,16 +142,9 @@ const AnimeCard = ({
                 {anime.time}
               </span>
             )}
-            {anime.views && anime.views !== "N/A" && (
-              <span>{anime.views} views</span>
-            )}
-            {anime.views &&
-              anime.views !== "N/A" &&
-              anime.duration &&
-              anime.duration !== "N/A" && <span className="mx-1">•</span>}
-            {anime.duration && anime.duration !== "N/A" && (
-              <span>{anime.duration}</span>
-            )}
+            {views && <span>{views} ditonton</span>}
+            {views && duration && <span className="mx-1">•</span>}
+            {duration && <span>{duration}</span>}
           </div>
         )}
       </div>

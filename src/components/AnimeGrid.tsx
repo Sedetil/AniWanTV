@@ -1,7 +1,6 @@
 
 import React, { useState } from "react";
 import { BookOpen, Star } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
 import AnimeCard from "./AnimeCard";
@@ -137,7 +136,7 @@ const AnimeGrid = ({
 
       {!loading && animeList.length === 0 && (
         <div className="py-12 text-center">
-          <p className="text-muted-foreground">No content found</p>
+          <p className="text-muted-foreground">Belum ada isi untuk ditampilkan</p>
         </div>
       )}
     </div>
@@ -195,13 +194,9 @@ const ComicCard = ({ comic, aspectRatio = "portrait", viewType = "grid" }: {
 
         {/* Book Icon Overlay */}
         <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-all duration-300 flex items-center justify-center opacity-0 group-hover:opacity-100">
-          <Button
-            size="icon"
-            variant="secondary"
-            className="h-8 w-8 rounded-full"
-          >
+          <span aria-hidden className="flex h-8 w-8 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
             <BookOpen className="h-4 w-4" />
-          </Button>
+          </span>
         </div>
       </div>
 

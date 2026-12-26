@@ -158,10 +158,10 @@ const ComicDetails = () => {
         <main className="flex-1 pt-16 md:pt-20 lg:pt-24">
           <div className="container mx-auto px-4 py-8">
             <div className="text-center p-8 rounded-lg bg-red-50 dark:bg-red-900/20">
-              <h2 className="text-xl sm:text-2xl font-bold text-red-600 dark:text-red-400">Error</h2>
-              <p className="mt-2">{error.message || "Failed to load comic details."}</p>
+              <h2 className="text-xl sm:text-2xl font-bold text-red-600 dark:text-red-400">Komik tidak bisa dimuat</h2>
+              <p className="mt-2">{error.message || "Periksa koneksi lalu coba lagi."}</p>
               <Link to="/" className="mt-4 inline-block px-4 py-2 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 transition-colors">
-                Return to Home
+                Kembali ke beranda
               </Link>
             </div>
           </div>
@@ -184,6 +184,9 @@ const ComicDetails = () => {
 
   // Determine the latest chapter for highlighting
   const latestChapter = data.chapters && data.chapters.length > 0 ? data.chapters[0] : null;
+
+  // Komik yang sudah tamat tidak punya chapter baru.
+  const hasNewChapter = Boolean(latestChapter) && !/tamat|completed|finished|\bend\b/i.test(data.status ?? "");
 
   // Tombol utama: lanjut dari chapter yang terakhir dibaca (atau berikutnya bila sudah selesai), selain itu chapter pertama.
   const allChapters = data.chapters ?? [];
@@ -307,7 +310,7 @@ const ComicDetails = () => {
                         <div className="flex items-center p-3 gap-3">
                           <User className="h-4 w-4 text-primary" />
                           <div className="flex flex-col">
-                            <span className="text-xs text-muted-foreground">Author</span>
+                            <span className="text-xs text-muted-foreground">Penulis</span>
                             <span className="text-sm font-medium">{data.author}</span>
                           </div>
                         </div>
@@ -317,7 +320,7 @@ const ComicDetails = () => {
                         <div className="flex items-center p-3 gap-3">
                           <User className="h-4 w-4 text-primary" />
                           <div className="flex flex-col">
-                            <span className="text-xs text-muted-foreground">Illustrator</span>
+                            <span className="text-xs text-muted-foreground">Ilustrator</span>
                             <span className="text-sm font-medium">{data.illustrator}</span>
                           </div>
                         </div>
@@ -327,7 +330,7 @@ const ComicDetails = () => {
                         <div className="flex items-center p-3 gap-3">
                           <Book className="h-4 w-4 text-primary" />
                           <div className="flex flex-col">
-                            <span className="text-xs text-muted-foreground">Type</span>
+                            <span className="text-xs text-muted-foreground">Tipe</span>
                             <span className="flex items-center gap-1.5 text-sm font-medium">
                               {COMIC_FLAGS[data.type] && (
                                 <img src={COMIC_FLAGS[data.type]} alt="" className="h-3 w-4 object-cover" />
@@ -343,9 +346,9 @@ const ComicDetails = () => {
                         <div className="flex items-center p-3 gap-3">
                           <TrendingUp className="h-4 w-4 text-primary" />
                           <div className="flex flex-col">
-                            <span className="text-xs text-muted-foreground">Popularity</span>
+                            <span className="text-xs text-muted-foreground">Popularitas</span>
                             <span className="text-sm font-medium">
-                              {listInfo.rank ? `#${listInfo.rank} di Popular Comics` : "Sedang ramai"}
+                              {listInfo.rank ? `#${listInfo.rank} di Komik Terpopuler` : "Sedang ramai"}
                             </span>
                           </div>
                         </div>
@@ -355,7 +358,7 @@ const ComicDetails = () => {
                         <div className="flex items-center p-3 gap-3">
                           <Info className="h-4 w-4 text-primary" />
                           <div className="flex flex-col">
-                            <span className="text-xs text-muted-foreground">Demographic</span>
+                            <span className="text-xs text-muted-foreground">Demografi</span>
                             <span className="text-sm font-medium">{data.demographic}</span>
                           </div>
                         </div>
@@ -365,7 +368,7 @@ const ComicDetails = () => {
                         <div className="flex items-center p-3 gap-3">
                           <Info className="h-4 w-4 text-primary" />
                           <div className="flex flex-col">
-                            <span className="text-xs text-muted-foreground">Age Rating</span>
+                            <span className="text-xs text-muted-foreground">Batas Usia</span>
                             <span className="text-sm font-medium">{data.age_rating}</span>
                           </div>
                         </div>
@@ -375,7 +378,7 @@ const ComicDetails = () => {
                         <div className="flex items-center p-3 gap-3">
                           <Calendar className="h-4 w-4 text-primary" />
                           <div className="flex flex-col">
-                            <span className="text-xs text-muted-foreground">Released</span>
+                            <span className="text-xs text-muted-foreground">Tahun Rilis</span>
                             <span className="text-sm font-medium">{data.release_year}</span>
                           </div>
                         </div>
@@ -385,7 +388,7 @@ const ComicDetails = () => {
                         <div className="flex items-center p-3 gap-3">
                           <Calendar className="h-4 w-4 text-primary" />
                           <div className="flex flex-col">
-                            <span className="text-xs text-muted-foreground">Last Updated</span>
+                            <span className="text-xs text-muted-foreground">Terakhir Diperbarui</span>
                             <span className="text-sm font-medium">{data.last_updated}</span>
                           </div>
                         </div>
@@ -417,7 +420,7 @@ const ComicDetails = () => {
                         </div>
                         
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-muted-foreground">Category:</span>
+                          <span className="text-xs text-muted-foreground">Kategori:</span>
                           <Select
                             value={selectedCategory}
                             onValueChange={(value) => handleUpdateCategory(value as BookmarkType["category"])}
@@ -442,7 +445,7 @@ const ComicDetails = () => {
                     ) : (
                       <div className="space-y-3">
                         <div className="flex items-center gap-2">
-                          <span className="text-xs text-muted-foreground">Category:</span>
+                          <span className="text-xs text-muted-foreground">Kategori:</span>
                           <Select
                             value={selectedCategory}
                             onValueChange={(value) => setSelectedCategory(value as BookmarkType["category"])}
@@ -488,7 +491,7 @@ const ComicDetails = () => {
 
               {data.alternative_titles?.length > 0 && (
                 <div className="mb-4">
-                  <h3 className="text-sm font-medium text-muted-foreground">Alternative Titles:</h3>
+                  <h3 className="text-sm font-medium text-muted-foreground">Judul lain:</h3>
                   <p className="text-sm italic">
                     {data.alternative_titles.join(" • ")}
                   </p>
@@ -505,12 +508,12 @@ const ComicDetails = () => {
 
               <Tabs value={detailTab} onValueChange={setDetailTab} className="w-full mb-6">
                 <TabsList className="grid grid-cols-3 mb-4">
-                  <TabsTrigger value="synopsis">Synopsis</TabsTrigger>
+                  <TabsTrigger value="synopsis">Sinopsis</TabsTrigger>
                   <TabsTrigger value="chapters">
-                    Chapters
-                    {latestChapter && (
+                    Chapter
+                    {hasNewChapter && (
                       <span className="ml-2">
-                        <Badge variant="default" className="h-5 px-1.5 text-[10px]">New</Badge>
+                        <Badge variant="default" className="h-5 px-1.5 text-[10px]">Baru</Badge>
                       </span>
                     )}
                   </TabsTrigger>
@@ -528,9 +531,9 @@ const ComicDetails = () => {
                 <TabsContent value="synopsis" className="mt-0">
                   <Card className="border border-muted/40 bg-card/50 backdrop-blur-sm shadow-sm">
                     <CardContent className="p-4 md:p-6">
-                      <h3 className="text-lg font-semibold mb-3">Synopsis</h3>
+                      <h3 className="text-lg font-semibold mb-3">Sinopsis</h3>
                       <p className="text-sm md:text-base text-muted-foreground whitespace-pre-line leading-relaxed">
-                        {data.synopsis || 'No synopsis available'}
+                        {data.synopsis || 'Sinopsis belum tersedia'}
                       </p>
                     </CardContent>
                   </Card>
@@ -542,17 +545,17 @@ const ComicDetails = () => {
                       <div className="p-4 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <h3 className="font-semibold flex items-center">
                           <Book className="h-5 w-5 mr-2 text-primary" />
-                          All Chapters
+                          Daftar Chapter
                         </h3>
                         <div className="flex items-center gap-3">
                           <div className="hidden sm:block shrink-0 text-sm text-muted-foreground">
-                            {data.chapters?.length || 0} chapters
+                            {data.chapters?.length || 0} chapter
                           </div>
                           <div className="relative w-full sm:w-auto">
                             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                             <input
                               type="text"
-                              placeholder="Search chapters..."
+                              placeholder="Cari chapter..."
                               className="pl-10 pr-4 py-2 w-full sm:w-64 text-sm border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
                               value={searchQuery}
                               onChange={(e) => setSearchQuery(e.target.value)}
@@ -612,8 +615,8 @@ const ComicDetails = () => {
                                   isLatest ? "bg-primary/5" : ""
                                 }`}>
                                   <div className="flex items-center gap-3">
-                                    {isLatest && (
-                                      <Badge variant="default" className="h-6 px-2">New</Badge>
+                                    {isLatest && hasNewChapter && (
+                                      <Badge variant="default" className="h-6 px-2">Baru</Badge>
                                     )}
                                     <h4 className="font-medium text-sm md:text-base line-clamp-1">
                                       {chapter.title}
@@ -640,7 +643,7 @@ const ComicDetails = () => {
                           
                           {searchQuery && shownChapters.length === 0 && (
                             <div className="col-span-full p-8 text-center text-muted-foreground">
-                              <p>No chapters found matching "{searchQuery}"</p>
+                              <p>Chapter "{searchQuery}" tidak ditemukan</p>
                             </div>
                           )}
                         </div>
@@ -661,7 +664,7 @@ const ComicDetails = () => {
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="text-lg font-semibold flex items-center">
                       <Book className="h-5 w-5 mr-2 text-primary" />
-                      Related Comics
+                      Komik Terkait
                     </h3>
                     {/* <Button variant="ghost" size="sm">
                       View All <ChevronRight className="h-4 w-4 ml-1" />

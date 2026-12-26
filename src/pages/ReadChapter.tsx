@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, Link, useNavigate } from "react-router-dom";
 import { fetchChapterImages, fetchComicDetails } from "@/api/animeApi";
@@ -134,6 +135,9 @@ const ReadChapter = () => {
       return () => clearTimeout(t);
     }
   }, [chapterUrl]);
+
+  const titleChapter = data?.title ? chapterNumberOf(data.title, chapterUrl) : "";
+  usePageTitle(comicData?.title && titleChapter ? `${comicData.title} Chapter ${titleChapter}` : data?.title);
 
   // Tampil/sembunyi kontrol: arah gulir + ketuk layar.
   useEffect(() => {
@@ -472,7 +476,7 @@ const ReadChapter = () => {
           <div className="container mx-auto px-4 py-6 sm:px-6 md:px-8 sm:py-8">
             <div className="flex flex-col items-center justify-center mb-6">
               <div className="w-16 h-16 rounded-full border-4 border-primary border-t-transparent animate-spin"></div>
-              <p className="mt-4 text-lg font-medium">Loading chapter...</p>
+              <p className="mt-4 text-lg font-medium">Memuat chapter...</p>
             </div>
             <div className="space-y-4 sm:space-y-6">
               {Array.from({ length: 3 }).map((_, index) => (
@@ -491,13 +495,13 @@ const ReadChapter = () => {
         <main className="flex-1 pt-16 md:pt-20 lg:pt-24">
           <div className="container mx-auto px-4 py-6 sm:px-6 md:px-8 sm:py-8">
             <div className="text-center p-6 sm:p-8 rounded-lg shadow-lg bg-background border border-red-200 dark:border-red-800">
-              <h2 className="text-xl sm:text-2xl font-bold text-red-500 mb-4">Error Loading Chapter</h2>
+              <h2 className="text-xl sm:text-2xl font-bold text-red-500 mb-4">Chapter tidak bisa dimuat</h2>
               <p className="mb-6 text-muted-foreground">
-                {error.message || "Failed to load chapter images."}
+                {error.message || "Gambar chapter gagal dimuat."}
               </p>
               <Button onClick={() => refetch()} className="inline-flex items-center">
                 <RotateCw className="h-4 w-4 mr-2" />
-                Try Again
+                Coba lagi
               </Button>
             </div>
           </div>
@@ -558,21 +562,21 @@ const ReadChapter = () => {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex justify-between items-center mb-4">
-                <h3 className="text-base sm:text-lg font-semibold">Reading Settings</h3>
-                <Button variant="ghost" size="icon" onClick={() => setShowSettings(false)}>
+                <h3 className="text-base sm:text-lg font-semibold">Pengaturan Baca</h3>
+                <Button variant="ghost" size="icon" aria-label="Tutup" onClick={() => setShowSettings(false)}>
                   <X className="h-4 w-4" />
                 </Button>
               </div>
               <div className="space-y-4">
                 <div>
-                  <p className="mb-2 text-sm font-medium">Reading Direction</p>
+                  <p className="mb-2 text-sm font-medium">Arah Baca</p>
                   <div className="flex gap-2">
                     <Button
                       variant={readingMode === "vertical" ? "default" : "outline"}
                       onClick={() => setReadingMode("vertical")}
                       className="flex-1 text-sm"
                     >
-                      Vertical
+                      Vertikal
                     </Button>
                     <Button
                       variant={readingMode === "horizontal" ? "default" : "outline"}
@@ -584,12 +588,12 @@ const ReadChapter = () => {
                   </div>
                 </div>
                 <div>
-                  <p className="mb-2 text-sm font-medium">Keyboard Shortcuts</p>
+                  <p className="mb-2 text-sm font-medium">Pintasan Keyboard</p>
                   <div className="text-sm text-muted-foreground space-y-1">
-                    <p>← Left Arrow: Previous Chapter (horizontal: previous page)</p>
-                    <p>→ Right Arrow: Next Chapter (horizontal: next page)</p>
-                    <p>ESC: Return to Chapter List</p>
-                    <p>F: Toggle Full Screen</p>
+                    <p>← Panah kiri: chapter sebelumnya (horizontal: halaman sebelumnya)</p>
+                    <p>→ Panah kanan: chapter berikutnya (horizontal: halaman berikutnya)</p>
+                    <p>Esc: kembali ke daftar chapter</p>
+                    <p>F: layar penuh</p>
                   </div>
                 </div>
               </div>
@@ -610,16 +614,16 @@ const ReadChapter = () => {
               <div className="flex justify-between items-center mb-4">
                 <div className="flex items-center">
                   <Book className="h-5 w-5 mr-2" />
-                  <h3 className="text-base sm:text-lg font-semibold">Chapters</h3>
+                  <h3 className="text-base sm:text-lg font-semibold">Daftar Chapter</h3>
                 </div>
-                <Button variant="ghost" size="icon" onClick={() => setShowChapterList(false)}>
+                <Button variant="ghost" size="icon" aria-label="Tutup" onClick={() => setShowChapterList(false)}>
                   <X className="h-4 w-4" />
                 </Button>
               </div>
               <div className="mb-4">
                 <input
                   type="text"
-                  placeholder="Search chapters..."
+                  placeholder="Cari chapter..."
                   className="w-full rounded-full border border-border bg-muted/50 px-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -667,7 +671,7 @@ const ReadChapter = () => {
                 <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <input
                   type="text"
-                  placeholder="Search chapters..."
+                  placeholder="Cari chapter..."
                   className="pl-10 pr-4 py-2 w-full text-sm border border-border rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -708,7 +712,7 @@ const ReadChapter = () => {
                     chapter.title.toLowerCase().includes(searchQuery.toLowerCase())
                   ).length === 0 && (
                     <p className="text-sm text-muted-foreground p-2 text-center">
-                      No chapters found matching "{searchQuery}"
+                      Chapter "{searchQuery}" tidak ditemukan
                     </p>
                   )}
                 </div>
@@ -776,10 +780,10 @@ const ReadChapter = () => {
                       <div className="w-full h-[400px] sm:h-[500px] md:h-[600px] flex flex-col items-center justify-center bg-muted/30 rounded-md sm:rounded-lg p-4">
                         <div className="text-center space-y-4">
                           <div className="text-muted-foreground">
-                            <p className="text-lg font-medium">Failed to load image</p>
-                            <p className="text-sm">Page {index + 1}</p>
+                            <p className="text-lg font-medium">Gambar gagal dimuat</p>
+                            <p className="text-sm">Halaman {index + 1}</p>
                             <p className="text-xs mt-2">
-                              Retry attempts: {retryCount[index] || 0}/3
+                              Percobaan ulang: {retryCount[index] || 0}/3
                             </p>
                           </div>
                           <Button
@@ -789,7 +793,7 @@ const ReadChapter = () => {
                             className="gap-2"
                           >
                             <RotateCw className="h-4 w-4" />
-                            Retry
+                            Coba lagi
                           </Button>
                         </div>
                       </div>
@@ -799,7 +803,7 @@ const ReadChapter = () => {
                     <img
                       id={`chapter-img-${index}`}
                       src={imageSrc(image.url, index)}
-                      alt={image.alt || `Page ${index + 1}`}
+                      alt={image.alt || `Halaman ${index + 1}`}
                       className={cn(
                         "object-contain rounded-md sm:rounded-lg transition-opacity duration-300",
                         fitPage ? "max-h-full max-w-full w-auto h-auto" : "w-full h-auto",
@@ -829,7 +833,7 @@ const ReadChapter = () => {
               })
             ) : (
               <div className="text-center text-muted-foreground bg-muted/30 p-6 sm:p-8 rounded-lg">
-                <p>No images available for this chapter.</p>
+                <p>Belum ada gambar untuk chapter ini.</p>
               </div>
             )}
           </div>
@@ -880,7 +884,8 @@ const ReadChapter = () => {
                 size="icon"
                 className="h-9 w-9 sm:h-10 sm:w-10 rounded-full border border-border bg-card/90 backdrop-blur-md"
                 onClick={() => setIsFullScreen(false)}
-                title="Exit Full Screen"
+                title="Keluar dari layar penuh"
+                aria-label="Keluar dari layar penuh"
               >
                 <Minimize2 className="h-4 w-4" />
               </Button>

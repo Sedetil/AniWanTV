@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
-import { BookOpen, ChevronLeft, ChevronRight, Play } from "lucide-react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { BookOpen, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { Button } from "./button";
 import { getCoverColor, rgb, toBackdrop, type RGB } from "@/lib/coverColor";
 import { TopAnime, LatestAnime, LatestComic, PopularComic } from "@/api/animeApi";
@@ -22,6 +22,10 @@ const Carousel3D: React.FC<Carousel3DProps> = ({
 }) => {
   const [currentIndex, setCurrentIndex] = useState(0);
   const [direction, setDirection] = useState(0);
+  // Berhenti bergeser bila dijeda atau perangkat meminta gerakan dikurangi.
+  const reducedMotion = useReducedMotion();
+  const [pausedByUser, setPausedByUser] = useState<boolean | null>(null);
+  const paused = pausedByUser ?? Boolean(reducedMotion);
   // Warna latar mengikuti warna dominan cover yang sedang tampil.
   const [tint, setTint] = useState<RGB>(FALLBACK_TINT);
 
@@ -41,7 +45,7 @@ const Carousel3D: React.FC<Carousel3DProps> = ({
 
   // Auto-slide: timer diulang tiap kali slide berganti (termasuk klik manual)
   useEffect(() => {
-    if (!autoSlide || items.length <= 1) return;
+    if (!autoSlide || paused || items.length <= 1) return;
 
     const interval = setInterval(() => {
       setDirection(1);
@@ -49,7 +53,7 @@ const Carousel3D: React.FC<Carousel3DProps> = ({
     }, autoSlideInterval);
 
     return () => clearInterval(interval);
-  }, [autoSlide, autoSlideInterval, items.length, currentIndex]);
+  }, [autoSlide, paused, autoSlideInterval, items.length, currentIndex]);
 
   const handlePrevious = () => {
     setDirection(-1);
@@ -261,7 +265,7 @@ const Carousel3D: React.FC<Carousel3DProps> = ({
       if (isPopularComic && (comicItem as PopularComic).rank && (comicItem as PopularComic).rank !== "N/A") {
         metadata.push({
           icon: null,
-          text: `Rank ${(comicItem as PopularComic).rank}`,
+          text: `Peringkat ${(comicItem as PopularComic).rank}`,
         });
       }
     }
@@ -269,7 +273,7 @@ const Carousel3D: React.FC<Carousel3DProps> = ({
     if ((item as any).rank && (item as any).rank !== "N/A") {
       metadata.push({
         icon: null,
-        text: `Rank ${(item as any).rank}`,
+        text: `Peringkat ${(item as any).rank}`,
       });
     }
 
@@ -438,16 +442,32 @@ const Carousel3D: React.FC<Carousel3DProps> = ({
             >
               <ChevronRight className="h-6 w-6" />
             </Button>
-            <div className="absolute bottom-8 right-4 z-20 flex gap-1.5 md:bottom-12 md:right-8">
+            {/* Area sentuh indikator lebih tinggi dari garisnya supaya mudah ditekan. */}
+            <div className="absolute bottom-[1.125rem] right-3 z-20 flex items-center md:bottom-[2.125rem] md:right-7">
+              {autoSlide && (
+                <button
+                  type="button"
+                  onClick={() => setPausedByUser(!paused)}
+                  aria-label={paused ? "Putar slide otomatis" : "Jeda slide otomatis"}
+                  className="mr-1 flex h-8 w-8 items-center justify-center rounded-full text-white/70 transition-colors hover:text-white"
+                >
+                  {paused ? <Play className="h-3.5 w-3.5 fill-current" /> : <Pause className="h-3.5 w-3.5 fill-current" />}
+                </button>
+              )}
               {items.map((_, index) => (
                 <button
                   key={index}
                   onClick={() => handleDotClick(index)}
-                  className={`h-1 rounded-full transition-all duration-300 ${
-                    currentIndex === index ? "w-8 bg-white" : "w-4 bg-white/40 hover:bg-white/70"
-                  }`}
-                  aria-label={`Go to slide ${index + 1}`}
-                />
+                  className="group flex h-8 items-center px-1"
+                  aria-label={`Buka slide ${index + 1}`}
+                  aria-current={currentIndex === index ? "true" : undefined}
+                >
+                  <span
+                    className={`h-1 rounded-full transition-all duration-300 ${
+                      currentIndex === index ? "w-8 bg-white" : "w-4 bg-white/40 group-hover:bg-white/70"
+                    }`}
+                  />
+                </button>
               ))}
             </div>
           </>

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { isDonghuaId } from "@/api/animeApi";
+import { usePageTitle } from "@/hooks/usePageTitle";
 import { cn } from "@/lib/utils";
 
 interface Crumb {
@@ -23,6 +24,8 @@ type Props = { title: string; className?: string } & (
 /** Beranda › Anime/Donghua/Komik › Judul (› Episode). Di HP, halaman nonton cukup Judul › Episode. */
 const PageBreadcrumb = ({ title, className, comic, animeId, episode }: Props) => {
   const watching = episode !== undefined;
+  // Judul tab browser mengikuti jejak halaman.
+  usePageTitle(watching ? `${title} Episode ${episode}` : title);
   const crumbs: Crumb[] = [
     { label: "Beranda", to: "/" },
     comic ? COMICS : animeSection(animeId),

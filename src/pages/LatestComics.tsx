@@ -71,7 +71,7 @@ const LatestComics = () => {
       <main className="flex-1 pt-16 sm:pt-20 md:pt-24">
         <div className="container mx-auto px-3 sm:px-4 py-4 sm:py-6 md:py-8">
           <div className="flex flex-wrap items-start justify-between gap-3 mb-4 sm:mb-6 md:mb-8">
-            <h1 className="text-2xl sm:text-2xl md:text-3xl font-bold">Latest Comics</h1>
+            <h1 className="text-2xl sm:text-2xl md:text-3xl font-bold">Komik Terbaru</h1>
             <ComicServerToggle />
           </div>
 
@@ -93,7 +93,7 @@ const LatestComics = () => {
                   size="sm"
                   className="text-xs sm:text-sm px-2 py-1 sm:px-3 sm:py-1"
                 >
-                  &lt; Prev
+                  &lt; Sebelumnya
                 </Button>
               )}
               
@@ -123,14 +123,14 @@ const LatestComics = () => {
                   size="sm"
                   className="text-xs sm:text-sm px-2 py-1 sm:px-3 sm:py-1"
                 >
-                  Next &gt;
+                  Berikutnya &gt;
                 </Button>
               )}
             </div>
           )}
           
           <div className="text-center text-xs sm:text-sm text-muted-foreground mt-3 sm:mt-4">
-            {data && `Page ${page} of ${data.total_pages}`}
+            {data && `Halaman ${page} dari ${data.total_pages}`}
           </div>
         </div>
       </main>

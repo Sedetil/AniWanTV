@@ -10,12 +10,14 @@ import Footer from "@/components/Footer";
 import AnimeGrid from "@/components/AnimeGrid";
 import { toast } from "sonner";
 import { useComicProvider } from "@/hooks/useComicProvider";
+import { usePageTitle } from "@/hooks/usePageTitle";
 
 const SearchResults = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [searchQuery, setSearchQuery] = useState(searchParams.get("q") || "");
   const initialQuery = searchParams.get("q") || "";
   const [comicProvider] = useComicProvider();
+  usePageTitle(initialQuery ? `Cari "${initialQuery}"` : "Pencarian");
 
   const { data: animeData, isLoading: isLoadingAnime } = useQuery({
     queryKey: ["searchAnime", initialQuery],
@@ -46,7 +48,7 @@ const SearchResults = () => {
     if (searchQuery.trim()) {
       setSearchParams({ q: searchQuery });
     } else {
-      toast.error("Please enter a search term");
+      toast.error("Ketik judul yang ingin dicari");
     }
   };
 
@@ -62,7 +64,7 @@ const SearchResults = () => {
         image_url: anime.poster,
         rating: anime.rating || "N/A",
         rank: "N/A",
-        episode: anime.episodes ? `Eps ${anime.episodes.sub || anime.episodes.dub || "?"}` : "N/A",
+        episode: anime.episodes?.sub || anime.episodes?.dub ? `Eps ${anime.episodes.sub || anime.episodes.dub}` : "N/A",
         views: "N/A",
         duration: anime.duration || "N/A",
       }))
@@ -95,7 +97,7 @@ const SearchResults = () => {
             <div className="relative flex-1">
               <Input
                 type="text"
-                placeholder="Search anime, comics, or donghua..."
+                placeholder="Cari anime, komik, donghua..."
                 value={searchQuery}
                 // Dibuka dari ikon cari: langsung bisa mengetik.
                 autoFocus={!initialQuery}
@@ -106,6 +108,7 @@ const SearchResults = () => {
                 <button
                   type="button"
                   onClick={clearSearch}
+                  aria-label="Hapus pencarian"
                   className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
                   <X className="h-4 w-4" />
@@ -114,7 +117,7 @@ const SearchResults = () => {
             </div>
             <Button type="submit">
               <Search className="h-4 w-4 mr-2" />
-              Search
+              Cari
             </Button>
           </form>
 
@@ -122,7 +125,7 @@ const SearchResults = () => {
             <div className="space-y-8">
               {/* Anime Results */}
               <AnimeGrid
-                title={<h2 className="text-2xl font-bold">Anime Results</h2>}
+                title={<h2 className="text-2xl font-bold">Anime</h2>}
                 animeList={transformedAnimeResults}
                 loading={isLoadingAnime}
                 aspectRatio="portrait"
@@ -131,7 +134,7 @@ const SearchResults = () => {
 
               {/* Comic Results */}
               <AnimeGrid
-                title={<h2 className="text-2xl font-bold">Comic Results</h2>}
+                title={<h2 className="text-2xl font-bold">Komik</h2>}
                 animeList={transformedComicResults}
                 loading={isLoadingComics}
                 aspectRatio="portrait"
@@ -140,7 +143,7 @@ const SearchResults = () => {
 
               {/* Donghua Results */}
               <AnimeGrid
-                title={<h2 className="text-2xl font-bold">Donghua Results</h2>}
+                title={<h2 className="text-2xl font-bold">Donghua</h2>}
                 animeList={transformedDonghuaResults}
                 loading={isLoadingDonghua}
                 aspectRatio="portrait"
@@ -152,13 +155,13 @@ const SearchResults = () => {
           {/* No results message */}
           {!isLoading && initialQuery && !hasResults && (
             <div className="text-center py-12">
-              <h2 className="text-xl font-semibold mb-2">No results found</h2>
+              <h2 className="text-xl font-semibold mb-2">Tidak ada hasil</h2>
               <p className="text-muted-foreground mb-6">
-                We couldn't find any anime, comics, or donghua matching "{initialQuery}".
-                Try a different search term.
+                Anime, komik, atau donghua "{initialQuery}" tidak ditemukan. Coba ejaan lain atau
+                kata yang lebih pendek.
               </p>
               <Link to="/">
-                <Button variant="outline">Return to Home</Button>
+                <Button variant="outline">Kembali ke beranda</Button>
               </Link>
             </div>
           )}
@@ -166,9 +169,9 @@ const SearchResults = () => {
           {/* No search query message */}
           {!initialQuery && (
             <div className="text-center py-12">
-              <h2 className="text-xl font-semibold mb-2">Search</h2>
+              <h2 className="text-xl font-semibold mb-2">Cari judul</h2>
               <p className="text-muted-foreground">
-                Enter a search term to find your favorite anime, comics, and donghua.
+                Ketik judul anime, komik, atau donghua yang ingin kamu cari.
               </p>
             </div>
           )}

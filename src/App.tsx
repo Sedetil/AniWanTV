@@ -13,6 +13,7 @@ import InstallPrompt from "./components/InstallPrompt";
 import MaintenanceScreen from "./components/notice/MaintenanceScreen";
 import NoticeCenter from "./components/notice/NoticeCenter";
 import { useNotices } from "./hooks/useNotices";
+import { useRouteTitle } from "./hooks/usePageTitle";
 import { useScrollMemory } from "./hooks/useScrollMemory";
 
 // Halaman selain beranda dimuat saat dibuka (code-splitting): hls.js, pembaca
@@ -108,6 +109,7 @@ const AppRoutes = () => {
   const { maintenance, isFetching, refetch } = useNotices();
   // Dijalankan setelah halaman lama selesai menghilang (bukan saat masih animasi keluar).
   const settleScroll = useScrollMemory();
+  useRouteTitle(location.pathname);
 
   // Halaman dilepas seluruhnya supaya video yang sedang diputar ikut berhenti.
   if (maintenance) {

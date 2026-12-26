@@ -128,7 +128,7 @@ const Index = () => {
                 <span className="absolute -bottom-2 left-0 w-16 h-1 bg-primary rounded-full"></span>
               </h2>
               <Link to="/top" className="text-sm font-medium text-primary hover:underline flex items-center">
-                View All <i className="fas fa-arrow-right ml-1 text-xs"></i>
+                Lihat Semua <i className="fas fa-arrow-right ml-1 text-xs"></i>
               </Link>
             </div>
             <ScrollRow>
@@ -152,11 +152,11 @@ const Index = () => {
           >
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl md:text-3xl font-bold relative">
-                Popular Comics
+                Komik Terpopuler
                 <span className="absolute -bottom-2 left-0 w-16 h-1 bg-primary rounded-full"></span>
               </h2>
               <Link to="/comics/popular" className="text-sm font-medium text-primary hover:underline flex items-center">
-                View All <i className="fas fa-arrow-right ml-1 text-xs"></i>
+                Lihat Semua <i className="fas fa-arrow-right ml-1 text-xs"></i>
               </Link>
             </div>
 
@@ -184,7 +184,7 @@ const Index = () => {
             <AnimeGrid
               title={
                 <div className="text-2xl md:text-3xl font-bold relative">
-                  Latest Releases
+                  Anime Terbaru
                   <span className="absolute -bottom-2 left-0 w-16 h-1 bg-primary rounded-full"></span>
                 </div>
               }
@@ -205,12 +205,12 @@ const Index = () => {
           >
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl md:text-3xl font-bold relative">
-                Latest Comics
+                Komik Terbaru
                 <span className="absolute -bottom-2 left-0 w-16 h-1 bg-primary rounded-full"></span>
               </h2>
               <ComicServerToggle className="ml-auto mr-4 hidden sm:flex" />
               <Link to="/comics" className="text-sm font-medium text-primary hover:underline flex items-center">
-                View All <i className="fas fa-arrow-right ml-1 text-xs"></i>
+                Lihat Semua <i className="fas fa-arrow-right ml-1 text-xs"></i>
               </Link>
             </div>
 

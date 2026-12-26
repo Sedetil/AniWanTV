@@ -32,7 +32,7 @@ const PageNumbers = ({ currentPage, totalPages, onPageChange, disabled = false }
       <div className="flex flex-wrap justify-center items-center gap-1 sm:gap-2 mt-6 sm:mt-8">
         {currentPage > 1 && (
           <Button onClick={() => go(currentPage - 1)} disabled={disabled} variant="outline" size="sm" className={buttonClass}>
-            &lt; Prev
+            &lt; Sebelumnya
           </Button>
         )}
         {pageList(currentPage, totalPages).map((page, index) =>
@@ -55,12 +55,12 @@ const PageNumbers = ({ currentPage, totalPages, onPageChange, disabled = false }
         )}
         {currentPage < totalPages && (
           <Button onClick={() => go(currentPage + 1)} disabled={disabled} variant="outline" size="sm" className={buttonClass}>
-            Next &gt;
+            Berikutnya &gt;
           </Button>
         )}
       </div>
       <div className="text-center text-xs sm:text-sm text-muted-foreground mt-3 sm:mt-4">
-        Page {currentPage} of {totalPages}
+        Halaman {currentPage} dari {totalPages}
       </div>
     </div>
   );
