@@ -3,6 +3,7 @@
 // gambar provider lama sudah tutup, jadi cover-nya dicari ulang dari sumber sekarang.
 
 import { fetchAnimeAboutInfo, searchAnime } from "@/api/anime";
+import { API_BASE_URL } from "@/api/client";
 import { fetchComicDetails } from "@/api/comics";
 import { comicApiUrl, comicSlugFromUrl } from "@/lib/comicRoutes";
 
@@ -23,6 +24,18 @@ export function isDeadCover(url: string | null | undefined): boolean {
   } catch {
     return true;
   }
+}
+
+/**
+ * Riwayat, bookmark, dan ulasan lama menyimpan alamat sampul langsung ke situs Komikindo, yang
+ * tidak bisa dibuka dari banyak jaringan di Indonesia. Dialihkan ke proxy backend, sama seperti
+ * alamat yang sekarang dikirim backend (coverUrl di scraper.js).
+ */
+export function reachableCover(url: string, comicId: string): string {
+  const path = url.match(/^https?:\/\/(?:[\w-]+\.)*komikindo\.[a-z]+(\/wp-content\/uploads\/[^?#]+)/i)?.[1];
+  if (!path || isDeadCover(url)) return url;
+  const slug = comicSlugFromUrl(comicId);
+  return `${API_BASE_URL}/api/v2/comics/image${path}${/^[a-z0-9-]+$/.test(slug) ? `?komik=${slug}` : ""}`;
 }
 
 const plain = (text?: string) =>
