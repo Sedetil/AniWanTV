@@ -7,7 +7,7 @@ import { findCover, isDeadCover, reachableCover, type CoverType } from "@/lib/co
  * mati, atau gagal dimuat, dicarikan gantinya. `src` null = belum ada / tidak ketemu.
  */
 export function useCover(type: CoverType, id: string, title: string, saved?: string | null) {
-  const stored = saved && reachableCover(saved, id);
+  const stored = saved && reachableCover(saved);
   const [failed, setFailed] = useState<string[]>([]);
   const storedOk = Boolean(stored) && !isDeadCover(stored) && !failed.includes(stored!);
   const { data } = useQuery({
@@ -17,7 +17,7 @@ export function useCover(type: CoverType, id: string, title: string, saved?: str
     staleTime: Infinity,
     retry: 1,
   });
-  const found = data && reachableCover(data.image, id);
+  const found = data && reachableCover(data.image);
   const src = storedOk ? stored! : found && !failed.includes(found) ? found : null;
   return {
     src,
