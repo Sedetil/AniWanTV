@@ -3,7 +3,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
-import { Suspense, lazy } from "react";
+import { Suspense, lazy, useSyncExternalStore } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import { Loader2 } from "lucide-react";
 import { ThemeProvider } from "next-themes";
@@ -12,9 +12,11 @@ import ConditionalBottomNavigation from "./components/ConditionalBottomNavigatio
 import InstallPrompt from "./components/InstallPrompt";
 import MaintenanceScreen from "./components/notice/MaintenanceScreen";
 import NoticeCenter from "./components/notice/NoticeCenter";
+import ServerDownScreen from "./components/notice/ServerDownScreen";
 import { useNotices } from "./hooks/useNotices";
 import { useRouteTitle } from "./hooks/usePageTitle";
 import { useScrollMemory } from "./hooks/useScrollMemory";
+import { isServerDown, subscribeServerStatus } from "./lib/serverStatus";
 
 // Halaman selain beranda dimuat saat dibuka (code-splitting): hls.js, pembaca
 // komik, dll. tidak ikut diunduh di kunjungan pertama.
@@ -70,6 +72,11 @@ const queryClient = new QueryClient({
   },
 });
 
+// Server hidup lagi: data yang gagal dimuat selama mati diminta ulang.
+subscribeServerStatus(() => {
+  if (!isServerDown()) queryClient.invalidateQueries();
+});
+
 // Transisi halaman: fade saja (opacity), TANPA transform.
 // Setiap halaman merender <Header> yang `position: fixed`; transform (translate/
 // scale) pada induknya membuat header ikut bergeser & membesar selama transisi.
@@ -107,9 +114,12 @@ const AppWithTransitions = () => {
 const AppRoutes = () => {
   const location = useLocation();
   const { maintenance, isFetching, refetch } = useNotices();
+  const serverDown = useSyncExternalStore(subscribeServerStatus, isServerDown);
   // Dijalankan setelah halaman lama selesai menghilang (bukan saat masih animasi keluar).
   const settleScroll = useScrollMemory();
   useRouteTitle(location.pathname);
+
+  if (serverDown) return <ServerDownScreen />;
 
   // Halaman dilepas seluruhnya supaya video yang sedang diputar ikut berhenti.
   if (maintenance) {

@@ -2,6 +2,7 @@
 // Semua request ke backend AniWan (api-aniwatch-aniwan) lewat sini.
 
 import { toast } from "sonner";
+import { isGatewayError, reportServerAlive, reportServerTrouble, setProbeUrl } from "@/lib/serverStatus";
 
 const trimSlash = (url: string) => url.replace(/\/+$/, "");
 
@@ -14,6 +15,29 @@ const trimSlash = (url: string) => url.replace(/\/+$/, "");
 export const API_BASE_URL = trimSlash(
   import.meta.env.DEV ? "" : import.meta.env.VITE_API_BASE_URL || "https://ani-me.web.id"
 );
+
+// Daftar genre bersifat tetap di backend: ringan dan tidak bergantung pada situs lain atau database.
+setProbeUrl(`${API_BASE_URL}/api/v2/comics/genres`);
+
+/** Lewat dari ini server diperiksa; request-nya sendiri tetap ditunggu. */
+const SLOW_MS = 8_000;
+
+/** fetch ke backend yang ikut memantau apakah server masih hidup. */
+async function monitoredFetch(url: string, init: RequestInit): Promise<Response> {
+  const slow = setTimeout(reportServerTrouble, SLOW_MS);
+  try {
+    const response = await fetch(url, init);
+    if (isGatewayError(response.status)) reportServerTrouble();
+    else reportServerAlive();
+    return response;
+  } catch (error) {
+    // Dibatalkan sendiri (pindah halaman) bukan tanda server mati.
+    if (!init.signal?.aborted) reportServerTrouble();
+    throw error;
+  } finally {
+    clearTimeout(slow);
+  }
+}
 
 // ─── Token login (Firebase ID token) ─────────────────────────────────────────
 // Diisi oleh AuthProvider; client tidak bergantung langsung pada Firebase.
@@ -83,7 +107,7 @@ export async function apiRequest<T = unknown>(
     url += `${path.includes("?") ? "&" : "?"}_t=${Date.now()}`;
   }
 
-  const response = await fetch(url, {
+  const response = await (baseUrl === API_BASE_URL ? monitoredFetch : fetch)(url, {
     method,
     headers,
     body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
