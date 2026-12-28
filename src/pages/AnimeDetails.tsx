@@ -43,6 +43,7 @@ import { Bookmark as BookmarkType } from "@/types/bookmark";
 import { getEpisodeAccess, useIsPremium, useTicketStatus } from "@/hooks/useTickets";
 import ListControls from "@/components/ListControls";
 import { ageLabel, scoreLabel } from "@/lib/ratings";
+import { episodeName } from "@/lib/episodeTitle";
 import { useListPrefs } from "@/hooks/useListPrefs";
 import { useHistoryState } from "@/hooks/useScrollMemory";
 import { watchPath } from "@/lib/routes";
@@ -509,7 +510,7 @@ const AnimeDetails = () => {
                               }`}>
                               <span className="text-foreground truncate">
                                 <span className="text-muted-foreground mr-2">{episode.number}.</span>
-                                {episode.title}
+                                {episodeName(episode.title, episode.number) || `Episode ${episode.number}`}
                               </span>
                               <EpisodeAccessBadge access={access} />
                             </Link>

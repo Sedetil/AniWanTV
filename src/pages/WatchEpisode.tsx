@@ -24,6 +24,7 @@ import VideoPlayer, { type VideoSubtitle } from "@/components/VideoPlayer";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { episodeName } from "@/lib/episodeTitle";
 import { APP_DOWNLOAD_URL } from "@/lib/constants";
 import { useAuth } from "@/contexts/AuthContext";
 import { getEpisodeAccess, useIsPremium, useTicketStatus, useUnlockEpisode } from "@/hooks/useTickets";
@@ -82,6 +83,7 @@ const WatchEpisode = () => {
     wantsLatest ? episodes.length - 1 : episodes.findIndex((e) => e.episodeId === epParam)
   );
   const current: AnimeEpisode | undefined = episodes[currentIndex];
+  const currentName = current ? episodeName(current.title, current.number) : "";
   const latestId = wantsLatest ? current?.episodeId : undefined;
   // Alamat diganti ke episode aslinya, supaya link yang dibagikan tetap menunjuk episode ini.
   useEffect(() => {
@@ -393,7 +395,7 @@ const WatchEpisode = () => {
               <h1 className="text-xl md:text-2xl font-bold text-foreground">{title}</h1>
               <p className="text-muted-foreground">
                 Episode {current.number}
-                {current.title && current.title !== `Episode ${current.number}` ? ` · ${current.title}` : ""}
+                {currentName && ` · ${currentName}`}
                 {access === "premium" && <span className="ml-2 inline-flex items-center gap-1 text-amber-400"><Crown className="h-3 w-3" />Premium</span>}
               </p>
             </div>
@@ -493,6 +495,7 @@ const WatchEpisode = () => {
                     </Link>
                   );
                 }
+                const name = episodeName(ep.title, ep.number);
                 return (
                   <Link
                     key={ep.episodeId}
@@ -508,9 +511,9 @@ const WatchEpisode = () => {
                     <EpisodeThumb episodeId={ep.episodeId} number={ep.number} poster={poster} locked={epLocked} playing={isCurrent} />
                     <span className="min-w-0 flex-1 py-0.5">
                       <span className={cn("line-clamp-2 font-medium leading-snug", isCurrent ? "text-primary" : "text-foreground")}>
-                        {ep.title || `Episode ${ep.number}`}
+                        {name || `Episode ${ep.number}`}
                       </span>
-                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">{title}</span>
+                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">{name ? `Episode ${ep.number}` : title}</span>
                       <span className="mt-0.5 block text-xs text-muted-foreground">
                         {isCurrent ? "Sedang diputar" : epLocked ? "Terkunci · 1 tiket" : ""}
                       </span>
