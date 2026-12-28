@@ -323,15 +323,15 @@ const episodeLabel = (anime: AnimeBasic) => {
   return count ? `Eps ${count}` : "N/A";
 };
 
-export const fetchTopAnime = async (): Promise<TopAnime[]> => {
-  const home = await fetchAnimeHomePage();
-  return home.mostPopularAnimes.map((anime, i) => ({
+export const homeTopAnime = (home: AnimeHomePage): TopAnime[] =>
+  home.mostPopularAnimes.map((anime, i) => ({
     ...toCard(anime),
     rating: anime.rating || "N/A",
     rank: String(i + 1),
     episode: episodeLabel(anime),
   }));
-};
+
+export const fetchTopAnime = async () => homeTopAnime(await fetchAnimeHomePage());
 
 export const fetchLatestAnime = async (page = 1) => {
   const result = await fetchCategoryAnimes("recently-updated", page);

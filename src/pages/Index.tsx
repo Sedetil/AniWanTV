@@ -1,15 +1,10 @@
-import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  fetchTopAnime,
+  fetchAnimeHomePage,
   fetchLatestAnime,
   fetchLatestComics,
   fetchPopularComics,
-  fetchComicDetails,
-  TopAnime,
-  LatestAnime,
-  LatestComic,
-  ComicDetails
+  homeTopAnime,
 } from "@/api/animeApi";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
@@ -31,14 +26,12 @@ import { useComicProvider } from "@/hooks/useComicProvider";
 import { useAuth } from "@/contexts/AuthContext";
 
 const Index = () => {
-  const [featuredAnime, setFeaturedAnime] = useState<(TopAnime | LatestAnime)[] | null>(null);
-  const [featuredComicsWithRating, setFeaturedComicsWithRating] = useState<(LatestComic & { rating: string })[] | null>(null);
-  
-  const { data: topAnime, isLoading: topLoading } = useQuery({
-    queryKey: ['topAnime'],
-    queryFn: fetchTopAnime,
+  const { data: home, isLoading: topLoading } = useQuery({
+    queryKey: ['animeHome'],
+    queryFn: fetchAnimeHomePage,
   });
-  
+  const topAnime = home && homeTopAnime(home);
+
   const { data: latestAnime, isLoading: latestLoading } = useQuery({
     queryKey: ['latestAnime', 1],
     queryFn: () => fetchLatestAnime(1),
@@ -57,56 +50,12 @@ const Index = () => {
     queryFn: () => fetchPopularComics(comicProvider),
   });
 
-  // Fetch comic details for latest comics to get ratings
-  useEffect(() => {
-    const fetchComicsWithRatings = async () => {
-      if (latestComics && latestComics.comic_list.length > 0) {
-        const comicsWithRatings: (LatestComic & { rating: string })[] = [];
-        
-        // Get first 5 latest comics
-        const comicsToProcess = latestComics.comic_list.slice(0, 5);
-        
-        for (const comic of comicsToProcess) {
-          try {
-            const details = await fetchComicDetails(comic.url);
-            comicsWithRatings.push({
-              ...comic,
-              rating: details.rating || "N/A"
-            });
-          } catch (error) {
-            comicsWithRatings.push({
-              ...comic,
-              rating: "N/A"
-            });
-          }
-        }
-        
-        setFeaturedComicsWithRating(comicsWithRatings);
-      }
-    };
-
-    fetchComicsWithRatings();
-  }, [latestComics]);
-  
-  // Set featured anime from top and latest anime
-  useEffect(() => {
-    if (topAnime && topAnime.length > 0) {
-      // Get top 5 anime for featured section
-      const featured = topAnime.slice(0, 5);
-      setFeaturedAnime(featured);
-    }
-  }, [topAnime]);
-
   return (
     <div className="min-h-screen flex flex-col">
       <Header />
       <main className="flex-1">
         {/* Hero Section */}
-        <HeroSection
-          featuredAnime={featuredAnime}
-          featuredComics={featuredComicsWithRating}
-          loading={topLoading || latestComicsLoading}
-        />
+        <HeroSection spotlight={home?.spotlightAnimes} comics={latestComics?.comic_list} loading={topLoading} />
         
         <div className="container mx-auto px-4 py-10 space-y-12">
           {/* Lanjutkan menonton / membaca (lintas perangkat, hanya saat login) */}

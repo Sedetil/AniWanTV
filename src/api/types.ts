@@ -40,7 +40,9 @@ export interface SpotlightAnime {
   id: string;
   name: string;
   jname: string;
+  /** Gambar melebar bila ada; selebihnya poster tegak. */
   poster: string;
+  type?: string;
   description: string;
   rank: number;
   otherInfo: string[];
