@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { BookOpen, ChevronRight, Calendar, Star, User, Book, Info, Search, TrendingUp, Bookmark as BookmarkIcon, BookmarkCheck } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RatingBadge, ReviewsPanel } from "@/components/community/Reviews";

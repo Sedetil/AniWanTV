@@ -33,7 +33,7 @@ export const BrandMark = ({ className }: { className?: string }) => {
 
 /** Logo lengkap: mark + tulisan "AniWan" dan lencana "TV". */
 const BrandLogo = ({ className, size = "md" }: { className?: string; size?: "sm" | "md" }) => (
-  <span className={cn("inline-flex items-center gap-2 select-none", className)} aria-label="AniWanTV">
+  <span role="img" className={cn("inline-flex items-center gap-2 select-none", className)} aria-label="AniWanTV">
     <BrandMark
       className={cn(
         "shrink-0 drop-shadow-[0_2px_8px_rgba(229,9,20,0.45)]",

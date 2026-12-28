@@ -1,4 +1,7 @@
 {
+  "regions": [
+    "sin1"
+  ],
   "rewrites": [
     {
       "source": "/__/auth/:path*",
@@ -9,8 +12,16 @@
       "destination": "https://aniwantv-mobile.firebaseapp.com/__/firebase/:path*"
     },
     {
-      "source": "/((?!assets/|\\.well-known/).*)",
-      "destination": "/index.html"
+      "source": "/hero/:width(1080|1600)/:path*",
+      "destination": "https://wsrv.nl/?url=https%3A%2F%2Fcdn.anipixcdn.co%2F:path*&w=:width&we&output=webp&q=75"
+    },
+    {
+      "source": "/",
+      "destination": "/api/home"
+    },
+    {
+      "source": "/((?!assets/|api/|\\.well-known/).*)",
+      "destination": "/app.html"
     }
   ],
   "headers": [
@@ -32,6 +43,19 @@
         {
           "key": "Cross-Origin-Opener-Policy",
           "value": "same-origin-allow-popups"
+        }
+      ]
+    },
+    {
+      "source": "/hero/(.*)",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        },
+        {
+          "key": "Vercel-CDN-Cache-Control",
+          "value": "max-age=2592000"
         }
       ]
     }

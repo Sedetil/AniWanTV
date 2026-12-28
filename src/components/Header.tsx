@@ -1,10 +1,8 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import { Bookmark, Calendar, ChevronDown, Gift, Heart, Menu, MessageCircle, Search, Smartphone, Target, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CheckInDialog } from "./CheckInDialog";
-import { MissionsDialog } from "./MissionsDialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,6 +20,9 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useCheckInStatus } from "@/hooks/useRewards";
 import { useChatMentions } from "@/hooks/useChatMentions";
 import BrandLogo from "@/components/BrandLogo";
+
+const CheckInDialog = lazy(() => import("./CheckInDialog").then((m) => ({ default: m.CheckInDialog })));
+const MissionsDialog = lazy(() => import("./MissionsDialog").then((m) => ({ default: m.MissionsDialog })));
 
 interface NavItem {
   to: string;
@@ -345,8 +346,10 @@ const Header = () => {
       )}
 
       {/* Dialogs */}
-      <CheckInDialog open={checkInOpen} onOpenChange={setCheckInOpen} />
-      <MissionsDialog open={missionsOpen} onOpenChange={setMissionsOpen} />
+      <Suspense fallback={null}>
+        {checkInOpen && <CheckInDialog open onOpenChange={setCheckInOpen} />}
+        {missionsOpen && <MissionsDialog open onOpenChange={setMissionsOpen} />}
+      </Suspense>
     </header>
   );
 };

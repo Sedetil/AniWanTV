@@ -38,7 +38,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { extractChapterNumber } from "@/utils/bookmarkUtils";
 import { recordBookmarkProgress } from "@/services/bookmarks";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import CommentSection from "@/components/community/CommentSection";
 import { chapterThreadKey } from "@/api/community";

@@ -1,12 +1,12 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { m as motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { BookOpen, ChevronLeft, ChevronRight, Pause, Play, Star } from "lucide-react";
 import GenreBadges from "@/components/GenreBadges";
 import { useHeroDetails, type HeroItem } from "@/hooks/useHeroDetails";
 import { getCoverColor, rgb, toBackdrop, type RGB } from "@/lib/coverColor";
 import { onFirstInput } from "@/lib/firstInput";
-import { heroWidth, resized } from "@/lib/images";
+import { heroImage, heroWidth, resized } from "@/lib/images";
 import { cn } from "@/lib/utils";
 
 interface Carousel3DProps {
@@ -70,7 +70,7 @@ const Carousel3D = ({ items, autoSlide = true, autoSlideInterval = 7000, classNa
       };
       img.src = tiny(url);
     }
-    if (active && nextImage) new Image().src = resized(nextImage, sharpWidth);
+    if (active && nextImage) new Image().src = heroImage(nextImage, sharpWidth);
   }, [currentImage, nextImage, active, sharpWidth]);
 
   // Auto-slide: timer diulang tiap kali slide berganti (termasuk klik manual)
@@ -110,7 +110,7 @@ const Carousel3D = ({ items, autoSlide = true, autoSlideInterval = 7000, classNa
 
   const item = items[currentIndex];
   const image = item.image && item.image !== "N/A" ? item.image : "";
-  const sharp = originals[image] ? image : resized(image, sharpWidth);
+  const sharp = originals[image] ? image : heroImage(image, sharpWidth);
   const blurred = originals[image] ? image : tiny(image);
   const showOriginal = () => !originals[image] && setOriginals((prev) => ({ ...prev, [image]: true }));
   const isComic = item.kind === "comic";

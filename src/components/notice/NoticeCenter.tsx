@@ -18,6 +18,9 @@ const styles = {
   emergency: { icon: ShieldAlert, border: "border-2 border-red-600", text: "text-red-500", button: "bg-red-600 text-white hover:bg-red-500" },
 } as const;
 
+/** Sambutan dan info menunggu sebentar supaya halamannya terlihat dulu. */
+const GREETING_DELAY_MS = 6000;
+
 /** Notice admin: info → banner, popup/warning/emergency → pop-up. Tipe update khusus aplikasi. */
 const NoticeCenter = () => {
   const { notices } = useNotices();
@@ -26,6 +29,13 @@ const NoticeCenter = () => {
   const [info, setInfo] = useState<Notice | null>(null);
   const [neverAgain, setNeverAgain] = useState(false);
   const started = useRef(false);
+  const greeted = useRef(false);
+  const [greet, setGreet] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setGreet(true), GREETING_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     if (!notices) return;
@@ -36,12 +46,22 @@ const NoticeCenter = () => {
     const emergency = pick("emergency");
     if (!started.current) {
       started.current = true;
-      setInfo(pick("info"));
-      setDialog(emergency ?? pick("popup", "warning"));
+      const urgent = emergency ?? pick("warning");
+      if (urgent) {
+        // Satu pop-up saja saat web dibuka: sambutan tidak menyusul peringatan.
+        setDialog(urgent);
+        greeted.current = true;
+        setInfo(pick("info"));
+      }
     } else if (emergency) {
       setDialog((current) => (current && noticeKey(current) === noticeKey(emergency) ? current : emergency));
     }
-  }, [notices]);
+    if (greet && !greeted.current) {
+      greeted.current = true;
+      setInfo(pick("info"));
+      setDialog((current) => current ?? pick("popup"));
+    }
+  }, [notices, greet]);
 
   const closeDialog = () => {
     if (!dialog) return;

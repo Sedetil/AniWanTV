@@ -64,12 +64,14 @@ declare global {
   }
 }
 
+const parseHome = (json: unknown) => decodeEntities(unwrapData<Partial<AnimeHomePage>>(json));
+
 /** Hanya untuk pemuatan pertama; setelah itu data selalu diminta baru. */
 const takeEarlyHome = async (): Promise<Partial<AnimeHomePage> | null> => {
   const early = window.__aniwanHome;
   delete window.__aniwanHome;
   try {
-    return early ? decodeEntities(unwrapData<Partial<AnimeHomePage>>(await early)) : null;
+    return early ? parseHome(await early) : null;
   } catch {
     return null;
   }
@@ -78,7 +80,13 @@ const takeEarlyHome = async (): Promise<Partial<AnimeHomePage> | null> => {
 export const fetchAnimeHomePage = async (): Promise<AnimeHomePage> => {
   // Tanpa token: web hanya memakai bagian yang sama untuk semua akun (bukan
   // latestEpisodeAnimes), jadi verifikasi akun di backend cuma memperlambat.
-  const data = (await takeEarlyHome()) ?? (await getOr<Partial<AnimeHomePage>>(`${HIANIME}/home`, {}));
+  return withDefaults((await takeEarlyHome()) ?? (await getOr<Partial<AnimeHomePage>>(`${HIANIME}/home`, {})));
+};
+
+/** Jawaban mentah /hianime/home → data beranda. */
+export const toHomePage = (json: unknown): AnimeHomePage => withDefaults(parseHome(json));
+
+function withDefaults(data: Partial<AnimeHomePage>): AnimeHomePage {
   return {
     genres: data.genres || [],
     latestEpisodeAnimes: data.latestEpisodeAnimes || [],

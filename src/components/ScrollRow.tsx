@@ -32,8 +32,12 @@ const ScrollRow = ({ children }: { children: React.ReactNode }) => {
       ro.disconnect();
     };
   }, [updateArrows]);
-  // Isi baris berubah (selesai memuat, ganti tab): hitung ulang.
-  useEffect(updateArrows, [updateArrows, children]);
+  // Isi baris berubah (selesai memuat, ganti tab): hitung ulang setelah tergambar, supaya
+  // browser tidak dipaksa menghitung tata letak di tengah penyusunan halaman.
+  useEffect(() => {
+    const timer = setTimeout(updateArrows, 100);
+    return () => clearTimeout(timer);
+  }, [updateArrows, children]);
 
   const scrollByPage = (dir: -1 | 1) => {
     const el = scrollerRef.current;

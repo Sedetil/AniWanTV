@@ -23,7 +23,7 @@ import {
 } from "@/components/ui/select";
 import { Bookmark as BookmarkIcon, Trash2, Edit, Tv, Book, ChevronRight, RotateCw } from "lucide-react";
 import { toast } from "sonner";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as motion, AnimatePresence } from "framer-motion";
 import CoverImage from "@/components/CoverImage";
 import { useCover } from "@/hooks/useCover";
 

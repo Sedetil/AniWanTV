@@ -1,10 +1,9 @@
-import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { Suspense, lazy, useSyncExternalStore } from "react";
-import { AnimatePresence, MotionConfig, motion } from "framer-motion";
+import { AnimatePresence, LazyMotion, MotionConfig, m as motion } from "framer-motion";
 import { Loader2 } from "lucide-react";
 import { ThemeProvider } from "next-themes";
 import Index from "./pages/Index";
@@ -16,6 +15,7 @@ import ServerDownScreen from "./components/notice/ServerDownScreen";
 import { useNotices } from "./hooks/useNotices";
 import { useRouteTitle } from "./hooks/usePageTitle";
 import { useScrollMemory } from "./hooks/useScrollMemory";
+import { seedEmbeddedHome } from "./lib/embeddedHome";
 import { isServerDown, subscribeServerStatus } from "./lib/serverStatus";
 
 // Halaman selain beranda dimuat saat dibuka (code-splitting): hls.js, pembaca
@@ -73,6 +73,11 @@ const queryClient = new QueryClient({
   },
 });
 
+seedEmbeddedHome(queryClient);
+
+// Bagian animasi yang besar dimuat terpisah; komponen memakai `m`, bukan `motion`.
+const loadMotionFeatures = () => import("./lib/motionFeatures").then((mod) => mod.default);
+
 // Server hidup lagi: data yang gagal dimuat selama mati diminta ulang.
 subscribeServerStatus(() => {
   if (!isServerDown()) queryClient.invalidateQueries();
@@ -97,10 +102,10 @@ const PageWrapper = ({ children }: { children: React.ReactNode }) => (
 const AppWithTransitions = () => {
   return (
     <QueryClientProvider client={queryClient}>
+      <LazyMotion features={loadMotionFeatures}>
       <AuthProvider>
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <TooltipProvider>
-            <Toaster />
             <Sonner position="top-right" />
             <BrowserRouter>
               <AppRoutes />
@@ -108,6 +113,7 @@ const AppWithTransitions = () => {
           </TooltipProvider>
         </ThemeProvider>
       </AuthProvider>
+      </LazyMotion>
     </QueryClientProvider>
   );
 };

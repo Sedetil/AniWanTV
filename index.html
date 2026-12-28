@@ -71,16 +71,19 @@
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://aniwan-tv.vercel.app" />
 
-    <link rel="preconnect" href="https://ani-me.web.id" crossorigin />
+    <!-- Alamat backend diisi vite.config.ts dari VITE_API_BASE_URL -->
+    <link rel="preconnect" href="__API_BASE_URL__" crossorigin />
     <link rel="preconnect" href="https://wsrv.nl" />
     <link rel="preload" as="font" type="font/woff2" href="/src/assets/fonts/poppins-latin-400-normal.woff2" crossorigin />
     <link rel="preload" as="font" type="font/woff2" href="/src/assets/fonts/poppins-latin-700-normal.woff2" crossorigin />
     <!-- Beranda: data dan gambar banner pertama diminta sekarang, tidak menunggu JavaScript selesai
          diunduh. Datanya dipakai fetchAnimeHomePage (src/api/anime.ts); alamat gambarnya harus sama
-         dengan resized() + heroWidth() (src/lib/images.ts) supaya tidak diunduh dua kali. -->
+         dengan heroImage() + heroWidth() (src/lib/images.ts) supaya tidak diunduh dua kali. -->
+    <!--home-data-->
     <script>
-      if (location.pathname === "/" && window.fetch) {
-        window.__aniwanHome = fetch("https://ani-me.web.id/api/v2/hianime/home").then(function (res) {
+      // Biasanya datanya sudah disisipkan di atas oleh api/home.ts; ini cadangannya.
+      if (location.pathname === "/" && window.fetch && !window.__aniwanHomeData) {
+        window.__aniwanHome = fetch("__API_BASE_URL__/api/v2/hianime/home").then(function (res) {
           if (!res.ok) throw new Error("home " + res.status);
           return res.json();
         });
@@ -91,7 +94,11 @@
           img.fetchPriority = "high";
           img.alt = "";
           img.className = "absolute inset-0 h-full w-full object-cover object-[center_22%]";
-          img.src = "https://wsrv.nl/?url=" + encodeURIComponent(first) + "&w=" + (innerWidth < 768 ? 1080 : 1600) + "&we&output=webp&q=75";
+          var width = innerWidth < 768 ? 1080 : 1600;
+          var path = first.match(/^https:\/\/cdn\.anipixcdn\.co\/([\w./-]+)$/);
+          img.src = path
+            ? "/hero/" + width + "/" + path[1]
+            : "https://wsrv.nl/?url=" + encodeURIComponent(first) + "&w=" + width + "&we&output=webp&q=75";
           var root = document.getElementById("root");
           // Poster tegak disusun berbeda di layar lebar, jadi menunggu React.
           if (!root || root.children.length || first.indexOf("/thumbnail/") > 0) return;

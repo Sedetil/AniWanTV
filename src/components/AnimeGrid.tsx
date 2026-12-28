@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { BookOpen, Star } from "lucide-react";
 import CoverImage from "@/components/CoverImage";
 import { Badge } from "@/components/ui/badge";
-import { motion } from "framer-motion";
+import { m as motion } from "framer-motion";
 import AnimeCard from "./AnimeCard";
 import AnimeCardSkeleton from "./AnimeCardSkeleton";
 import PageNumbers from "./PageNumbers";

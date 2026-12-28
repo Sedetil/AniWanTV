@@ -15,3 +15,13 @@ export const coverSrcSet = (url: string) =>
 
 /** Lebar gambar banner beranda untuk layar ini. */
 export const heroWidth = () => (window.innerWidth < 768 ? 1080 : 1600);
+
+/**
+ * Gambar banner. Yang dari cdn.anipixcdn.co diminta lewat alamat web ini (/hero, diteruskan ke
+ * wsrv.nl oleh vercel.json) supaya browser tidak perlu membuka sambungan baru untuk gambar terbesar.
+ * Aturannya sama dengan heroImage() di api/home.ts dan skrip di index.html.
+ */
+export function heroImage(url: string, width: number): string {
+  const path = import.meta.env.PROD && url.match(/^https:\/\/cdn\.anipixcdn\.co\/([\w./-]+)$/)?.[1];
+  return path ? `/hero/${width}/${path}` : resized(url, width);
+}

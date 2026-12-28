@@ -18,6 +18,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 
 import ComicServerToggle from "@/components/ComicServerToggle";
+import AfterFirstPaint from "@/components/AfterFirstPaint";
 import ChatPreview from "@/components/ChatPreview";
 import ContinueRow from "@/components/ContinueRow";
 import CommunityPicks from "@/components/community/CommunityPicks";
@@ -85,6 +86,7 @@ const Index = () => {
             </ScrollRow>
           </section>
           
+          <AfterFirstPaint>
           {/* Popular Comics Section with Modern Design */}
           <section className="relative pt-6">
             <div className="flex justify-between items-center mb-6">
@@ -146,7 +148,7 @@ const Index = () => {
                 : latestComics?.comic_list.slice(0, 6).map((comic) => <ComicCard key={comic.url} comic={comic} />)}
             </div>
           </section>
-
+          </AfterFirstPaint>
         </div>
       </main>
       <Footer />
