@@ -29,14 +29,14 @@ export function isDeadCover(url: string | null | undefined): boolean {
 /**
  * Riwayat, bookmark, dan ulasan lama menyimpan alamat sampul langsung ke situs Komikindo, yang
  * tidak bisa dibuka dari banyak jaringan di Indonesia. Dialihkan ke proxy backend, sama seperti
- * alamat yang sekarang dikirim backend (coverUrl di scraper.js). Akhiran "?komik=" dari alamat
- * simpanan lama dibuang, supaya cache gambar tidak memberi sampul komikindo.to yang dulu.
+ * alamat yang sekarang dikirim backend (coverUrl di scraper.js). Alamat simpanan lama diberi
+ * versi yang sama (v=2), supaya cache gambar tidak memberi sampul yang dulu.
  */
 export function reachableCover(url: string): string {
-  if (url.includes("/comics/image/wp-content/")) return url.replace(/\?komik=.*$/, "");
+  if (url.includes("/comics/image/wp-content/")) return url.replace(/(\?.*)?$/, "?v=2");
   const path = url.match(/^https?:\/\/(?:[\w-]+\.)*komikindo\.[a-z]+(\/wp-content\/uploads\/[^?#]+)/i)?.[1];
   if (!path || isDeadCover(url)) return url;
-  return `${API_BASE_URL}/api/v2/comics/image${path}`;
+  return `${API_BASE_URL}/api/v2/comics/image${path}?v=2`;
 }
 
 const plain = (text?: string) =>
