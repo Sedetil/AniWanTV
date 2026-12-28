@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useLocation, Link } from "react-router-dom";
 import { fetchComicDetails } from "@/api/animeApi";
 import Header from "@/components/Header";
+import GenreBadges from "@/components/GenreBadges";
 import PageBreadcrumb from "@/components/PageBreadcrumb";
 import Footer from "@/components/Footer";
 import { Card, CardContent } from "@/components/ui/card";
@@ -499,11 +500,12 @@ const ComicDetails = () => {
               )}
 
               <div className="flex flex-wrap gap-2 mb-6">
-                {[...new Set([...(data.genres ?? []), ...(data.themes ?? [])])].map((genre) => (
-                  <Badge key={genre} variant="outline" className="text-xs px-3 py-1 bg-primary/5 hover:bg-primary/10 transition-colors">
-                    {genre}
-                  </Badge>
-                ))}
+                <GenreBadges
+                  kind="comic"
+                  names={[...new Set([...(data.genres ?? []), ...(data.themes ?? [])])]}
+                  variant="outline"
+                  className="text-xs px-3 py-1 bg-primary/5 hover:bg-primary/10 transition-colors"
+                />
               </div>
 
               <Tabs value={detailTab} onValueChange={setDetailTab} className="w-full mb-6">

@@ -5,9 +5,11 @@
 //   GET /api/v2/animexin/home            → bentuk AnimeHomePage
 //   GET /api/v2/animexin/search?q=&page= → bentuk SearchResponse
 //   GET /api/v2/animexin/category/<recently-updated|most-popular>?page= → bentuk CategoryResponse
+//   GET /api/v2/animexin/genres → [{ name, url }]
+//   GET /api/v2/animexin/genre/<url>?page= → bentuk CategoryResponse
 
 import { apiRequest, decodeEntities, unwrapData } from "./client";
-import type { AnimeBasic, AnimeHomePage, CategoryResponse, SearchResponse } from "./types";
+import type { AnimeBasic, AnimeHomePage, CategoryResponse, GenreOption, SearchResponse } from "./types";
 
 const DONGHUA_PATH = "/api/v2/animexin";
 
@@ -77,3 +79,18 @@ export const donghuaToCard = (anime: AnimeBasic) => ({
   duration: anime.duration && anime.duration !== "Unknown" ? anime.duration : "N/A",
   type: anime.type,
 });
+
+/** Daftar genre donghua. Gagal = error. */
+export const fetchDonghuaGenres = async (): Promise<GenreOption[]> =>
+  unwrapData<{ name: string; url: string }[]>(await apiRequest(`${DONGHUA_PATH}/genres`)).map((g) => ({
+    name: g.name,
+    slug: g.url,
+  }));
+
+/** Donghua satu genre, 30 per halaman. Gagal = error. */
+export const fetchGenreDonghua = async (slug: string, page = 1) => {
+  const data = decodeEntities(
+    unwrapData<CategoryResponse>(await apiRequest(`${DONGHUA_PATH}/genre/${encodeURIComponent(slug)}?page=${page}`))
+  );
+  return { items: data.animes.map(donghuaToCard), totalPages: data.totalPages || 1 };
+};

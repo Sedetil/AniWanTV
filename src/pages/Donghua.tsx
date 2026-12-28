@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Tag } from "lucide-react";
 import { useHistoryState } from "@/hooks/useScrollMemory";
 import { useQuery } from "@tanstack/react-query";
 import { fetchDonghuaCategory, fetchDonghuaHome, donghuaToCard, type DonghuaCategory } from "@/api/animeApi";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AnimeGrid from "@/components/AnimeGrid";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 // Donghua memakai kartu, halaman detail (/anime/:id) dan halaman nonton yang
@@ -56,16 +59,23 @@ const Donghua = () => {
       <Header />
       <main className="flex-1 pt-16 sm:pt-20 md:pt-24">
         <div className="container mx-auto px-3 sm:px-4 py-4 sm:py-6 md:py-8">
-
-          <Tabs value={tab} onValueChange={changeTab} className="w-full">
-            <TabsList className="mb-6">
-              {TABS.map((t) => (
-                <TabsTrigger key={t.value} value={t.value}>
-                  {t.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+          <div className="mb-6 flex flex-wrap items-center gap-2">
+            <Tabs value={tab} onValueChange={changeTab}>
+              <TabsList>
+                {TABS.map((t) => (
+                  <TabsTrigger key={t.value} value={t.value}>
+                    {t.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+            <Button asChild variant="outline">
+              <Link to="/donghua/genre">
+                <Tag className="mr-2 h-4 w-4" aria-hidden />
+                Pilih genre
+              </Link>
+            </Button>
+          </div>
 
           <AnimeGrid
             title={`Donghua · ${label}`}

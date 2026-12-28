@@ -2,6 +2,7 @@
 // Envelope backend: { success: boolean, data, error? }
 
 import { ApiError, apiRequest, handleApiError } from "./client";
+import type { GenreOption } from "./types";
 
 export interface ComicBasic {
   title: string;
@@ -139,4 +140,19 @@ export const searchComics = async (query: string, provider?: string): Promise<Co
   } catch (error) {
     return [];
   }
+};
+
+/** Daftar genre komik menurut server yang dipilih. Gagal = error. */
+export const fetchComicGenres = async (provider?: string): Promise<GenreOption[]> =>
+  (await getComics<{ title: string; slug: string }[]>(`/genres?${providerQuery(provider).slice(1)}`)).map((g) => ({
+    name: g.title,
+    slug: g.slug,
+  }));
+
+/** Komik satu genre. Gagal = error. */
+export const fetchGenreComics = async (slug: string, page = 1, provider?: string) => {
+  const data = await getComics<PaginatedComicResponse>(
+    `/genres/${encodeURIComponent(slug)}?page=${page}${providerQuery(provider)}`
+  );
+  return { items: data.comic_list, totalPages: data.total_pages || 1 };
 };

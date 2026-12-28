@@ -38,6 +38,7 @@ const Profile = lazy(() => import("./pages/Profile"));
 const UserProfile = lazy(() => import("./pages/UserProfile"));
 const Collection = lazy(() => import("./pages/Collection"));
 const Donghua = lazy(() => import("./pages/Donghua"));
+const Genre = lazy(() => import("./pages/Genre"));
 const Login = lazy(() => import("./pages/Login"));
 
 const PageFallback = () => (
@@ -140,6 +141,9 @@ const AppRoutes = () => {
             <Route path="/search" element={<PageWrapper><SearchResults /></PageWrapper>} />
             <Route path="/schedule" element={<PageWrapper><Schedule /></PageWrapper>} />
             <Route path="/donghua" element={<PageWrapper><Donghua /></PageWrapper>} />
+            <Route path="/genre/:slug?" element={<PageWrapper><Genre kind="anime" /></PageWrapper>} />
+            <Route path="/donghua/genre/:slug?" element={<PageWrapper><Genre kind="donghua" /></PageWrapper>} />
+            <Route path="/comics/genre/:slug?" element={<PageWrapper><Genre kind="comic" /></PageWrapper>} />
             <Route path="/donghua/*" element={<LegacyDonghuaRedirect />} />
             <Route path="/donghua-episode/*" element={<LegacyDonghuaRedirect />} />
             <Route path="/anime/:animeId" element={<PageWrapper><AnimeDetails /></PageWrapper>} />

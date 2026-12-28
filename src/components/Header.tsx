@@ -42,6 +42,7 @@ const NAV: (NavItem | NavGroup)[] = [
       { to: "/latest", label: "Terbaru" },
       { to: "/top", label: "Top Anime" },
       { to: "/movies", label: "Movie" },
+      { to: "/genre", label: "Genre" },
       { to: "/schedule", label: "Jadwal Rilis" },
     ],
   },
@@ -50,6 +51,7 @@ const NAV: (NavItem | NavGroup)[] = [
     items: [
       { to: "/comics", label: "Terbaru" },
       { to: "/comics/popular", label: "Populer" },
+      { to: "/comics/genre", label: "Genre" },
     ],
   },
   { to: "/donghua", label: "Donghua" },
@@ -136,7 +138,9 @@ const Header = () => {
     setMissionsOpen(true);
   };
 
-  const isActive = (to: string) => (to === "/" ? pathname === "/" : pathname === to);
+  // Halaman satu genre (/genre/action) tetap menandai menunya.
+  const isActive = (to: string) =>
+    pathname === to || ((to.endsWith("/genre") || to === "/donghua") && pathname.startsWith(`${to}/`));
   const groupActive = (group: NavGroup) => group.items.some((item) => isActive(item.to));
 
   return (

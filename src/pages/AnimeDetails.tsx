@@ -21,8 +21,9 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { isDonghuaId } from "@/api/donghua";
 import Header from "@/components/Header";
+import GenreBadges from "@/components/GenreBadges";
 import PageBreadcrumb from "@/components/PageBreadcrumb";
 import Footer from "@/components/Footer";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -327,12 +328,12 @@ const AnimeDetails = () => {
                       <Tag className="h-4 w-4" />
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      {moreInfo.genres.map((genre) => (
-                        <Badge key={genre} variant="secondary"
-                          className="bg-primary/10 hover:bg-primary/20 text-primary dark:bg-muted dark:hover:bg-muted/80 dark:text-foreground">
-                          {genre}
-                        </Badge>
-                      ))}
+                      <GenreBadges
+                        kind={isDonghuaId(animeId) ? "donghua" : "anime"}
+                        names={moreInfo.genres}
+                        variant="secondary"
+                        className="bg-primary/10 hover:bg-primary/20 text-primary dark:bg-muted dark:hover:bg-muted/80 dark:text-foreground"
+                      />
                     </div>
                   </div>
                 )}

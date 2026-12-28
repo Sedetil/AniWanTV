@@ -12,6 +12,7 @@ import type {
   EpisodeCategory,
   EpisodeServersResponse,
   EpisodesResponse,
+  GenreOption,
   LatestAnime,
   NextEpisodeSchedule,
   ScheduleResponse,
@@ -103,9 +104,6 @@ const fetchList = async (path: string, page: number): Promise<CategoryResponse> 
 /** Kategori: "recently-updated", "most-popular", "most-favorite", "subbed-anime", dll. */
 export const fetchCategoryAnimes = (category: string, page = 1) =>
   fetchList(`${HIANIME}/category/${encodeURIComponent(category)}`, page);
-
-export const fetchGenreAnimes = (name: string, page = 1) =>
-  fetchList(`${HIANIME}/genre/${encodeURIComponent(name)}`, page);
 
 export const fetchProducerAnimes = (name: string, page = 1) =>
   fetchList(`${HIANIME}/producer/${encodeURIComponent(name)}`, page);
@@ -352,6 +350,23 @@ export const fetchLatestAnime = async (page = 1) => {
     current_page: result.currentPage,
     total_pages: result.totalPages,
   };
+};
+
+// Genre khusus dewasa tidak ditampilkan di menu.
+const HIDDEN_GENRES = new Set(["hentai", "erotica"]);
+
+/** Daftar genre anime (ikut di data beranda). Gagal = error. */
+export const fetchAnimeGenres = async (): Promise<GenreOption[]> => {
+  const { genres } = unwrapData<{ genres?: { name: string; url: string }[] }>(await apiRequest(`${HIANIME}/home`));
+  return (genres ?? []).filter((g) => !HIDDEN_GENRES.has(g.url)).map((g) => ({ name: g.name, slug: g.url }));
+};
+
+/** Anime satu genre, 30 per halaman. Gagal = error. */
+export const fetchGenreAnimes = async (slug: string, page = 1) => {
+  const data = decodeEntities(
+    unwrapData<CategoryResponse>(await apiRequest(`${HIANIME}/genre/${encodeURIComponent(slug)}?page=${page}`))
+  );
+  return { items: data.animes.map(toCard), totalPages: data.totalPages || 1 };
 };
 
 export type MovieSort = "popular" | "score" | "newest";

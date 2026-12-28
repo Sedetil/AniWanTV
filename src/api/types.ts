@@ -175,6 +175,12 @@ export interface SearchSuggestion {
   moreInfo: string[];
 }
 
+/** Genre untuk menu: `slug` dipakai di alamat halaman dan API. */
+export interface GenreOption {
+  name: string;
+  slug: string;
+}
+
 export interface CategoryResponse {
   animes: AnimeBasic[];
   genres?: string[];
