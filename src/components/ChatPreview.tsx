@@ -3,25 +3,28 @@ import { Link } from "react-router-dom";
 import { ArrowRight, EyeOff, MessageCircle } from "lucide-react";
 import { isFirebaseConfigured } from "@/lib/firebase";
 import { cn } from "@/lib/utils";
-import { SPOILER_ROOM_ID, fetchLatestRooms, timeAgo, type ChatRoom } from "@/services/chat";
+import useScrollAnimation from "@/hooks/useScrollAnimation";
+import { SPOILER_ROOM_ID, timeAgo, type ChatRoom } from "@/services/chatShared";
 
 /**
  * Beranda: "Obrolan Komunitas" — room dengan aktivitas terbaru (seperti
  * _buildChatPreviewSection di aplikasi). Diambil sekali, bukan realtime.
  * Isi Spoiler Zone disamarkan supaya pengunjung tidak kena spoiler.
+ * Baru diminta saat bagian ini hampir terlihat, supaya tidak memberatkan pembukaan beranda.
  */
 const ChatPreview = () => {
-  const { data: rooms, isLoading } = useQuery({
+  const [ref, near] = useScrollAnimation({ rootMargin: "400px", threshold: 0 });
+  const { data: rooms, isPending } = useQuery({
     queryKey: ["chatPreview"],
-    queryFn: () => fetchLatestRooms(4),
-    enabled: isFirebaseConfigured,
+    queryFn: () => import("@/services/chatPreview").then((m) => m.fetchLatestRooms(4)),
+    enabled: isFirebaseConfigured && near,
     staleTime: 60_000,
   });
 
   if (!isFirebaseConfigured) return null;
 
   return (
-    <section>
+    <section ref={ref}>
       <div className="mb-6 flex items-center justify-between">
         <h2 className="relative text-2xl font-bold md:text-3xl">
           Obrolan Komunitas
@@ -33,7 +36,7 @@ const ChatPreview = () => {
       </div>
 
       <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-2 md:overflow-visible md:px-0 lg:grid-cols-4 [&::-webkit-scrollbar]:hidden">
-        {isLoading &&
+        {isPending &&
           Array.from({ length: 3 }).map((_, i) => (
             <div key={i} className="h-[148px] w-[260px] shrink-0 animate-pulse rounded-2xl bg-muted/40 md:w-auto" />
           ))}
@@ -80,7 +83,7 @@ const RoomCard = ({ room }: { room: ChatRoom }) => {
             </p>
           ) : (
             <>
-              <p className="truncate text-xs font-semibold text-sky-300">{room.lastMessageBy}</p>
+              <p className="truncate text-xs font-semibold text-sky-800 dark:text-sky-300">{room.lastMessageBy}</p>
               <p className="line-clamp-2 text-foreground/80">{room.lastMessage}</p>
             </>
           )
@@ -91,7 +94,7 @@ const RoomCard = ({ room }: { room: ChatRoom }) => {
 
       <span
         className={cn(
-          "mt-3 flex items-center gap-1.5 text-xs font-medium text-primary opacity-80 transition-opacity group-hover:opacity-100"
+          "mt-3 flex items-center gap-1.5 text-xs font-medium text-primary group-hover:underline"
         )}
       >
         <MessageCircle className="h-3.5 w-3.5" /> Buka room

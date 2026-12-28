@@ -21,8 +21,7 @@ export default {
 		},
 		extend: {
 			fontFamily: {
-				sans: ['Poppins', 'sans-serif'],
-				roboto: ['Roboto', 'sans-serif']
+				sans: ['Poppins', 'sans-serif']
 			},
 			perspective: {
 				'1000': '1000px',
@@ -72,6 +71,12 @@ export default {
 					'accent-foreground': 'hsl(var(--sidebar-accent-foreground))',
 					border: 'hsl(var(--sidebar-border))',
 					ring: 'hsl(var(--sidebar-ring))'
+				}
+			},
+			textColor: {
+				primary: {
+					DEFAULT: 'hsl(var(--primary-text))',
+					foreground: 'hsl(var(--primary-foreground))'
 				}
 			},
 			borderRadius: {

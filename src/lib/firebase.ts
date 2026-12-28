@@ -4,10 +4,11 @@
 //
 // Firestore dipakai untuk data yang sama dengan aplikasi Android:
 //   users/{uid}, watch_history, comic_reading_progress.
+//
+// Auth dan Firestore berukuran besar, jadi dipisah: firebaseAuth.ts, firestore.ts (realtime,
+// tulis) dan firestoreLite.ts (sekali baca). Jangan diimpor langsung oleh kode beranda.
 
 import { initializeApp, type FirebaseApp } from "firebase/app";
-import { getAuth, type Auth } from "firebase/auth";
-import { getFirestore, type Firestore } from "firebase/firestore";
 
 const config = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -18,14 +19,4 @@ const config = {
 
 export const isFirebaseConfigured = Boolean(config.apiKey && config.appId);
 
-let app: FirebaseApp | null = null;
-let auth: Auth | null = null;
-let db: Firestore | null = null;
-
-if (isFirebaseConfigured) {
-  app = initializeApp(config);
-  auth = getAuth(app);
-  db = getFirestore(app);
-}
-
-export { auth, db };
+export const firebaseApp: FirebaseApp | null = isFirebaseConfigured ? initializeApp(config) : null;

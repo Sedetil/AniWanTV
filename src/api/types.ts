@@ -64,7 +64,7 @@ export interface Top10Animes {
 }
 
 export interface AnimeHomePage {
-  genres: string[];
+  genres: { name: string; url: string }[];
   latestEpisodeAnimes: AnimeBasic[];
   spotlightAnimes: SpotlightAnime[];
   top10Animes: Top10Animes;

@@ -1,0 +1,25 @@
+# AniWanTV
+
+> Situs berbahasa Indonesia untuk menonton anime dan donghua dengan subtitle Indonesia serta membaca komik (manga, manhwa, manhua). Tersedia juga sebagai aplikasi Android.
+
+Isi halaman dimuat dengan JavaScript.
+
+## Anime dan donghua
+
+- [Anime terbaru](https://aniwan-tv.vercel.app/latest): episode yang baru rilis
+- [Anime terpopuler](https://aniwan-tv.vercel.app/top): peringkat anime
+- [Anime movie](https://aniwan-tv.vercel.app/movies): film anime
+- [Genre anime](https://aniwan-tv.vercel.app/genre): anime per genre
+- [Jadwal rilis](https://aniwan-tv.vercel.app/schedule): jadwal tayang per hari
+- [Donghua](https://aniwan-tv.vercel.app/donghua): animasi Tiongkok
+
+## Komik
+
+- [Komik terbaru](https://aniwan-tv.vercel.app/comics): chapter yang baru rilis
+- [Komik terpopuler](https://aniwan-tv.vercel.app/comics/popular): peringkat komik
+- [Genre komik](https://aniwan-tv.vercel.app/comics/genre): komik per genre
+
+## Lainnya
+
+- [Pencarian](https://aniwan-tv.vercel.app/search): cari dengan parameter `q`, misalnya `/search?q=one+piece`
+- [Aplikasi Android](https://app-aniwantv.vercel.app): unduh aplikasi

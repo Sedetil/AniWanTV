@@ -1,6 +1,7 @@
 
 import React, { useState } from "react";
 import { BookOpen, Star } from "lucide-react";
+import CoverImage from "@/components/CoverImage";
 import { Badge } from "@/components/ui/badge";
 import { motion } from "framer-motion";
 import AnimeCard from "./AnimeCard";
@@ -178,7 +179,7 @@ const ComicCard = ({ comic, aspectRatio = "portrait", viewType = "grid" }: {
           "bg-muted"
         )}
       >
-        <img
+        <CoverImage
           src={
             imageError
               ? fallbackImage
@@ -188,7 +189,6 @@ const ComicCard = ({ comic, aspectRatio = "portrait", viewType = "grid" }: {
           }
           alt={comic.title}
           className="w-full h-full object-cover"
-          loading="lazy"
           onError={() => setImageError(true)}
         />
 

@@ -24,6 +24,7 @@ import {
 import { Bookmark as BookmarkIcon, Trash2, Edit, Tv, Book, ChevronRight, RotateCw } from "lucide-react";
 import { toast } from "sonner";
 import { motion, AnimatePresence } from "framer-motion";
+import CoverImage from "@/components/CoverImage";
 import { useCover } from "@/hooks/useCover";
 
 const Bookmarks = () => {
@@ -312,7 +313,7 @@ const Bookmarks = () => {
 const BookmarkCover = ({ bookmark }: { bookmark: { id: string; title: string; type: string; imageUrl?: string | null } }) => {
   const cover = useCover(bookmark.type === "anime" ? "anime" : "comic", bookmark.id, bookmark.title, bookmark.imageUrl);
   return cover.src ? (
-    <img src={cover.src} alt={bookmark.title} onError={cover.onError} className="w-full h-full object-cover" />
+    <CoverImage src={cover.src} alt={bookmark.title} onError={cover.onError} className="w-full h-full object-cover" />
   ) : null;
 };
 

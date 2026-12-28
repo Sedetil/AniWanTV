@@ -15,8 +15,7 @@ import AnimeCardSkeleton from "@/components/AnimeCardSkeleton";
 import ScrollRow, { ROW_CARD } from "@/components/ScrollRow";
 import ComicCard from "@/components/ComicCard";
 import { Link } from "react-router-dom";
-import { motion } from "framer-motion";
-import useScrollAnimation from "@/hooks/useScrollAnimation";
+import { ArrowRight } from "lucide-react";
 
 import ComicServerToggle from "@/components/ComicServerToggle";
 import ChatPreview from "@/components/ChatPreview";
@@ -65,19 +64,14 @@ const Index = () => {
           <CommunityPicks />
 
           {/* Top Anime Section */}
-          <motion.section
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
-          >
+          <section>
             <div className="mb-6 flex items-center justify-between">
               <h2 className="text-2xl md:text-3xl font-bold relative">
                 Top Anime
                 <span className="absolute -bottom-2 left-0 w-16 h-1 bg-primary rounded-full"></span>
               </h2>
               <Link to="/top" className="text-sm font-medium text-primary hover:underline flex items-center">
-                Lihat Semua <i className="fas fa-arrow-right ml-1 text-xs"></i>
+                Lihat Semua <ArrowRight className="ml-1 h-3.5 w-3.5" aria-hidden />
               </Link>
             </div>
             <ScrollRow>
@@ -89,23 +83,17 @@ const Index = () => {
                     </div>
                   ))}
             </ScrollRow>
-          </motion.section>
+          </section>
           
           {/* Popular Comics Section with Modern Design */}
-          <motion.section
-            className="relative pt-6"
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.6, delay: 0.4 }}
-          >
+          <section className="relative pt-6">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl md:text-3xl font-bold relative">
                 Komik Terpopuler
                 <span className="absolute -bottom-2 left-0 w-16 h-1 bg-primary rounded-full"></span>
               </h2>
               <Link to="/comics/popular" className="text-sm font-medium text-primary hover:underline flex items-center">
-                Lihat Semua <i className="fas fa-arrow-right ml-1 text-xs"></i>
+                Lihat Semua <ArrowRight className="ml-1 h-3.5 w-3.5" aria-hidden />
               </Link>
             </div>
 
@@ -118,18 +106,13 @@ const Index = () => {
                     </div>
                   ))}
             </ScrollRow>
-          </motion.section>
+          </section>
 
           {/* Obrolan komunitas (pratinjau chat, sama dengan Beranda aplikasi) */}
           <ChatPreview />
 
           {/* Latest Releases Section */}
-          <motion.section
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-          >
+          <section>
             <AnimeGrid
               title={
                 <div className="text-2xl md:text-3xl font-bold relative">
@@ -142,16 +125,10 @@ const Index = () => {
               aspectRatio="portrait"
               viewType="grid"
             />
-          </motion.section>
+          </section>
 
           {/* Latest Comics Section with Modern Design */}
-          <motion.section
-            className="relative"
-            initial="hidden"
-            whileInView="visible"
-            viewport={{ once: true, amount: 0.2 }}
-            transition={{ duration: 0.6, delay: 0.3 }}
-          >
+          <section className="relative">
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl md:text-3xl font-bold relative">
                 Komik Terbaru
@@ -159,7 +136,7 @@ const Index = () => {
               </h2>
               <ComicServerToggle className="ml-auto mr-4 hidden sm:flex" />
               <Link to="/comics" className="text-sm font-medium text-primary hover:underline flex items-center">
-                Lihat Semua <i className="fas fa-arrow-right ml-1 text-xs"></i>
+                Lihat Semua <ArrowRight className="ml-1 h-3.5 w-3.5" aria-hidden />
               </Link>
             </div>
 
@@ -168,7 +145,7 @@ const Index = () => {
                 ? Array.from({ length: 6 }).map((_, i) => <AnimeCardSkeleton key={i} />)
                 : latestComics?.comic_list.slice(0, 6).map((comic) => <ComicCard key={comic.url} comic={comic} />)}
             </div>
-          </motion.section>
+          </section>
 
         </div>
       </main>

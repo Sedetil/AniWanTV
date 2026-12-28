@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { isFirebaseConfigured } from "@/lib/firebase";
-import { subscribeMentionRooms } from "@/services/chat";
 
 /** Jumlah room chat yang punya mention belum dibaca untuk user yang login. */
 export function useChatMentions(): number {
@@ -12,7 +11,18 @@ export function useChatMentions(): number {
       setCount(0);
       return;
     }
-    return subscribeMentionRooms(user.uid, (ids) => setCount(ids.length));
+    let unsubscribe: (() => void) | undefined;
+    let left = false;
+    import("@/services/chat").then(
+      ({ subscribeMentionRooms }) => {
+        if (!left) unsubscribe = subscribeMentionRooms(user.uid, (ids) => setCount(ids.length));
+      },
+      () => undefined
+    );
+    return () => {
+      left = true;
+      unsubscribe?.();
+    };
   }, [user]);
   return count;
 }

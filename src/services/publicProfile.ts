@@ -14,7 +14,7 @@ import {
   where,
   type Timestamp,
 } from "firebase/firestore";
-import { db } from "@/lib/firebase";
+import { db } from "@/lib/firestore";
 import { comicSlugFromUrl } from "@/lib/comicRoutes";
 import { isPremiumActive, premiumExpiryOf } from "@/lib/premium";
 import { safePhotoUrl } from "@/lib/safePhotoUrl";

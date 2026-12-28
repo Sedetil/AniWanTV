@@ -80,8 +80,10 @@ const InstallPrompt = () => {
       </button>
       <div className="flex items-start gap-3 pr-6">
         <img
-          src="/icon-192.png"
+          src="/icon-132.webp"
           alt=""
+          width={44}
+          height={44}
           className="h-11 w-11 shrink-0 rounded-xl"
         />
         <div className="min-w-0 space-y-1">

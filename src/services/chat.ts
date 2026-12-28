@@ -10,7 +10,6 @@ import {
   deleteDoc,
   doc,
   getDoc,
-  getDocs,
   limitToLast,
   onSnapshot,
   orderBy,
@@ -19,24 +18,14 @@ import {
   serverTimestamp,
   updateDoc,
   where,
-  type Timestamp,
 } from "firebase/firestore";
 import type { User } from "firebase/auth";
-import { db } from "@/lib/firebase";
+import { db } from "@/lib/firestore";
 import { isPremiumActive } from "@/lib/premium";
 import { safePhotoUrl } from "@/lib/safePhotoUrl";
+import { toDate, toRoom, type ChatRoom } from "@/services/chatShared";
 
-export interface ChatRoom {
-  id: string;
-  name: string;
-  icon: string;
-  description: string;
-  lastMessage: string | null;
-  lastMessageBy: string | null;
-  lastMessagePhoto: string | null;
-  lastMessageAt: Date | null;
-  unreadMentions: string[];
-}
+export { SPOILER_ROOM_ID, timeAgo, type ChatRoom } from "@/services/chatShared";
 
 export interface ChatMention {
   userId: string;
@@ -65,9 +54,6 @@ export interface ChatUserProfile {
   role: string;
 }
 
-/** Room tempat spoiler boleh dibahas; isinya disamarkan di luar room itu. */
-export const SPOILER_ROOM_ID = "spoiler-zone";
-
 /** Emoji reaksi yang sama dengan aplikasi (_reactionEmojis). */
 export const REACTION_EMOJIS = ["❤️", "😂", "😮", "😢", "😡", "👍"];
 
@@ -77,23 +63,6 @@ const requireDb = () => {
   if (!db) throw new Error("Chat belum dikonfigurasi di web ini.");
   return db;
 };
-
-const toDate = (v: unknown): Date | null => {
-  const t = v as Timestamp | null | undefined;
-  return t && typeof t.toDate === "function" ? t.toDate() : null;
-};
-
-const toRoom = (id: string, d: Record<string, unknown>): ChatRoom => ({
-  id,
-  name: (d.name as string) || "Chat Room",
-  icon: (d.icon as string) || "💬",
-  description: (d.description as string) || "",
-  lastMessage: (d.last_message as string) ?? null,
-  lastMessageBy: (d.last_message_by as string) ?? null,
-  lastMessagePhoto: safePhotoUrl(d.last_message_photo),
-  lastMessageAt: toDate(d.last_message_at),
-  unreadMentions: Array.isArray(d.unread_mentions) ? (d.unread_mentions as string[]) : [],
-});
 
 const toMessage = (id: string, d: Record<string, unknown>): ChatMessage => {
   // Pesan ditulis langsung oleh user lain: field yang salah tipe tidak boleh merusak halaman.
@@ -130,15 +99,6 @@ export function subscribeRooms(onData: (rooms: ChatRoom[]) => void, onError?: (e
     (snap) => onData(snap.docs.map((d) => toRoom(d.id, d.data()))),
     (e) => onError?.(e)
   );
-}
-
-/** Room dengan aktivitas terbaru untuk pratinjau Beranda (getLatestMessages). */
-export async function fetchLatestRooms(limit = 4): Promise<ChatRoom[]> {
-  const snap = await getDocs(collection(requireDb(), "chat_rooms"));
-  return snap.docs
-    .map((d) => toRoom(d.id, d.data()))
-    .sort((a, b) => (b.lastMessageAt?.getTime() ?? 0) - (a.lastMessageAt?.getTime() ?? 0))
-    .slice(0, limit);
 }
 
 /** Room yang punya mention belum dibaca untuk user ini (badge di navbar). */
@@ -271,15 +231,4 @@ export function fetchChatUserProfile(uid: string): Promise<ChatUserProfile | nul
     );
   }
   return profileCache.get(uid)!;
-}
-
-/** "baru saja", "5 mnt", "3 jam", "2 hr", lalu tanggal. */
-export function timeAgo(date: Date | null): string {
-  if (!date) return "";
-  const s = Math.max(0, (Date.now() - date.getTime()) / 1000);
-  if (s < 60) return "baru saja";
-  if (s < 3600) return `${Math.floor(s / 60)} mnt`;
-  if (s < 86400) return `${Math.floor(s / 3600)} jam`;
-  if (s < 7 * 86400) return `${Math.floor(s / 86400)} hr`;
-  return date.toLocaleDateString("id-ID", { day: "numeric", month: "short" });
 }

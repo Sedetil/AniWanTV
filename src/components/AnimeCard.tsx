@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Clock, Play, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { known } from "@/lib/comicInfo";
+import CoverImage from "@/components/CoverImage";
 import { Badge } from "@/components/ui/badge";
 import type { TopAnime, LatestAnime } from "@/api/animeApi";
 
@@ -70,7 +71,7 @@ const AnimeCard = ({
         {anime.imageLoading ? (
           <div className="w-full h-full animate-pulse bg-muted" />
         ) : (
-        <img
+        <CoverImage
           src={
             imageError
               ? fallbackImage
@@ -80,7 +81,6 @@ const AnimeCard = ({
           }
           alt={anime.title}
           className="w-full h-full object-cover"
-          loading="lazy"
           onError={() => setImageError(true)}
         />
         )}

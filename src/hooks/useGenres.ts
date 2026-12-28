@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchAnimeGenres, fetchComicGenres, fetchDonghuaGenres, type GenreOption } from "@/api/animeApi";
 import { useComicProvider } from "@/hooks/useComicProvider";
 
@@ -29,10 +29,15 @@ export const findGenre = (genres: GenreOption[] | undefined, value: string) => {
 /** Daftar genre; untuk komik mengikuti server yang dipilih. */
 export const useGenres = (kind: GenreKind) => {
   const [provider] = useComicProvider();
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: ["genres", kind, kind === "comic" ? provider : null],
     queryFn: () =>
-      kind === "anime" ? fetchAnimeGenres() : kind === "donghua" ? fetchDonghuaGenres() : fetchComicGenres(provider),
+      kind === "anime"
+        ? fetchAnimeGenres(queryClient.getQueryData(["animeHome"]))
+        : kind === "donghua"
+          ? fetchDonghuaGenres()
+          : fetchComicGenres(provider),
     staleTime: 60 * 60 * 1000,
   });
 };

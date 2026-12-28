@@ -5,6 +5,7 @@ import { BookOpen, CheckCircle2, EyeOff, Play } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { fetchPublicLists, type PublicListItem, type PublicListKey } from "@/api/community";
+import CoverImage from "@/components/CoverImage";
 import { useCover } from "@/hooks/useCover";
 
 const TABS: { key: PublicListKey; label: string; icon: React.ReactNode }[] = [
@@ -89,10 +90,9 @@ const ListCard = ({ item }: { item: PublicListItem }) => {
     <Link to={itemHref(item)} className="group" aria-label={item.title}>
       <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-muted">
         {cover.src ? (
-          <img
+          <CoverImage
             src={cover.src}
             alt=""
-            loading="lazy"
             onError={cover.onError}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />

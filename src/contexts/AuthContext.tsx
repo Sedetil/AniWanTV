@@ -9,22 +9,10 @@
 // - HeartbeatService: /auth/heartbeat tiap 60 detik, /auth/offline saat keluar.
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import {
-  GoogleAuthProvider,
-  createUserWithEmailAndPassword,
-  onAuthStateChanged,
-  reload,
-  getRedirectResult,
-  signInWithEmailAndPassword,
-  signInWithPopup,
-  signInWithRedirect,
-  signOut as firebaseSignOut,
-  updateProfile,
-  type User,
-} from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import type { Auth, User } from "firebase/auth";
 import { useQueryClient } from "@tanstack/react-query";
-import { auth, db, isFirebaseConfigured } from "@/lib/firebase";
+import { isFirebaseConfigured } from "@/lib/firebase";
+import { onFirstInput } from "@/lib/firstInput";
 import {
   fetchTicketStatus,
   sendHeartbeat,
@@ -114,9 +102,41 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
-const requireAuth = () => {
-  if (!auth) throw new Error("Login belum dikonfigurasi di web ini.");
-  return auth;
+// ─── Firebase Auth dimuat terpisah ───────────────────────────────────────────
+// Ukurannya besar dan di HP ikut memuat skrip login Google, padahal tamu tidak memerlukannya
+// untuk melihat beranda.
+
+type FirebaseAuthModule = typeof import("firebase/auth");
+let auth: Auth | null = null;
+let fb: FirebaseAuthModule | null = null;
+let authLoading: Promise<void> | null = null;
+
+const loadAuth = () =>
+  (authLoading ??= Promise.all([import("firebase/auth"), import("@/lib/firebaseAuth")]).then(
+    ([module, { auth: instance }]) => {
+      fb = module;
+      auth = instance;
+    },
+    (error) => {
+      authLoading = null; // koneksi putus: boleh dicoba lagi
+      throw error;
+    }
+  ));
+
+const requireAuth = async () => {
+  await loadAuth();
+  if (!auth || !fb) throw new Error("Login belum dikonfigurasi di web ini.");
+  return { a: auth, fb };
+};
+
+/** Firebase menyimpan sesi di IndexedDB ini; tanpa itu pengunjung pasti belum pernah login di sini. */
+const mayHaveSession = async () => {
+  try {
+    const databases = await indexedDB.databases();
+    return databases.some((d) => d.name === "firebaseLocalStorageDb");
+  } catch {
+    return true;
+  }
 };
 
 /** register_screen.dart: username = bagian email sebelum "@". */
@@ -130,9 +150,13 @@ async function loadProfile(user: User): Promise<UserProfile> {
     coverUrl: null,
     isPremium: false,
   };
-  if (!db) return fallback;
   try {
-    const snap = await getDoc(doc(db, "users", user.uid));
+    const [{ doc, getDoc }, { dbLite }] = await Promise.all([
+      import("firebase/firestore/lite"),
+      import("@/lib/firestoreLite"),
+    ]);
+    if (!dbLite) return fallback;
+    const snap = await getDoc(doc(dbLite, "users", user.uid));
     if (!snap.exists()) return fallback;
     const d = snap.data();
     return {
@@ -214,17 +238,44 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   useEffect(() => {
     // Token selalu diambil dari user aktif; Firebase memperbarui otomatis bila kedaluwarsa.
     setAuthTokenProvider(async () => (auth?.currentUser ? auth.currentUser.getIdToken() : null));
-    if (!auth) return;
+    if (!isFirebaseConfigured) return;
 
-    // Hasil login Google mode redirect: user diisi lewat onAuthStateChanged,
-    // di sini hanya menampilkan galatnya (mis. domain belum diizinkan).
-    getRedirectResult(auth).catch((error) => toast.error(describeAuthError(error)));
+    let left = false;
+    let unsubscribe: (() => void) | undefined;
+    let cancelWait: (() => void) | undefined;
+    const start = () => {
+      loadAuth().then(
+        () => {
+          if (left || !auth || !fb) return;
+          // Hasil login Google mode redirect: user diisi lewat onAuthStateChanged,
+          // di sini hanya menampilkan galatnya (mis. domain belum diizinkan).
+          fb.getRedirectResult(auth).catch((error) => toast.error(describeAuthError(error)));
+          unsubscribe = fb.onAuthStateChanged(auth, (nextUser) => {
+            void ensureSession(nextUser);
+            setUser(nextUser);
+            setLoading(false);
+          });
+        },
+        () => !left && setLoading(false)
+      );
+    };
 
-    return onAuthStateChanged(auth, (nextUser) => {
-      void ensureSession(nextUser);
-      setUser(nextUser);
-      setLoading(false);
-    });
+    if (window.location.pathname !== "/") start();
+    else
+      void mayHaveSession().then((may) => {
+        if (left) return;
+        if (may) return start();
+        // Tamu baru di beranda: Firebase menunggu sampai pengunjung mulai memakai halamannya.
+        void ensureSession(null);
+        setLoading(false);
+        cancelWait = onFirstInput(start);
+      });
+
+    return () => {
+      left = true;
+      cancelWait?.();
+      unsubscribe?.();
+    };
   }, [ensureSession]);
 
   // Heartbeat status online selama login (HeartbeatService app).
@@ -242,11 +293,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [user]);
 
   const signInWithGoogle = useCallback(async (returnTo?: string) => {
-    const a = requireAuth();
-    const provider = new GoogleAuthProvider();
+    // Popup harus dibuka langsung dari klik agar tidak diblokir. Di halaman login Firebase sudah
+    // dimuat, jadi await ini selesai seketika.
+    const { a, fb } = await requireAuth();
+    const provider = new fb.GoogleAuthProvider();
     try {
-      // Popup harus dibuka langsung dari klik (tanpa await sebelumnya) agar tidak diblokir.
-      const credential = await signInWithPopup(a, provider);
+      const credential = await fb.signInWithPopup(a, provider);
       await waitForSession(credential.user);
       return "popup" as const;
     } catch (error) {
@@ -257,19 +309,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       } catch {
         // mode privat: kembali ke beranda
       }
-      await signInWithRedirect(a, provider);
+      await fb.signInWithRedirect(a, provider);
       return "redirect" as const;
     }
   }, [waitForSession]);
 
   const signInWithEmail = useCallback(async (email: string, password: string) => {
-    const a = requireAuth();
-    const credential = await signInWithEmailAndPassword(a, email.trim(), password);
-    await reload(credential.user);
+    const { a, fb } = await requireAuth();
+    const credential = await fb.signInWithEmailAndPassword(a, email.trim(), password);
+    await fb.reload(credential.user);
     const fresh = a.currentUser!;
     const createdAt = fresh.metadata.creationTime ? new Date(fresh.metadata.creationTime) : null;
     if (!fresh.emailVerified && (!createdAt || createdAt > VERIFICATION_CUTOFF)) {
-      await firebaseSignOut(a);
+      await fb.signOut(a);
       throw new EmailNotVerifiedError(fresh.email || email);
     }
     // Sama dengan app: profil & status premium dimuat dulu, baru pindah halaman.
@@ -277,16 +329,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [waitForSession]);
 
   const registerWithEmail = useCallback(async (email: string, password: string) => {
-    const a = requireAuth();
+    const { a, fb } = await requireAuth();
     const username = usernameFromEmail(email);
-    const credential = await createUserWithEmailAndPassword(a, email.trim(), password);
-    await updateProfile(credential.user, { displayName: username });
+    const credential = await fb.createUserWithEmailAndPassword(a, email.trim(), password);
+    await fb.updateProfile(credential.user, { displayName: username });
     await sendVerificationEmail(credential.user.email || email, username);
     // FirestoreService.saveUser(user, username): sync + PATCH /auth/profile.
     await syncCurrentUser().catch(() => undefined);
     await updateUserProfile({ username }).catch(() => undefined);
     // Harus verifikasi email dulu sebelum bisa masuk.
-    await firebaseSignOut(a);
+    await fb.signOut(a);
   }, []);
 
   const resendVerification = useCallback(async (email: string) => {
@@ -298,18 +350,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const signOut = useCallback(async () => {
-    if (!auth) return;
+    if (!auth || !fb) return;
     await sendOffline().catch(() => undefined);
     // Cache per akun dibuang oleh onAuthStateChanged.
-    await firebaseSignOut(auth);
+    await fb.signOut(auth);
   }, []);
 
   const applyProfileChanges = useCallback((changes: ProfileChanges) => {
     const current = auth?.currentUser;
-    if (!current) return;
+    if (!current || !fb) return;
     // Backend juga memperbarui Firebase Auth; di sini cukup salinan lokalnya.
     if (changes.username !== undefined || changes.photoUrl !== undefined) {
-      void updateProfile(current, {
+      void fb.updateProfile(current, {
         ...(changes.username !== undefined ? { displayName: changes.username } : {}),
         ...(changes.photoUrl !== undefined ? { photoURL: changes.photoUrl } : {}),
       }).catch(() => undefined);

@@ -22,7 +22,8 @@
         var KEY = "aniwan_reloaded_at", busy = false;
         function showMessage() {
           var root = document.getElementById("root");
-          if (!root || root.children.length) return;
+          // Banner sementara (skrip di bawah) belum berarti halamannya jadi.
+          if (!root || (root.children.length && !root.querySelector("[data-hero-shell]"))) return;
           root.innerHTML =
             '<div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font-family:sans-serif">' +
             "<p>Halaman gagal dimuat. Periksa koneksi, lalu muat ulang.</p>" +
@@ -70,7 +71,38 @@
     <meta name="robots" content="index, follow" />
     <link rel="canonical" href="https://aniwan-tv.vercel.app" />
 
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    <link rel="preconnect" href="https://ani-me.web.id" crossorigin />
+    <link rel="preconnect" href="https://wsrv.nl" />
+    <link rel="preload" as="font" type="font/woff2" href="/src/assets/fonts/poppins-latin-400-normal.woff2" crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href="/src/assets/fonts/poppins-latin-700-normal.woff2" crossorigin />
+    <!-- Beranda: data dan gambar banner pertama diminta sekarang, tidak menunggu JavaScript selesai
+         diunduh. Datanya dipakai fetchAnimeHomePage (src/api/anime.ts); alamat gambarnya harus sama
+         dengan resized() + heroWidth() (src/lib/images.ts) supaya tidak diunduh dua kali. -->
+    <script>
+      if (location.pathname === "/" && window.fetch) {
+        window.__aniwanHome = fetch("https://ani-me.web.id/api/v2/hianime/home").then(function (res) {
+          if (!res.ok) throw new Error("home " + res.status);
+          return res.json();
+        });
+        window.__aniwanHome.then(function (json) {
+          var first = json.data.spotlightAnimes[0].poster;
+          if (!/^https?:/.test(first)) return;
+          var img = new Image();
+          img.fetchPriority = "high";
+          img.alt = "";
+          img.className = "absolute inset-0 h-full w-full object-cover object-[center_22%]";
+          img.src = "https://wsrv.nl/?url=" + encodeURIComponent(first) + "&w=" + (innerWidth < 768 ? 1080 : 1600) + "&we&output=webp&q=75";
+          var root = document.getElementById("root");
+          // Poster tegak disusun berbeda di layar lebar, jadi menunggu React.
+          if (!root || root.children.length || first.indexOf("/thumbnail/") > 0) return;
+          root.innerHTML =
+            '<div data-hero-shell aria-hidden="true" class="relative h-[78vh] min-h-[480px] w-full overflow-hidden md:h-[86vh]">' +
+            '<div class="absolute inset-0" style="-webkit-mask-image:linear-gradient(to bottom,black 40%,rgba(0,0,0,.75) 55%,rgba(0,0,0,.3) 72%,transparent 88%);mask-image:linear-gradient(to bottom,black 40%,rgba(0,0,0,.75) 55%,rgba(0,0,0,.3) 72%,transparent 88%)"></div>' +
+            '<div class="absolute inset-0" style="background:linear-gradient(to right,rgba(0,0,0,.6) 0%,rgba(0,0,0,.25) 40%,transparent 65%),linear-gradient(to bottom,rgba(0,0,0,.35),transparent 20%)"></div></div>';
+          root.firstChild.firstChild.appendChild(img);
+        }).catch(function () {});
+      }
+    </script>
 
     <!-- Open Graph Meta for Sharing -->
     <meta property="og:title" content="AniWanTV - Nonton Anime Subtitle Indonesia | Streaming Anime Gratis" />
@@ -123,7 +155,6 @@
 
   <body>
     <div id="root"></div>
-    <script src="https://cdn.gpteng.co/gptengineer.js" type="module"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

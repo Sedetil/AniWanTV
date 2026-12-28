@@ -8,12 +8,13 @@ import {
   Bookmark,
   MessageCircle,
 } from "lucide-react";
+import { onFirstInput } from "@/lib/firstInput";
 import { cn } from "@/lib/utils";
 import { useChatMentions } from "@/hooks/useChatMentions";
 
 /**
- * Kode halaman tujuan diunduh lebih awal (saat browser senggang, dan saat jari
- * menyentuh tab), supaya pindah halaman tidak menunggu 1-2 detik. Modul yang sama
+ * Kode halaman tujuan diunduh lebih awal (begitu pengunjung mulai memakai halaman, dan
+ * saat jari menyentuh tab), supaya pindah halaman tidak menunggu 1-2 detik. Modul yang sama
  * dengan lazy() di App.tsx, jadi memakai chunk yang sama.
  */
 const PREFETCH: Record<string, () => Promise<unknown>> = {
@@ -46,12 +47,7 @@ const BottomNavigation = () => {
     setActiveTab(location.pathname);
   }, [location.pathname]);
 
-  useEffect(() => {
-    const run = () => Object.keys(PREFETCH).forEach(prefetchPage);
-    const w = window as Window & { requestIdleCallback?: (cb: () => void) => number };
-    if (w.requestIdleCallback) w.requestIdleCallback(run);
-    else setTimeout(run, 2000);
-  }, []);
+  useEffect(() => onFirstInput(() => Object.keys(PREFETCH).forEach(prefetchPage)), []);
 
   const navItems: NavItem[] = [
     {

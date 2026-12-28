@@ -5,6 +5,8 @@ import { BookOpen, ChevronLeft, ChevronRight, Pause, Play, Star } from "lucide-r
 import GenreBadges from "@/components/GenreBadges";
 import { useHeroDetails, type HeroItem } from "@/hooks/useHeroDetails";
 import { getCoverColor, rgb, toBackdrop, type RGB } from "@/lib/coverColor";
+import { onFirstInput } from "@/lib/firstInput";
+import { heroWidth, resized } from "@/lib/images";
 import { cn } from "@/lib/utils";
 
 interface Carousel3DProps {
@@ -27,6 +29,13 @@ const Carousel3D = ({ items, autoSlide = true, autoSlideInterval = 7000, classNa
   const reducedMotion = useReducedMotion();
   const [pausedByUser, setPausedByUser] = useState<boolean | null>(null);
   const paused = pausedByUser ?? Boolean(reducedMotion);
+  // Mulai bergeser setelah pengunjung menyentuh halaman; sebelumnya gambar slide lain tidak
+  // perlu diunduh.
+  const [active, setActive] = useState(false);
+  useEffect(() => onFirstInput(() => setActive(true)), []);
+  // Gambar yang versi kecilnya gagal dimuat: dipakai alamat aslinya.
+  const [originals, setOriginals] = useState<Record<string, boolean>>({});
+  const [sharpWidth] = useState(heroWidth);
   // Teksnya sedang dibaca: slide menunggu.
   const [hovered, setHovered] = useState(false);
   // Gambar tegak (cover komik, poster) tidak dipotong melebar di layar lebar.
@@ -36,32 +45,37 @@ const Carousel3D = ({ items, autoSlide = true, autoSlideInterval = 7000, classNa
 
   useEffect(() => {
     let alive = true;
-    getCoverColor(items[currentIndex]?.image ?? "").then((c) => {
+    getCoverColor(tiny(items[currentIndex]?.image)).then((c) => {
       if (alive) setTint(c ? toBackdrop(c) : FALLBACK_TINT);
     });
     // Siapkan warna slide berikutnya supaya transisinya langsung.
     const next = items[(currentIndex + 1) % items.length]?.image;
-    if (next) void getCoverColor(next);
+    if (next && active) void getCoverColor(tiny(next));
     return () => {
       alive = false;
     };
-  }, [currentIndex, items]);
+  }, [currentIndex, items, active]);
 
   const currentImage = items[currentIndex]?.image;
   const nextImage = items[(currentIndex + 1) % items.length]?.image;
-  // Muat gambar slide ini dan berikutnya lebih dulu, sekalian membaca bentuknya.
+  // Baca bentuk gambar slide ini dan berikutnya dari versi kecilnya; gambar tajam slide
+  // berikutnya dimuat lebih dulu.
   useEffect(() => {
-    for (const url of new Set([currentImage, nextImage])) {
+    for (const url of new Set([currentImage, active ? nextImage : undefined])) {
       if (!url) continue;
       const img = new Image();
       img.onload = () => setPortraits((prev) => ({ ...prev, [url]: img.naturalHeight > img.naturalWidth }));
-      img.src = url;
+      img.onerror = () => {
+        if (img.src !== url) img.src = url;
+      };
+      img.src = tiny(url);
     }
-  }, [currentImage, nextImage]);
+    if (active && nextImage) new Image().src = resized(nextImage, sharpWidth);
+  }, [currentImage, nextImage, active, sharpWidth]);
 
   // Auto-slide: timer diulang tiap kali slide berganti (termasuk klik manual)
   useEffect(() => {
-    if (!autoSlide || paused || hovered || items.length <= 1) return;
+    if (!autoSlide || !active || paused || hovered || items.length <= 1) return;
 
     const interval = setInterval(() => {
       setDirection(1);
@@ -69,7 +83,7 @@ const Carousel3D = ({ items, autoSlide = true, autoSlideInterval = 7000, classNa
     }, autoSlideInterval);
 
     return () => clearInterval(interval);
-  }, [autoSlide, paused, hovered, autoSlideInterval, items.length, currentIndex]);
+  }, [autoSlide, active, paused, hovered, autoSlideInterval, items.length, currentIndex]);
 
   const handlePrevious = () => {
     setDirection(-1);
@@ -96,6 +110,9 @@ const Carousel3D = ({ items, autoSlide = true, autoSlideInterval = 7000, classNa
 
   const item = items[currentIndex];
   const image = item.image && item.image !== "N/A" ? item.image : "";
+  const sharp = originals[image] ? image : resized(image, sharpWidth);
+  const blurred = originals[image] ? image : tiny(image);
+  const showOriginal = () => !originals[image] && setOriginals((prev) => ({ ...prev, [image]: true }));
   const isComic = item.kind === "comic";
   const portrait = portraits[image] ?? isComic;
   const genres = details.genres.slice(0, MAX_GENRES);
@@ -114,7 +131,8 @@ const Carousel3D = ({ items, autoSlide = true, autoSlideInterval = 7000, classNa
           {image && (
             <motion.img
               key={`bg-${currentIndex}`}
-              src={image}
+              src={blurred}
+              onError={showOriginal}
               alt=""
               className="absolute inset-0 h-full w-full scale-110 object-cover object-[center_22%] blur-3xl saturate-150"
               initial={{ opacity: 0 }}
@@ -140,7 +158,7 @@ const Carousel3D = ({ items, autoSlide = true, autoSlideInterval = 7000, classNa
             {image && (
               <motion.img
                 key={`blur-${currentIndex}`}
-                src={image}
+                src={blurred}
                 alt=""
                 aria-hidden
                 className="absolute inset-0 h-full w-full scale-110 object-cover object-[center_22%] blur-3xl saturate-150"
@@ -169,7 +187,9 @@ const Carousel3D = ({ items, autoSlide = true, autoSlideInterval = 7000, classNa
             >
               {image && (
                 <motion.img
-                  src={image}
+                  src={sharp}
+                  onError={showOriginal}
+                  fetchPriority="high"
                   alt=""
                   initial={{ scale: 1.08 }}
                   animate={{ scale: 1, transition: { duration: 6, ease: "easeOut" } }}
@@ -230,27 +250,26 @@ const Carousel3D = ({ items, autoSlide = true, autoSlideInterval = 7000, classNa
               </div>
 
               {details.loading ? (
-                <div className="mb-6 animate-pulse space-y-3" aria-hidden>
-                  <div className="h-6 w-56 rounded-full bg-white/15" />
-                  <div className="h-10 w-full rounded-md bg-white/15 md:h-12" />
+                <div className="mb-6 animate-pulse" aria-hidden>
+                  <div className="mb-3 h-6 w-56 rounded-full bg-white/15" />
+                  <div className="h-[2.875rem] w-full rounded-md bg-white/15 md:h-[3.25rem]" />
                 </div>
               ) : (
                 <>
-                  {genres.length > 0 && (
-                    <div className="mb-3 flex flex-wrap gap-2 [text-shadow:none]">
-                      <GenreBadges
-                        kind={isComic ? "comic" : "anime"}
-                        names={genres}
-                        variant="outline"
-                        className="border-white/25 bg-black/35 font-medium text-white/90 backdrop-blur-sm transition-colors hover:bg-black/60"
-                      />
-                    </div>
-                  )}
-                  {details.description && (
-                    <p className="mb-6 line-clamp-2 text-sm leading-relaxed text-white/85 md:text-base">
+                  {/* Tingginya tetap, juga bila genre atau sinopsisnya pendek: judul di atasnya tidak bergeser. */}
+                  <div className="mb-3 flex h-6 flex-wrap gap-2 overflow-hidden [text-shadow:none]">
+                    <GenreBadges
+                      kind={isComic ? "comic" : "anime"}
+                      names={genres}
+                      variant="outline"
+                      className="border-white/25 bg-black/35 font-medium text-white/90 backdrop-blur-sm transition-colors hover:bg-black/60"
+                    />
+                  </div>
+                  <div className="mb-6 h-[2.875rem] md:h-[3.25rem]">
+                    <p className="line-clamp-2 text-sm leading-relaxed text-white/85 md:text-base md:leading-relaxed">
                       {details.description}
                     </p>
-                  )}
+                  </div>
                 </>
               )}
 
@@ -269,7 +288,8 @@ const Carousel3D = ({ items, autoSlide = true, autoSlideInterval = 7000, classNa
             {portrait && image && (
               <motion.img
                 key={image}
-                src={image}
+                src={sharp}
+                onError={showOriginal}
                 alt=""
                 className="hidden aspect-[2/3] h-[min(62%,30rem)] shrink-0 rounded-xl object-cover shadow-2xl shadow-black/60 ring-1 ring-white/15 md:block"
                 initial={{ opacity: 0, x: 24 }}
@@ -323,6 +343,9 @@ const Carousel3D = ({ items, autoSlide = true, autoSlideInterval = 7000, classNa
     </div>
   );
 };
+
+/** Versi sangat kecil, untuk latar yang diburamkan dan membaca warnanya. */
+const tiny = (url?: string) => (url && url !== "N/A" ? resized(url, 64) : "");
 
 /** Warna cadangan bila warna cover tidak bisa dibaca (gelap kemerahan, senada tema). */
 const FALLBACK_TINT: RGB = [48, 22, 24];

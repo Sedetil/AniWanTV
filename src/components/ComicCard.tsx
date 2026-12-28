@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { BookOpen, Flame, Star } from "lucide-react";
+import CoverImage from "@/components/CoverImage";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { COMIC_FLAGS, known, type ComicListInfo } from "@/lib/comicInfo";
@@ -31,10 +32,9 @@ const ComicCard = ({ comic, className }: { comic: LatestComic | PopularComic; cl
   return (
     <div className={cn("group anime-card", className)}>
       <div className="relative aspect-[2/3] overflow-hidden bg-muted">
-        <img
+        <CoverImage
           src={imageError ? "/placeholder.svg" : comic.image_url}
           alt={comic.title}
-          loading="lazy"
           onError={() => setImageError(true)}
         />
         <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
@@ -75,7 +75,7 @@ const ComicCard = ({ comic, className }: { comic: LatestComic | PopularComic; cl
             <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
               {flag && (
                 <>
-                  <img src={flag} alt="" className="!h-3 !w-4 shrink-0 !scale-100" />
+                  <img src={flag} alt="" width={16} height={12} className="!h-3 !w-4 shrink-0 !scale-100" />
                   <span className="shrink-0">{latest.type}</span>
                 </>
               )}

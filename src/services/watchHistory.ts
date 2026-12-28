@@ -4,7 +4,8 @@
 // HP ↔ web saling melanjutkan.
 
 import { doc, getDoc, serverTimestamp, setDoc, type Timestamp } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
+import { auth } from "@/lib/firebaseAuth";
+import { db } from "@/lib/firestore";
 
 const COLLECTION = "watch_history";
 /** Lama: `watch_history_{episodeId}` dipakai bersama semua akun di browser yang sama. */

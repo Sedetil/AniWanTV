@@ -57,10 +57,28 @@ const emptyCategory = (page: number): CategoryResponse => ({
 
 // ─── Home & daftar ────────────────────────────────────────────────────────────
 
+declare global {
+  interface Window {
+    /** Jawaban /hianime/home yang sudah diminta index.html sebelum JavaScript selesai diunduh. */
+    __aniwanHome?: Promise<unknown>;
+  }
+}
+
+/** Hanya untuk pemuatan pertama; setelah itu data selalu diminta baru. */
+const takeEarlyHome = async (): Promise<Partial<AnimeHomePage> | null> => {
+  const early = window.__aniwanHome;
+  delete window.__aniwanHome;
+  try {
+    return early ? decodeEntities(unwrapData<Partial<AnimeHomePage>>(await early)) : null;
+  } catch {
+    return null;
+  }
+};
+
 export const fetchAnimeHomePage = async (): Promise<AnimeHomePage> => {
   // Tanpa token: web hanya memakai bagian yang sama untuk semua akun (bukan
   // latestEpisodeAnimes), jadi verifikasi akun di backend cuma memperlambat.
-  const data = await getOr<Partial<AnimeHomePage>>(`${HIANIME}/home`, {});
+  const data = (await takeEarlyHome()) ?? (await getOr<Partial<AnimeHomePage>>(`${HIANIME}/home`, {}));
   return {
     genres: data.genres || [],
     latestEpisodeAnimes: data.latestEpisodeAnimes || [],
@@ -355,9 +373,9 @@ export const fetchLatestAnime = async (page = 1) => {
 // Genre khusus dewasa tidak ditampilkan di menu.
 const HIDDEN_GENRES = new Set(["hentai", "erotica"]);
 
-/** Daftar genre anime (ikut di data beranda). Gagal = error. */
-export const fetchAnimeGenres = async (): Promise<GenreOption[]> => {
-  const { genres } = unwrapData<{ genres?: { name: string; url: string }[] }>(await apiRequest(`${HIANIME}/home`));
+/** Daftar genre anime (ikut di data beranda; `home` = data itu bila sudah ada). Gagal = error. */
+export const fetchAnimeGenres = async (home?: AnimeHomePage): Promise<GenreOption[]> => {
+  const { genres } = home?.genres.length ? home : unwrapData<Partial<AnimeHomePage>>(await apiRequest(`${HIANIME}/home`));
   return (genres ?? []).filter((g) => !HIDDEN_GENRES.has(g.url)).map((g) => ({ name: g.name, slug: g.url }));
 };
 

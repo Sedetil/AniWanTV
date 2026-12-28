@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Play, Star } from "lucide-react";
@@ -7,10 +7,22 @@ import ScrollRow, { ROW_CARD } from "@/components/ScrollRow";
 import { cn } from "@/lib/utils";
 import { normalizeBookmarkId, useBookmarkState } from "@/services/bookmarks";
 import { fetchTopRated, reviewContentId, type ContentType, type ReviewSummary } from "@/api/community";
+import CoverImage from "@/components/CoverImage";
 import { useCover } from "@/hooks/useCover";
 
 const href = (item: ReviewSummary) =>
   item.type === "anime" ? `/anime/${encodeURIComponent(item.id)}` : `/comic/${encodeURIComponent(item.id)}`;
+
+/** Pernah ada isinya di browser ini? Kalau tidak, tempatnya tidak disiapkan selama memuat:
+ *  baris kosong yang lalu hilang membuat isi di bawahnya melompat. */
+const SEEN_KEY = "aniwan.hasPicks";
+const hadPicks = () => {
+  try {
+    return localStorage.getItem(SEEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
 
 /**
  * "Rekomendasi Komunitas": judul dengan rating tertinggi dari penonton AniWan.
@@ -30,8 +42,19 @@ const CommunityPicks = () => {
   const lists = { anime: pick(anime.data), komik: pick(komik.data) };
   const loading = anime.isLoading || komik.isLoading;
 
+  const empty = !lists.anime.length && !lists.komik.length;
+  const [reserve] = useState(hadPicks);
+  useEffect(() => {
+    if (loading) return;
+    try {
+      localStorage.setItem(SEEN_KEY, empty ? "0" : "1");
+    } catch {
+      // mode privat
+    }
+  }, [loading, empty]);
+
   // Belum ada ulasan sama sekali: baris disembunyikan, bukan ditampilkan kosong.
-  if (!loading && !lists.anime.length && !lists.komik.length) return null;
+  if (empty && !(loading && reserve)) return null;
   const shown = lists[type].length ? type : type === "anime" ? "komik" : "anime";
   const items = lists[shown];
 
@@ -67,7 +90,10 @@ const CommunityPicks = () => {
       <ScrollRow>
         {loading && !items.length
           ? Array.from({ length: 6 }).map((_, i) => (
-              <Skeleton key={i} className="aspect-[3/4] w-36 sm:w-40 md:w-44 shrink-0 rounded-lg" />
+              <div key={i} className={ROW_CARD}>
+                <Skeleton className="aspect-[3/4] rounded-lg" />
+                <Skeleton className="mt-2 h-10 rounded-md" />
+              </div>
             ))
           : items.map((item) => <PickCard key={`${item.type}:${item.id}`} item={item} />)}
       </ScrollRow>
@@ -81,10 +107,9 @@ const PickCard = ({ item }: { item: ReviewSummary }) => {
     <Link to={href(item)} className={cn("group", ROW_CARD)} aria-label={item.title}>
       <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-muted">
         {cover.src ? (
-          <img
+          <CoverImage
             src={cover.src}
             alt=""
-            loading="lazy"
             onError={cover.onError}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />

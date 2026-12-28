@@ -4,7 +4,8 @@
 // comicId & chapterId memakai normalisasi yang sama dengan AppStateProvider.
 
 import { collection, doc, getDoc, getDocs, query, setDoc, where } from "firebase/firestore";
-import { auth, db } from "@/lib/firebase";
+import { auth } from "@/lib/firebaseAuth";
+import { db } from "@/lib/firestore";
 
 const COLLECTION = "comic_reading_progress";
 const LOCAL_PREFIX = "comic_progress_";

@@ -16,6 +16,7 @@ import {
   fetchPublicProfileStats,
   type PublicFavorite,
 } from "@/services/publicProfile";
+import CoverImage from "@/components/CoverImage";
 import { useCover } from "@/hooks/useCover";
 
 const dateFormat = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "long", year: "numeric" });
@@ -241,10 +242,9 @@ const FavoriteCard = ({ item }: { item: PublicFavorite }) => {
     <Link to={href} className="group" aria-label={item.title}>
       <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-muted">
         {cover.src ? (
-          <img
+          <CoverImage
             src={cover.src}
             alt=""
-            loading="lazy"
             onError={cover.onError}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />

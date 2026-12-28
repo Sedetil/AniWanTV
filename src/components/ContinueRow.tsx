@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { BookOpen, Play } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { Skeleton } from "@/components/ui/skeleton";
 import ScrollRow, { ROW_CARD } from "@/components/ScrollRow";
@@ -9,6 +10,7 @@ import {
   getContinueList,
   type ContinueItem,
 } from "@/services/continueList";
+import CoverImage from "@/components/CoverImage";
 import { useCover } from "@/hooks/useCover";
 
 /**
@@ -87,18 +89,15 @@ export const ContinueCard = ({
     >
       <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-muted">
         {cover.src ? (
-          <img
+          <CoverImage
             src={cover.src}
             alt=""
-            loading="lazy"
             onError={cover.onError}
             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
         ) : (
           <div className="flex h-full items-center justify-center text-muted-foreground">
-            <i
-              className={`fas ${item.type === "anime" ? "fa-play" : "fa-book-open"} text-2xl`}
-            ></i>
+            {item.type === "anime" ? <Play className="h-6 w-6" /> : <BookOpen className="h-6 w-6" />}
           </div>
         )}
         <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/80 to-transparent" />
@@ -107,9 +106,7 @@ export const ContinueCard = ({
         </span>
         <span className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity group-hover:opacity-100">
           <span className="flex h-11 w-11 items-center justify-center rounded-full bg-primary/90 text-primary-foreground shadow-lg">
-            <i
-              className={`fas ${item.type === "anime" ? "fa-play" : "fa-book-open"} text-sm`}
-            ></i>
+            {item.type === "anime" ? <Play className="h-4 w-4 fill-current" /> : <BookOpen className="h-4 w-4" />}
           </span>
         </span>
         <div className="absolute bottom-2 left-2 right-2 text-[11px] font-medium text-white/90">
