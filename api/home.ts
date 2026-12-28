@@ -94,6 +94,8 @@ async function getText(url: string, timeout: number): Promise<string> {
 /** app.html dengan CSS di dalamnya, supaya browser tidak perlu permintaan lagi sebelum menggambar. */
 async function loadPage(origin: string): Promise<string> {
   const html = await getText(`${origin}/app.html`, 5000);
+  // Alamat khusus tiap deploy dikunci Vercel: jawabannya halaman login berstatus 200.
+  if (!html.includes('<div id="root"></div>')) throw new Error(`${origin}/app.html bukan halaman web ini`);
   const link = html.match(/<link rel="stylesheet"[^>]*href="(\/assets\/[^"]+\.css)"[^>]*>/);
   if (!link) return html;
   try {
@@ -104,7 +106,19 @@ async function loadPage(origin: string): Promise<string> {
   }
 }
 
-let page: Promise<string> | undefined;
+/** Disimpan per alamat, supaya kegagalan di satu alamat tidak terbawa ke alamat lain. */
+const pages = new Map<string, Promise<string>>();
+
+function getPage(request: Request): Promise<string> {
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
+  const origin = host ? `https://${host}` : new URL(request.url).origin;
+  const known = pages.get(origin);
+  if (known) return known;
+  const loading = loadPage(origin);
+  pages.set(origin, loading);
+  loading.catch(() => pages.delete(origin));
+  return loading;
+}
 
 async function loadHome(): Promise<{ data: { spotlightAnimes: Spotlight[] } } | null> {
   try {
@@ -116,13 +130,12 @@ async function loadHome(): Promise<{ data: { spotlightAnimes: Spotlight[] } } | 
 }
 
 export async function GET(request: Request): Promise<Response> {
-  page ??= loadPage(new URL(request.url).origin);
+  const page = getPage(request);
   const home = loadHome();
   let html: string;
   try {
     html = await page;
   } catch {
-    page = undefined;
     return new Response(
       '<!DOCTYPE html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>AniWanTV</title><body style="font-family:sans-serif;text-align:center;padding:30vh 24px"><p>Halaman gagal dimuat.</p><a href="/">Muat ulang</a></body></html>',
       { status: 503, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }
