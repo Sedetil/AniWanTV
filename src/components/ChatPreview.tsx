@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, EyeOff, MessageCircle } from "lucide-react";
 import { isFirebaseConfigured } from "@/lib/firebase";
 import { cn } from "@/lib/utils";
+import { useBlocks } from "@/hooks/useBlocks";
 import useScrollAnimation from "@/hooks/useScrollAnimation";
 import { SPOILER_ROOM_ID, timeAgo, type ChatRoom } from "@/services/chatShared";
 
@@ -60,6 +61,7 @@ const ChatPreview = () => {
 
 const RoomCard = ({ room }: { room: ChatRoom }) => {
   const spoiler = room.id === SPOILER_ROOM_ID;
+  const { isNameBlocked } = useBlocks();
   return (
     <Link
       to={`/chat?room=${encodeURIComponent(room.id)}`}
@@ -77,7 +79,9 @@ const RoomCard = ({ room }: { room: ChatRoom }) => {
 
       <div className="mt-3 flex-1 rounded-xl bg-muted/40 px-3 py-2.5 text-sm">
         {room.lastMessage ? (
-          spoiler ? (
+          isNameBlocked(room.lastMessageBy) ? (
+            <p className="text-muted-foreground">Pesan disembunyikan</p>
+          ) : spoiler ? (
             <p className="flex items-center gap-2 text-muted-foreground">
               <EyeOff className="h-4 w-4 shrink-0" /> Pesan berisi spoiler, buka untuk membaca
             </p>

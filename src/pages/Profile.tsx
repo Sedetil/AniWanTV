@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { fetchPublicLists, setListsHidden, type PublicLists } from "@/api/community";
 import { CheckInDialog } from "@/components/CheckInDialog";
 import { MissionsDialog } from "@/components/MissionsDialog";
+import { BlockedUsersDialog } from "@/components/profile/BlockedUsersDialog";
 import { ContinueCard } from "@/components/ContinueRow";
 import { useAuth } from "@/contexts/AuthContext";
 import { useIsPremium, useTicketStatus } from "@/hooks/useTickets";
@@ -73,6 +74,7 @@ const Profile = () => {
   const [editOpen, setEditOpen] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [missionsOpen, setMissionsOpen] = useState(false);
+  const [blockedOpen, setBlockedOpen] = useState(false);
   const [uploading, setUploading] = useState<PhotoKind | null>(null);
   const [subtitleLang, setSubtitleLang] = useState(readSubtitlePref);
   const queryClient = useQueryClient();
@@ -304,6 +306,15 @@ const Profile = () => {
           </div>
           <div className="flex items-center justify-between gap-4 p-4">
             <div>
+              <p className="font-medium">Akun yang diblokir</p>
+              <p className="text-xs text-muted-foreground">Komentar, ulasan, dan pesan mereka tidak tampil untukmu.</p>
+            </div>
+            <Button variant="outline" onClick={() => setBlockedOpen(true)}>
+              Lihat
+            </Button>
+          </div>
+          <div className="flex items-center justify-between gap-4 p-4">
+            <div>
               <p className="font-medium">Keluar</p>
               <p className="text-xs text-muted-foreground">Keluar dari akun di browser ini.</p>
             </div>
@@ -331,6 +342,7 @@ const Profile = () => {
         }}
       />
       <CheckInDialog open={checkInOpen} onOpenChange={setCheckInOpen} />
+      <BlockedUsersDialog open={blockedOpen} onOpenChange={setBlockedOpen} />
       <MissionsDialog open={missionsOpen} onOpenChange={setMissionsOpen} />
     </Shell>
   );

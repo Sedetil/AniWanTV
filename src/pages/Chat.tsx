@@ -4,10 +4,12 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { publicProfilePath } from "@/services/publicProfile";
 import { roleClass, shownRole } from "@/lib/roles";
 import type { PublicCosmetics } from "@/api/cosmetics";
+import { useBlocks } from "@/hooks/useBlocks";
 import { usePublicCosmetics } from "@/hooks/useCosmetics";
+import { UserActionsDialog, type ActionSubject } from "@/components/community/UserActionsDialog";
 import { AvatarFrame, LevelBadge, StyledName, TitleBadge } from "@/components/cosmetics/Cosmetics";
 import { bubbleStyle } from "@/components/cosmetics/style";
-import { ArrowDown, ArrowLeft, AtSign, BadgeCheck, Copy, CornerUpLeft, Loader2, LogIn, MessageCircle, Send, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, AtSign, BadgeCheck, Copy, CornerUpLeft, Ellipsis, Loader2, LogIn, MessageCircle, Send, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import Header from "@/components/Header";
 import { Button } from "@/components/ui/button";
@@ -117,7 +119,9 @@ const RoomList = ({
   activeId?: string;
   uid?: string;
   onOpen: (id: string) => void;
-}) => (
+}) => {
+  const { isNameBlocked } = useBlocks();
+  return (
   <aside className="flex min-h-0 flex-col">
     <div className="px-1 pb-4 pt-2 lg:border-b lg:border-border lg:px-5 lg:py-5">
       <h1 className="flex items-center gap-2 text-2xl font-bold">
@@ -150,7 +154,9 @@ const RoomList = ({
                 <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{timeAgo(room.lastMessageAt)}</span>
               </span>
               <span className="mt-0.5 block truncate text-sm text-muted-foreground">
-                {room.lastMessage ? (
+                {isNameBlocked(room.lastMessageBy) ? (
+                  "Pesan disembunyikan"
+                ) : room.lastMessage ? (
                   <>
                     <span className="text-foreground/80">{room.lastMessageBy}:</span> {room.lastMessage}
                   </>
@@ -169,7 +175,8 @@ const RoomList = ({
       })}
     </div>
   </aside>
-);
+  );
+};
 
 const EmptyPane = ({ loading }: { loading: boolean }) => (
   <div className="grid h-full place-items-center p-6 text-center text-muted-foreground">
@@ -192,13 +199,17 @@ const RoomView = ({ room, onBack }: { room: ChatRoom; onBack?: () => void }) => 
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [messages, setMessages] = useState<ChatMessage[] | null>(null);
+  const [allMessages, setMessages] = useState<ChatMessage[] | null>(null);
+  const { isBlocked, isNameBlocked } = useBlocks();
+  const messages = useMemo(() => allMessages?.filter((m) => !isBlocked(m.userId)) ?? null, [allMessages, isBlocked]);
+  const [acting, setActing] = useState<ActionSubject | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [replyTo, setReplyTo] = useState<{ username: string; content: string } | null>(null);
   const [showJump, setShowJump] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const nearBottomRef = useRef(true);
   const forceScrollRef = useRef(true);
+  const lastIdRef = useRef<string>();
   const profiles = useLiveProfiles(messages, Boolean(user));
 
   useEffect(() => {
@@ -215,11 +226,14 @@ const RoomView = ({ room, onBack }: { room: ChatRoom; onBack?: () => void }) => 
   useLayoutEffect(() => {
     const el = listRef.current;
     if (!el || !messages) return;
+    const lastId = messages[messages.length - 1]?.id;
+    const isNew = lastId !== lastIdRef.current;
+    lastIdRef.current = lastId;
     if (forceScrollRef.current || nearBottomRef.current) {
       el.scrollTop = el.scrollHeight;
       forceScrollRef.current = false;
       setShowJump(false);
-    } else {
+    } else if (isNew) {
       setShowJump(true);
     }
   }, [messages]);
@@ -339,6 +353,15 @@ const RoomView = ({ room, onBack }: { room: ChatRoom; onBack?: () => void }) => 
                   }}
                   onReact={(emoji) => react(msg, emoji)}
                   onDelete={() => remove(msg)}
+                  replyHidden={isNameBlocked(msg.replyTo?.username ?? null)}
+                  onMore={() => {
+                    setSelectedId(null);
+                    setActing({
+                      uid: msg.userId,
+                      name: profiles[msg.userId]?.username || msg.username,
+                      target: { kind: "chat", place: room.id, itemId: msg.id },
+                    });
+                  }}
                 />
               </Fragment>
             );
@@ -374,6 +397,7 @@ const RoomView = ({ room, onBack }: { room: ChatRoom; onBack?: () => void }) => 
           </Button>
         </div>
       )}
+      <UserActionsDialog subject={acting} onClose={() => setActing(null)} />
     </section>
   );
 };
@@ -450,6 +474,8 @@ const MessageBubble = ({
   onReply,
   onReact,
   onDelete,
+  replyHidden,
+  onMore,
 }: {
   msg: ChatMessage;
   profile?: ChatUserProfile;
@@ -462,6 +488,9 @@ const MessageBubble = ({
   onReply: () => void;
   onReact: (emoji: string) => void;
   onDelete: () => void;
+  /** Kutipan dari akun yang diblokir. */
+  replyHidden: boolean;
+  onMore: () => void;
 }) => {
   const name = profile?.username || msg.username;
   const photo = profile?.photoUrl ?? msg.photoUrl;
@@ -529,7 +558,7 @@ const MessageBubble = ({
               <TitleBadge item={equipped.title} />
             </div>
           )}
-          {msg.replyTo && (
+          {msg.replyTo && !replyHidden && (
             <div className={cn("mb-1.5 rounded-lg border-l-2 px-2 py-1 text-xs", light ? "border-white/70 bg-black/15" : "border-primary bg-muted/60")}>
               <p className="font-semibold">{msg.replyTo.username}</p>
               <p className="line-clamp-2 opacity-80">{msg.replyTo.content}</p>
@@ -578,6 +607,7 @@ const MessageBubble = ({
               }}
             />
             {isMe && <IconAction label="Hapus" onClick={onDelete} icon={Trash2} danger />}
+            {uid && !isMe && msg.userId && <IconAction label="Laporkan atau blokir" onClick={onMore} icon={Ellipsis} />}
           </div>
         )}
       </div>

@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import { timeAgo } from "@/services/chat";
 import { publicProfilePath } from "@/services/publicProfile";
 import { deleteReview, saveReview, type ContentType, type Review } from "@/api/community";
+import { useBlocks } from "@/hooks/useBlocks";
 import { reviewsKey, useReviews } from "@/hooks/useReviews";
 import { UserAvatar } from "./UserAvatar";
 
@@ -58,6 +59,7 @@ export const ReviewsPanel = ({
   const location = useLocation();
   const qc = useQueryClient();
   const reviews = useReviews(type, id);
+  const { isBlocked } = useBlocks();
   const mine = reviews.data?.mine ?? null;
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
@@ -93,7 +95,7 @@ export const ReviewsPanel = ({
   });
 
   const summary = reviews.data?.summary;
-  const others = (reviews.data?.items ?? []).filter((r) => r.uid !== user?.uid);
+  const others = (reviews.data?.items ?? []).filter((r) => r.uid !== user?.uid && !isBlocked(r.uid));
   const showForm = user && (!mine || editing);
 
   return (

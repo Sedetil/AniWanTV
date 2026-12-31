@@ -1,12 +1,13 @@
 import { useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { CornerDownRight, Loader2, MessageSquare, Reply, Send, Trash2, X } from "lucide-react";
+import { CornerDownRight, Ellipsis, Loader2, MessageSquare, Reply, Send, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
+import { useBlocks } from "@/hooks/useBlocks";
 import { usePublicCosmetics } from "@/hooks/useCosmetics";
 import { LevelBadge, StyledName, TitleBadge } from "@/components/cosmetics/Cosmetics";
 import { cn } from "@/lib/utils";
@@ -14,6 +15,7 @@ import { roleClass, shownRole } from "@/lib/roles";
 import { timeAgo } from "@/services/chat";
 import { publicProfilePath } from "@/services/publicProfile";
 import { deleteComment, fetchComments, postComment, type Comment, type CommentsPage } from "@/api/community";
+import { UserActionsDialog, type ActionSubject } from "./UserActionsDialog";
 import { UserAvatar } from "./UserAvatar";
 
 const MAX_TEXT = 500;
@@ -39,7 +41,13 @@ const CommentSection = ({ threadKey, className }: { threadKey: string; className
   const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const [sending, setSending] = useState(false);
 
-  const items = useMemo(() => comments.data?.pages.flatMap((p) => p.items) ?? [], [comments.data]);
+  const [acting, setActing] = useState<ActionSubject | null>(null);
+  const { isBlocked } = useBlocks();
+
+  const items = useMemo(
+    () => (comments.data?.pages.flatMap((p) => p.items) ?? []).filter((c) => !isBlocked(c.uid)),
+    [comments.data, isBlocked]
+  );
   const total = comments.data?.pages[0]?.total ?? 0;
   // Uid sendiri ikut diminta: role publiknya menentukan tombol hapus moderator.
   const uids = useMemo(() => [...new Set([...items.map((c) => c.uid), ...(user ? [user.uid] : [])])], [items, user]);
@@ -154,7 +162,7 @@ const CommentSection = ({ threadKey, className }: { threadKey: string; className
         </div>
       ) : comments.isError ? (
         <p className="text-sm text-muted-foreground">Komentar belum bisa dimuat.</p>
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && !comments.hasNextPage ? (
         <p className="text-sm text-muted-foreground">Belum ada komentar. Jadilah yang pertama!</p>
       ) : (
         <ul className="space-y-3">
@@ -196,6 +204,18 @@ const CommentSection = ({ threadKey, className }: { threadKey: string; className
                         <Trash2 className="h-3.5 w-3.5" /> Hapus
                       </button>
                     )}
+                    {user && !own && (
+                      <button
+                        className="px-1 hover:text-foreground"
+                        title="Laporkan atau blokir"
+                        aria-label={`Laporkan atau blokir ${c.username}`}
+                        onClick={() =>
+                          setActing({ uid: c.uid, name: c.username, target: { kind: "comment", place: threadKey, itemId: c.id } })
+                        }
+                      >
+                        <Ellipsis className="h-4 w-4" />
+                      </button>
+                    )}
                   </div>
                 </div>
               </li>
@@ -216,6 +236,7 @@ const CommentSection = ({ threadKey, className }: { threadKey: string; className
           Muat komentar lainnya
         </Button>
       )}
+      <UserActionsDialog subject={acting} onClose={() => setActing(null)} />
     </section>
   );
 };

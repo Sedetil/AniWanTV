@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, CalendarDays, Crown, Heart, Pencil, Play, UserX } from "lucide-react";
+import { BookOpen, CalendarDays, Crown, Ellipsis, Heart, Pencil, Play, UserX } from "lucide-react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
 import { usePublicCosmetics } from "@/hooks/useCosmetics";
 import WatchLists from "@/components/profile/WatchLists";
+import { UserActionsDialog, type ActionSubject } from "@/components/community/UserActionsDialog";
 import { AvatarFrame, LevelBadge, ProfileCover, StyledName, TitleBadge } from "@/components/cosmetics/Cosmetics";
 import {
   fetchPublicFavorites,
@@ -40,6 +41,7 @@ const UserProfile = () => {
   const location = useLocation();
   const { user, loading } = useAuth();
   const enabled = Boolean(user && uid);
+  const [acting, setActing] = useState<ActionSubject | null>(null);
 
   const profile = useQuery({
     queryKey: ["publicProfile", uid],
@@ -118,10 +120,23 @@ const UserProfile = () => {
 
   return (
     <Shell>
+      <UserActionsDialog subject={acting} onClose={() => setActing(null)} />
       <section className="overflow-hidden rounded-xl border border-border bg-card">
         <div className="relative h-36 md:h-56 bg-gradient-to-br from-primary/40 via-primary/10 to-background">
           <ProfileCover item={equipped.cover} photoUrl={p.coverUrl} />
           <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
+          {!isMe && (
+            <Button
+              size="icon"
+              variant="secondary"
+              className="absolute right-3 top-3 bg-black/60 text-white hover:bg-black/80"
+              title="Laporkan atau blokir"
+              aria-label={`Laporkan atau blokir ${username}`}
+              onClick={() => setActing({ uid: p.uid, name: username, target: { kind: "profile", place: p.uid } })}
+            >
+              <Ellipsis className="h-5 w-5" />
+            </Button>
+          )}
         </div>
         <div className="px-4 pb-5 md:px-6 flex flex-col sm:flex-row sm:items-end gap-4 -mt-12 md:-mt-14 relative">
           <AvatarFrame item={equipped.frame} thickness={3} className="self-start">

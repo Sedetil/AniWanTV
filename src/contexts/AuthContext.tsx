@@ -49,6 +49,7 @@ const USER_SCOPED_QUERIES = new Set([
   // Check-in & misi harian.
   "checkinStatus",
   "missionsStatus",
+  "blocks",
 ]);
 
 // Sisa cache lama check-in/misi di localStorage (dulu tidak dipisah per akun).
