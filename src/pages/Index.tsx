@@ -21,6 +21,7 @@ import ComicServerToggle from "@/components/ComicServerToggle";
 import AfterFirstPaint from "@/components/AfterFirstPaint";
 import ChatPreview from "@/components/ChatPreview";
 import ContinueRow from "@/components/ContinueRow";
+import RecommendedRow from "@/components/RecommendedRow";
 import CommunityPicks from "@/components/community/CommunityPicks";
 import { useComicProvider } from "@/hooks/useComicProvider";
 import { useAuth } from "@/contexts/AuthContext";
@@ -60,6 +61,9 @@ const Index = () => {
         <div className="container mx-auto px-4 py-10 space-y-12">
           {/* Lanjutkan menonton / membaca (lintas perangkat, hanya saat login) */}
           <ContinueRow />
+
+          {/* Judul baru sesuai yang terakhir ditonton / dibaca (hanya saat login) */}
+          <RecommendedRow />
 
           {/* Rekomendasi dari rating & ulasan komunitas */}
           <CommunityPicks />

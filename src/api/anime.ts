@@ -342,6 +342,7 @@ const toCard = (anime: AnimeBasic) => ({
   url: `/anime/${anime.id}`,
   image_url: anime.poster,
 });
+export { toCard as animeCard };
 
 /** "Eps 12" dari jumlah episode yang sudah rilis; "N/A" = tidak ditampilkan. */
 const episodeLabel = (anime: AnimeBasic) => {

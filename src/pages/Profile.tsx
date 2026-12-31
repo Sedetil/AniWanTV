@@ -21,7 +21,7 @@ import { useIsPremium, useTicketStatus } from "@/hooks/useTickets";
 import { useCheckInStatus } from "@/hooks/useRewards";
 import { useMyProgress, usePublicCosmetics } from "@/hooks/useCosmetics";
 import { LevelBadge, ProfileCover } from "@/components/cosmetics/Cosmetics";
-import { getContinueList } from "@/services/continueList";
+import { useContinueList } from "@/hooks/useContinueList";
 import { PhotoError, uploadProfileImage, type PhotoKind } from "@/services/profilePhoto";
 import { ApiError } from "@/api/client";
 
@@ -64,12 +64,7 @@ const Profile = () => {
   const { data: tickets } = useTicketStatus();
   const isPremium = useIsPremium(tickets);
   const { data: checkIn } = useCheckInStatus();
-  const history = useQuery({
-    queryKey: ["continueList", user?.uid ?? "guest"],
-    queryFn: () => getContinueList(20),
-    enabled: Boolean(user),
-    staleTime: 30_000,
-  });
+  const history = useContinueList();
 
   const [editOpen, setEditOpen] = useState(false);
   const [checkInOpen, setCheckInOpen] = useState(false);
@@ -257,7 +252,7 @@ const Profile = () => {
           <p className="text-sm text-muted-foreground">Riwayat belum bisa dimuat. Coba muat ulang halaman.</p>
         ) : history.data?.length ? (
           <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-3">
-            {history.data.map((item) => (
+            {history.data.slice(0, 20).map((item) => (
               <ContinueCard key={item.key} item={item} className="w-full" />
             ))}
           </div>

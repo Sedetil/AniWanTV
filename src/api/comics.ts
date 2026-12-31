@@ -118,9 +118,13 @@ export const fetchPopularComics = async (provider?: string): Promise<PopularComi
   }
 };
 
+/** Detail komik. Gagal = error tanpa toast, untuk pemakaian di latar belakang. */
+export const loadComicDetails = (url: string) =>
+  getComics<ComicDetails>(`/comic-details?url=${encodeURIComponent(url)}`);
+
 export const fetchComicDetails = async (url: string): Promise<ComicDetails> => {
   try {
-    return await getComics<ComicDetails>(`/comic-details?url=${encodeURIComponent(url)}`);
+    return await loadComicDetails(url);
   } catch (error) {
     return handleApiError(error);
   }

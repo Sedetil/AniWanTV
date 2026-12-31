@@ -13,6 +13,9 @@ const AGE_LABELS: Record<string, string> = {
 export const ageLabel = (rating?: string | null): string | null =>
   AGE_LABELS[(rating ?? "").split(" - ")[0].trim().toUpperCase()] ?? null;
 
+/** R+ dan Rx, sama dengan aplikasi. */
+export const isAdultRating = (rating?: string | null) => ageLabel(rating) === "18+";
+
 /** Skor 0–10; null bila kosong ("?", "N/A", 0). */
 export const scoreLabel = (score?: string | number | null): string | null => {
   const value = Number(score);

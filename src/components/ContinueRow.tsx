@@ -1,4 +1,3 @@
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { BookOpen, Play } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -7,10 +6,10 @@ import ScrollRow, { ROW_CARD } from "@/components/ScrollRow";
 import {
   continueDetail,
   continueHref,
-  getContinueList,
   type ContinueItem,
 } from "@/services/continueList";
 import CoverImage from "@/components/CoverImage";
+import { useContinueList } from "@/hooks/useContinueList";
 import { useCover } from "@/hooks/useCover";
 
 /**
@@ -19,17 +18,10 @@ import { useCover } from "@/hooks/useCover";
  */
 const ContinueRow = () => {
   const { user } = useAuth();
-  const { data, isLoading } = useQuery({
-    queryKey: ["continueList", user?.uid ?? "guest"],
-    queryFn: () => getContinueList(20),
-    enabled: Boolean(user),
-    staleTime: 30_000,
-    // Kembali ke tab setelah menonton di HP → daftar ikut diperbarui.
-    refetchOnWindowFocus: true,
-  });
+  const { data, isLoading } = useContinueList();
 
   if (!user) return null;
-  return <ContinueRowView items={data} isLoading={isLoading} />;
+  return <ContinueRowView items={data?.slice(0, 20)} isLoading={isLoading} />;
 };
 
 /** Tampilan baris (tanpa data fetching); null bila tidak ada isi. */

@@ -7,6 +7,7 @@ import ScrollRow, { ROW_CARD } from "@/components/ScrollRow";
 import { cn } from "@/lib/utils";
 import { normalizeBookmarkId, useBookmarkState } from "@/services/bookmarks";
 import { fetchTopRated, reviewContentId, type ContentType, type ReviewSummary } from "@/api/community";
+import TypeTabs from "@/components/community/TypeTabs";
 import CoverImage from "@/components/CoverImage";
 import { useCover } from "@/hooks/useCover";
 
@@ -68,23 +69,7 @@ const CommunityPicks = () => {
           </h2>
           <p className="mt-4 text-sm text-muted-foreground">Rating tertinggi dari penonton & pembaca AniWan.</p>
         </div>
-        <div className="flex gap-1 rounded-full bg-muted/60 p-1" role="tablist">
-          {(["anime", "komik"] as const).map((t) => (
-            <button
-              key={t}
-              role="tab"
-              aria-selected={shown === t}
-              disabled={!loading && !lists[t].length}
-              onClick={() => setType(t)}
-              className={cn(
-                "rounded-full px-3 py-1 text-sm font-medium transition-colors disabled:opacity-40",
-                shown === t ? "bg-primary text-primary-foreground" : "text-foreground/80 hover:text-foreground"
-              )}
-            >
-              {t === "anime" ? "Anime" : "Komik"}
-            </button>
-          ))}
-        </div>
+        <TypeTabs value={shown} onChange={setType} disabled={(t) => !loading && !lists[t].length} />
       </div>
 
       <ScrollRow>
