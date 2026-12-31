@@ -12,6 +12,7 @@ import { bubbleStyle } from "@/components/cosmetics/style";
 import { ArrowDown, ArrowLeft, AtSign, BadgeCheck, Copy, CornerUpLeft, Ellipsis, Loader2, LogIn, MessageCircle, Send, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import Header from "@/components/Header";
+import WhatsAppGroupCard from "@/components/community/WhatsAppGroupCard";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { isFirebaseConfigured } from "@/lib/firebase";
@@ -130,6 +131,7 @@ const RoomList = ({
       <p className="mt-1 text-sm text-muted-foreground">Ngobrol bareng sesama penonton AniWanTV.</p>
     </div>
     <div className="min-h-0 flex-1 space-y-2 overflow-y-auto lg:p-3">
+      <WhatsAppGroupCard />
       {error && <p className="rounded-2xl bg-muted/40 p-4 text-sm text-muted-foreground">{error}</p>}
       {!rooms && !error &&
         Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-[76px] animate-pulse rounded-2xl bg-muted/40" />)}

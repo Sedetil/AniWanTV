@@ -1,8 +1,8 @@
 import { Link } from "react-router-dom";
-import { Github, Heart, Smartphone } from "lucide-react";
+import { Github, Heart, Smartphone, Users } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
 import ThemeToggle from "@/components/ThemeToggle";
-import { APP_DOWNLOAD_URL } from "@/lib/constants";
+import { APP_DOWNLOAD_URL, WHATSAPP_GROUP_URL } from "@/lib/constants";
 
 const Footer = () => {
   return (
@@ -79,6 +79,10 @@ const Footer = () => {
             <a href={APP_DOWNLOAD_URL}
               className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary transition-colors">
               <Smartphone className="h-4 w-4" /> Unduh aplikasi Android
+            </a>
+            <a href={WHATSAPP_GROUP_URL} target="_blank" rel="noopener noreferrer"
+              className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary transition-colors">
+              <Users className="h-4 w-4" /> Grup WhatsApp
             </a>
             <ThemeToggle />
             <a 
