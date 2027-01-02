@@ -37,7 +37,7 @@ const WhatsAppGroupCard = () => {
         <Users className="h-6 w-6 shrink-0 text-green-500" />
         <span className="min-w-0">
           <span className="block font-semibold">Gabung grup WhatsApp</span>
-          <span className="block text-sm text-muted-foreground">Nomormu bisa terlihat anggota lain</span>
+          <span className="block text-sm text-muted-foreground">Ngobrol anime dan info nobar. Nomor HP-mu terlihat di grup.</span>
         </span>
       </a>
       <button
